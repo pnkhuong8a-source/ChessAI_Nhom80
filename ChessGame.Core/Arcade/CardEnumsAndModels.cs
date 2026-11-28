@@ -78,6 +78,16 @@ namespace ChessGame.Core.Arcade
             HasShield = false;
             HasHolyShield = false;
         }
+        public PieceBuffFlags Clone() => new()
+        {
+            FrozenTurns = this.FrozenTurns,
+            HasShield = this.HasShield,
+            HasHolyShield = this.HasHolyShield,
+            HasCounterStrike = this.HasCounterStrike,
+            DisarmedTurns = this.DisarmedTurns,
+            DiagonalLockedTurns = this.DiagonalLockedTurns,
+            ActiveMoveBuff = this.ActiveMoveBuff
+        };
     }
 
     public class CardDefinition
