@@ -11,6 +11,8 @@ namespace ChessGame.App
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
+            // Nạp sẵn 4 file .wav vào bộ nhớ
+            AudioManager.PreloadAll();
             Application.Run(new Form1());
         }
     }
