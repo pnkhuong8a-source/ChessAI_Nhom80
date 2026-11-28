@@ -39,6 +39,10 @@ namespace ChessGame.Core.Entities.Pieces
         private List<Position> GetSlidingMoves(BoardState board, (int dr, int dc)[] dirs)
             => GetSlidingMoves(board, dirs, CurrentPosition, Color);
 
-        public override ChessPiece Clone() => new Rook(Color, CurrentPosition) { HasMoved = HasMoved };
+        public override ChessPiece Clone() => new Rook(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
     }
 }
