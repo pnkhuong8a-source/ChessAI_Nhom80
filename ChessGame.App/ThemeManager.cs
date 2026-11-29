@@ -1,4 +1,7 @@
-﻿namespace ChessGame.App
+﻿using System.Drawing;
+using System.Windows.Forms;
+
+namespace ChessGame.App
 {
     public static class ThemeManager
     {
@@ -18,6 +21,7 @@
         public static Color TextPrimary => IsDarkMode ? ColorTranslator.FromHtml("#F3F4F6") : ColorTranslator.FromHtml("#1F1B13");
         public static Color TextMuted => IsDarkMode ? ColorTranslator.FromHtml("#9CA3AF") : ColorTranslator.FromHtml("#4D4635");
         public static Color Secondary => IsDarkMode ? ColorTranslator.FromHtml("#9CA3AF") : ColorTranslator.FromHtml("#6D5D2F");
+        public static Color Danger => ColorTranslator.FromHtml("#B83B3B");
 
         // 3. Màu 2 ô bàn cờ đồng bộ với giao diện Sáng / Tối
         public static Color BoardLight => IsDarkMode ? ColorTranslator.FromHtml("#D6D3D1") : ColorTranslator.FromHtml("#F0D9B5");
@@ -38,11 +42,12 @@
             {
                 if (ctrl is Panel pnl)
                 {
-                    // Dùng Tag = "sidebar" cho thanh menu trái, Tag = "card" cho các khung thẻ
                     if (pnl.Tag?.ToString() == "sidebar")
                         pnl.BackColor = SurfaceSidebar;
                     else if (pnl.Tag?.ToString() == "card")
                         pnl.BackColor = SurfaceCard;
+                    else if (pnl.Tag?.ToString() == "card-high")
+                        pnl.BackColor = SurfaceCardHigh;
                 }
                 else if (ctrl is Label lbl)
                 {
@@ -53,6 +58,12 @@
                     else
                         lbl.ForeColor = TextPrimary;
                 }
+                else if (ctrl is TextBox txt)
+                {
+                    txt.BackColor = SurfaceCardHigh;
+                    txt.ForeColor = TextPrimary;
+                    txt.BorderStyle = BorderStyle.FixedSingle;
+                }
                 else if (ctrl is Button btn && btn.Tag is not ChessGame.Core.Entities.Position)
                 {
                     btn.FlatStyle = FlatStyle.Flat;
@@ -62,6 +73,11 @@
                     {
                         btn.BackColor = Color.Transparent;
                         btn.ForeColor = TextMuted;
+                    }
+                    else if (btn.Tag?.ToString() == "danger")
+                    {
+                        btn.BackColor = Danger;
+                        btn.ForeColor = Color.White;
                     }
                     else
                     {

@@ -28,12 +28,61 @@
         /// </summary>
         private void InitializeComponent()
         {
-            components = new System.ComponentModel.Container();
+            pnlHeader = new Panel();
+            pnlMainContent = new Panel();
+            btnToggleTheme = new Button();
+            pnlHeader.SuspendLayout();
+            SuspendLayout();
+            // 
+            // pnlHeader
+            // 
+            pnlHeader.BackColor = SystemColors.ControlDark;
+            pnlHeader.Controls.Add(btnToggleTheme);
+            pnlHeader.Dock = DockStyle.Top;
+            pnlHeader.Location = new Point(0, 0);
+            pnlHeader.Name = "pnlHeader";
+            pnlHeader.Size = new Size(1262, 52);
+            pnlHeader.TabIndex = 0;
+            pnlHeader.Tag = "siderbar";
+            pnlHeader.Paint += pnlHeader_Paint;
+            // 
+            // pnlMainContent
+            // 
+            pnlMainContent.Dock = DockStyle.Fill;
+            pnlMainContent.Location = new Point(0, 52);
+            pnlMainContent.Name = "pnlMainContent";
+            pnlMainContent.Size = new Size(1262, 621);
+            pnlMainContent.TabIndex = 1;
+            // 
+            // btnToggleTheme
+            // 
+            btnToggleTheme.Location = new Point(1114, 12);
+            btnToggleTheme.Name = "btnToggleTheme";
+            btnToggleTheme.Size = new Size(120, 34);
+            btnToggleTheme.TabIndex = 0;
+            btnToggleTheme.Text = "Chế độ Tối";
+            btnToggleTheme.UseVisualStyleBackColor = true;
+            btnToggleTheme.Click += btnToggleTheme_Click;
+            // 
+            // Form1
+            // 
+            AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
-            Text = "Form1";
+            ClientSize = new Size(1262, 673);
+            Controls.Add(pnlMainContent);
+            Controls.Add(pnlHeader);
+            MinimizeBox = false;
+            Name = "Form1";
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "CHESS GO";
+            pnlHeader.ResumeLayout(false);
+            ResumeLayout(false);
         }
 
         #endregion
+
+        private Panel pnlHeader;
+        private Panel pnlMainContent;
+        private Button btnToggleTheme;
     }
 }
