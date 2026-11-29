@@ -958,6 +958,7 @@ namespace ChessGame.App.Views
             }
         }
 
+
         public void RefreshBoardTheme()
         {
             RenderBoard();
