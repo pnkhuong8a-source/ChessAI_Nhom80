@@ -207,7 +207,11 @@ namespace ChessGame.App.Views
                 Cursor = Cursors.Hand
             };
             btnFind.Paint += (s, e) => ApplyRoundedCorners(btnFind, 12);
-            btnFind.Click += (s, e) => StartCasualGame();
+            btnFind.Click += (s, e) =>
+            {
+                if (this.FindForm() is Form1 mainForm)
+                    mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.CasualQuickMatch, new CasualRoomView()));
+            };
             card.Controls.Add(btnFind);
 
             return card;

@@ -67,7 +67,11 @@ namespace ChessGame.App.Views
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new BotSelectionView());
             });
-            AddNavButton(pnlSidebar, "🏅  Trận Đấu Rank", 232, isActive: false, () => StartGame());
+            AddNavButton(pnlSidebar, "🏅  Trận Đấu Rank", 232, isActive: false, () =>
+            {
+                if (this.FindForm() is Form1 mainForm)
+                    mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.RankBlitz3Plus2, new LobbyView()));
+            });
             AddNavButton(pnlSidebar, "📊  Bảng Xếp Hạng", 280, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
@@ -278,7 +282,12 @@ namespace ChessGame.App.Views
                 tagBadge: "★ ĐỀ XUẤT • BLITZ 3+2", iconSymbol: "♛", title: "ĐẤU RANK",
                 subtitle: "Thi đấu tính điểm Elo chuẩn FIDE",
                 btnText: "⚡ Tìm Trận Rank", isHighlighted: true, isLocked: false,
-                onClick: () => StartGame()
+                onClick: () =>
+                {
+                     if (this.FindForm() is Form1 mainForm)
+                         mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.RankBlitz3Plus2, new LobbyView()));
+                }
+
             ));
 
             // Thẻ 3: ĐẤU VỚI BOT
@@ -294,13 +303,17 @@ namespace ChessGame.App.Views
                 }
             ));
 
-            // Thẻ 4: GIẢI TRÍ (Sắp Ra Mắt)
+            // Thẻ 4: GIẢI TRÍ
             pnlCardsGrid.Controls.Add(CreateModeCard(
                 x: (cardW + gap) * 3, width: cardW, height: cardHeight,
-                tagBadge: "MÙA 4 • SẮP RA MẮT", iconSymbol: "🧩", title: "GIẢI TRÍ",
+                tagBadge: "MÙA 4 • TỰ DO", iconSymbol: "🧩", title: "GIẢI TRÍ",
                 subtitle: "Đấu cờ thẻ bài chiến thuật",
-                btnText: "Chờ Cập Nhật", isHighlighted: false, isLocked: true,
-                onClick: () => { }
+                btnText: "Tìm Trận Giải Trí", isHighlighted: false, isLocked: false,
+                onClick: () =>
+                {
+                    if (this.FindForm() is Form1 mainForm)
+                        mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.EntertainmentMode, new LobbyView()));
+                }
             ));
         }
 

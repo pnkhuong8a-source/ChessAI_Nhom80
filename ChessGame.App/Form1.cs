@@ -31,7 +31,14 @@ namespace ChessGame.App
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnSettings.Click += (s, e) => OpenQuickSettings();
+            btnSettings.Click += (s, e) =>
+            {
+                var currentView = pnlMainContent.Controls.Count > 0
+                    ? pnlMainContent.Controls[0] as UserControl
+                    : null;
+                if (currentView is SettingsView) return;
+                NavigateTo(new SettingsView(currentView));
+            };
             pnlHeader.Controls.Add(btnSettings);
         }
 

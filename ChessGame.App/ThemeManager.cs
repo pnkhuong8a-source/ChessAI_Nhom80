@@ -42,7 +42,9 @@ namespace ChessGame.App
             {
                 if (ctrl is Panel pnl)
                 {
-                    if (pnl.Tag?.ToString() == "sidebar")
+                    if (pnl.Name == "pnlHeader")
+                        pnl.BackColor = SurfaceSidebar;
+                    else if (pnl.Tag?.ToString() == "sidebar")
                         pnl.BackColor = SurfaceSidebar;
                     else if (pnl.Tag?.ToString() == "card")
                         pnl.BackColor = SurfaceCard;
@@ -58,6 +60,10 @@ namespace ChessGame.App
                     else
                         lbl.ForeColor = TextPrimary;
                 }
+                else if (ctrl is CheckBox chk)
+                {
+                    chk.ForeColor = TextPrimary;
+                }
                 else if (ctrl is TextBox txt)
                 {
                     txt.BackColor = SurfaceCardHigh;
@@ -72,7 +78,7 @@ namespace ChessGame.App
                     if (btn.Tag?.ToString() == "nav")
                     {
                         btn.BackColor = Color.Transparent;
-                        btn.ForeColor = TextMuted;
+                        btn.ForeColor = TextPrimary;
                     }
                     else if (btn.Tag?.ToString() == "danger")
                     {

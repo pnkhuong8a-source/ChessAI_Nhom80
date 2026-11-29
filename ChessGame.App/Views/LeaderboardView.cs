@@ -246,7 +246,7 @@ namespace ChessGame.App.Views
             btnPlayRank.Click += (s, e) =>
             {
                 if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new GameView());
+                    mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.RankRapid10Plus0, new LeaderboardView()));
             };
             pnlStickyMyRank.Controls.Add(btnPlayRank);
 
