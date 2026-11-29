@@ -129,11 +129,13 @@ namespace ChessGame.App.Views
             pnlPlayerBanner.Paint += (s, e) => ApplyRoundedCorners(pnlPlayerBanner, 20);
             pnlContentArea.Controls.Add(pnlPlayerBanner);
 
+            
             var pnlAvatar = new Panel
             {
                 Size = new Size(52, 52),
                 Location = new Point(18, 16),
-                Tag = "card"
+                Tag = "card",
+                Cursor = Cursors.Hand
             };
             pnlAvatar.Paint += (s, e) =>
             {
@@ -143,6 +145,7 @@ namespace ChessGame.App.Views
                 using var font = new Font("Segoe UI Symbol", 22f, FontStyle.Bold);
                 e.Graphics.DrawString("♚", font, brush, new RectangleF(0, 0, 52, 52), sf);
             };
+            pnlAvatar.Click += (s, e) => OpenProfile();
             pnlPlayerBanner.Controls.Add(pnlAvatar);
 
             var lblPlayerName = new Label
@@ -150,9 +153,25 @@ namespace ChessGame.App.Views
                 Text = "Grandmaster_VN   [PRO]",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(82, 16),
-                AutoSize = true
+                AutoSize = true,
+                Cursor = Cursors.Hand
             };
+            lblPlayerName.Click += (s, e) => OpenProfile();
             pnlPlayerBanner.Controls.Add(lblPlayerName);
+
+            var btnProfile = new Button
+            {
+                Text = "👤 Hồ Sơ",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Size = new Size(110, 36),
+                Location = new Point(pnlPlayerBanner.Width - 128, 24),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            btnProfile.Paint += (s, e) => ApplyRoundedCorners(btnProfile, 12);
+            btnProfile.Click += (s, e) => OpenProfile();
+            pnlPlayerBanner.Controls.Add(btnProfile);
 
             var lblBadges = new Label
             {
@@ -443,6 +462,14 @@ namespace ChessGame.App.Views
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
             ctrl.Region = new Region(path);
+        }
+
+        private void OpenProfile()
+        {
+            if (this.FindForm() is Form1 mainForm)
+            {
+                mainForm.NavigateTo(new ProfileView());
+            }
         }
     }
 }

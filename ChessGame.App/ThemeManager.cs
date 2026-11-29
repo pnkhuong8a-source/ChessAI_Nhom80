@@ -70,7 +70,7 @@ namespace ChessGame.App
                     txt.ForeColor = TextPrimary;
                     txt.BorderStyle = BorderStyle.FixedSingle;
                 }
-                else if (ctrl is Button btn && btn.Tag is not ChessGame.Core.Entities.Position)
+                else if (ctrl is Button btn && btn.Tag is not Point)
                 {
                     btn.FlatStyle = FlatStyle.Flat;
                     btn.FlatAppearance.BorderSize = 0;
