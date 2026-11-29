@@ -1,71 +1,172 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace ChessGame.App.Views
 {
     public partial class LoginView : UserControl
     {
+        public static UserAccountRecord? CurrentAccount { get; private set; }
+
         private Panel pnlCard = null!;
         private TextBox txtUsername = null!;
         private TextBox txtPassword = null!;
         private Button btnTogglePwd = null!;
         private CheckBox chkRemember = null!;
-        private Panel pnlFooterBar = null!;
+        private Image? _logoImage;
+        private Image? _bgImage;
 
-        public LoginView()
+        public LoginView() : this(null)
+        {
+        }
+
+        public LoginView(string? prefillUsername)
         {
             InitializeComponent();
             this.DoubleBuffered = true;
+            _logoImage = LoadLogoImage();
+            _bgImage = LoadBackgroundImage();
             BuildLoginUI();
 
-            this.Resize += (s, e) => UpdateLayout();
+            if (!string.IsNullOrWhiteSpace(prefillUsername))
+            {
+                txtUsername.Text = prefillUsername;
+                txtPassword.Text = string.Empty;
+            }
+            else
+            {
+                LoadRememberedAccount();
+            }
+
+            this.ParentChanged += (s, e) =>
+            {
+                if (this.FindForm() is Form mainForm && mainForm.WindowState != FormWindowState.Maximized)
+                {
+                    mainForm.WindowState = FormWindowState.Maximized;
+                }
+            };
+
+            this.Resize += (s, e) =>
+            {
+                UpdateLayout();
+                this.Invalidate();
+            };
             UpdateLayout();
+        }
+
+        internal static Image? LoadLogoImage()
+        {
+            return LoadAssetImage(new[] { "logo.png", "logo.jpg", "logo.jpeg" });
+        }
+
+        internal static Image? LoadBackgroundImage()
+        {
+            return LoadAssetImage(new[] { "bg_login.png", "bg_login.jpg", "bg_login.jpeg", "background.png", "background.jpg" });
+        }
+
+        private static Image? LoadAssetImage(string[] candidates)
+        {
+            string assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
+            foreach (string fileName in candidates)
+            {
+                string fullPath = Path.Combine(assetsDir, fileName);
+                if (File.Exists(fullPath))
+                {
+                    try
+                    {
+                        byte[] bytes = File.ReadAllBytes(fullPath);
+                        using var ms = new MemoryStream(bytes);
+                        return Image.FromStream(ms);
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                }
+            }
+            return null;
+        }
+
+        internal static void DrawCoverBackground(Graphics g, Rectangle bounds, Image bgImage)
+        {
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+
+            float scaleX = (float)bounds.Width / bgImage.Width;
+            float scaleY = (float)bounds.Height / bgImage.Height;
+            float scale = Math.Max(scaleX, scaleY);
+
+            int drawWidth = (int)Math.Ceiling(bgImage.Width * scale);
+            int drawHeight = (int)Math.Ceiling(bgImage.Height * scale);
+            int offsetX = (bounds.Width - drawWidth) / 2;
+            int offsetY = (bounds.Height - drawHeight) / 2;
+
+            g.DrawImage(bgImage, new Rectangle(offsetX, offsetY, drawWidth, drawHeight));
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_bgImage != null)
+            {
+                DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
+            }
+            else
+            {
+                base.OnPaintBackground(e);
+            }
         }
 
         private void BuildLoginUI()
         {
-            // 1. Thẻ modal đăng nhập trung tâm (max-w-[440px] rounded-xl)
             pnlCard = new Panel
             {
-                Size = new Size(440, 520),
+                Size = new Size(680, 705),
                 Tag = "card-high"
             };
-            pnlCard.Paint += (s, e) =>
-            {
-                ApplyRoundedCorners(pnlCard, 18);
-                // Thanh điểm nhấn vàng mỏng trên đỉnh thẻ
-                using var goldPen = new Pen(ThemeManager.Primary, 2);
-                e.Graphics.DrawLine(goldPen, 160, 14, 280, 14);
-            };
+            pnlCard.Paint += (s, e) => ApplyRoundedCorners(pnlCard, 24);
             this.Controls.Add(pnlCard);
 
-            // Vòng tròn biểu tượng Quân Mã / Logo CHESS GO
             var pnlLogoCircle = new Panel
             {
-                Size = new Size(84, 84),
-                Location = new Point(178, 28),
+                Size = new Size(148, 148),
+                Location = new Point((pnlCard.Width - 148) / 2, 28),
                 Tag = "card"
             };
             pnlLogoCircle.Paint += (s, e) =>
             {
-                ApplyRoundedCorners(pnlLogoCircle, 42);
-                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                using var brush = new SolidBrush(ThemeManager.Primary);
-                using var font = new Font("Segoe UI Symbol", 34f, FontStyle.Bold);
-                e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 84, 84), sf);
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                ApplyRoundedCorners(pnlLogoCircle, 74);
+
+                if (_logoImage != null)
+                {
+                    e.Graphics.DrawImage(_logoImage, new Rectangle(-3, -3, 154, 154));
+                }
+                else
+                {
+                    using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    using var brush = new SolidBrush(ThemeManager.Primary);
+                    using var font = new Font("Segoe UI Symbol", 48f, FontStyle.Bold);
+                    e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 148, 148), sf);
+                }
             };
             pnlCard.Controls.Add(pnlLogoCircle);
 
-            // Tiêu đề CHESS GO & Khẩu hiệu từ Stitch
             var lblBrand = new Label
             {
                 Text = "CHESS GO",
-                Font = new Font("Segoe UI", 22f, FontStyle.Bold),
-                Location = new Point(32, 120),
-                Size = new Size(376, 40),
+                Font = new Font("Segoe UI", 28f, FontStyle.Bold),
+                Location = new Point(32, 184),
+                Size = new Size(616, 76),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
             pnlCard.Controls.Add(lblBrand);
@@ -73,20 +174,19 @@ namespace ChessGame.App.Views
             var lblSlogan = new Label
             {
                 Text = "Bản lĩnh kì thủ, làm chủ cuộc chơi",
-                Font = new Font("Segoe UI", 9.5f),
-                Location = new Point(32, 160),
-                Size = new Size(376, 22),
+                Font = new Font("Segoe UI", 11f),
+                Location = new Point(32, 264),
+                Size = new Size(616, 30),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = "muted"
             };
             pnlCard.Controls.Add(lblSlogan);
 
-            // Trường Tên đăng nhập
             var lblUser = new Label
             {
-                Text = "TÊN ĐĂNG NHẬP",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Location = new Point(36, 198),
+                Text = "TÊN TÀI KHOẢN",
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                Location = new Point(56, 314),
                 AutoSize = true,
                 Tag = "muted"
             };
@@ -94,19 +194,18 @@ namespace ChessGame.App.Views
 
             txtUsername = new TextBox
             {
-                Font = new Font("Segoe UI", 10.5f),
-                Location = new Point(36, 220),
-                Size = new Size(368, 32),
-                PlaceholderText = "Kỳ thủ / Email ID..."
+                Font = new Font("Segoe UI", 12f),
+                Location = new Point(56, 338),
+                Size = new Size(568, 38),
+                PlaceholderText = "Nhập tên tài khoản..."
             };
             pnlCard.Controls.Add(txtUsername);
 
-            // Trường Mật khẩu + nút ẩn/hiện mật khẩu
             var lblPass = new Label
             {
                 Text = "MẬT KHẨU",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Location = new Point(36, 264),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                Location = new Point(56, 394),
                 AutoSize = true,
                 Tag = "muted"
             };
@@ -114,9 +213,9 @@ namespace ChessGame.App.Views
 
             txtPassword = new TextBox
             {
-                Font = new Font("Segoe UI", 10.5f),
-                Location = new Point(36, 286),
-                Size = new Size(302, 32),
+                Font = new Font("Segoe UI", 12f),
+                Location = new Point(56, 418),
+                Size = new Size(482, 38),
                 UseSystemPasswordChar = true,
                 PlaceholderText = "••••••••••••"
             };
@@ -125,9 +224,9 @@ namespace ChessGame.App.Views
             btnTogglePwd = new Button
             {
                 Text = "Hiện",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Location = new Point(344, 285),
-                Size = new Size(60, 32),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                Location = new Point(546, 417),
+                Size = new Size(78, 38),
                 Padding = new Padding(0),
                 Tag = "nav",
                 Cursor = Cursors.Hand
@@ -139,13 +238,12 @@ namespace ChessGame.App.Views
             };
             pnlCard.Controls.Add(btnTogglePwd);
 
-            // Ghi nhớ đăng nhập & Quên mật khẩu
             chkRemember = new CheckBox
             {
                 Text = "Ghi nhớ đăng nhập",
                 Checked = true,
-                Font = new Font("Segoe UI", 9f),
-                Location = new Point(36, 328),
+                Font = new Font("Segoe UI", 10.5f),
+                Location = new Point(56, 474),
                 AutoSize = true
             };
             pnlCard.Controls.Add(chkRemember);
@@ -153,94 +251,114 @@ namespace ChessGame.App.Views
             var lnkForgot = new LinkLabel
             {
                 Text = "Quên mật khẩu?",
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Location = new Point(296, 330),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                Location = new Point(486, 476),
                 AutoSize = true,
                 LinkColor = ColorTranslator.FromHtml("#C59B27")
             };
             lnkForgot.LinkClicked += (s, e) =>
-                MessageBox.Show("Tính năng khôi phục mật khẩu qua email sẽ được cập nhật ở phiên bản trực tuyến.", "CHESS GO");
+                ChessMessageBox.Show(this,
+                    "Tính năng khôi phục mật khẩu qua email sẽ được cập nhật ở phiên bản trực tuyến.",
+                    "Khôi phục mật khẩu",
+                    ChessMsgType.Info);
             pnlCard.Controls.Add(lnkForgot);
 
-            // Nút ĐĂNG NHẬP chính (màu #C59B27 từ Stitch)
             var btnLogin = new Button
             {
                 Text = "ĐĂNG NHẬP  ⚔",
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                Location = new Point(36, 368),
-                Size = new Size(368, 44),
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
+                Location = new Point(56, 524),
+                Size = new Size(568, 56),
                 Cursor = Cursors.Hand
             };
-            btnLogin.Paint += (s, e) => ApplyRoundedCorners(btnLogin, 10);
+            btnLogin.Paint += (s, e) => ApplyRoundedCorners(btnLogin, 14);
             btnLogin.Click += BtnLogin_Click;
             pnlCard.Controls.Add(btnLogin);
 
-            // Nút phụ ĐĂNG KÝ TÀI KHOẢN / Chơi nhanh
             var btnRegister = new Button
             {
                 Text = "ĐĂNG KÝ TÀI KHOẢN",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Location = new Point(36, 422),
-                Size = new Size(368, 36),
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                Location = new Point(56, 596),
+                Size = new Size(568, 50),
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnRegister.Click += (s, e) =>
-                MessageBox.Show("Giao diện Đăng ký tài khoản mới sẽ lưu hồ sơ vào JsonSaveStorage.", "CHESS GO");
+            btnRegister.Paint += (s, e) => ApplyRoundedCorners(btnRegister, 14);
+            btnRegister.Click += (s, e) => GoToRegister();
             pnlCard.Controls.Add(btnRegister);
-
-            var btnGuest = new Button
-            {
-                Text = "Vào thẳng Sảnh chính (Chơi Khách)",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Underline),
-                Location = new Point(36, 464),
-                Size = new Size(368, 28),
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            btnGuest.Click += (s, e) => GoToLobby();
-            pnlCard.Controls.Add(btnGuest);
-
-            // 2. Thanh chân trang Desktop Edition (1280x720 Footer)
-            pnlFooterBar = new Panel
-            {
-                Height = 32,
-                Dock = DockStyle.Bottom,
-                BackColor = Color.Transparent
-            };
-            this.Controls.Add(pnlFooterBar);
-
-            var lblServerLeft = new Label
-            {
-                Text = "SERVER: TOKYO TACTICAL #04   •   ELO RATED MATCHMAKING",
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
-                Location = new Point(28, 6),
-                AutoSize = true,
-                Tag = "muted"
-            };
-            pnlFooterBar.Controls.Add(lblServerLeft);
-
-            var lblVersionRight = new Label
-            {
-                Text = "● v1.0.4 Desktop Edition",
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(1060, 6),
-                AutoSize = true,
-                Tag = "primary"
-            };
-            pnlFooterBar.Controls.Add(lblVersionRight);
         }
 
         private void BtnLogin_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtUsername.Text))
+            string username = txtUsername.Text.Trim();
+            string password = txtPassword.Text;
+
+            if (string.IsNullOrWhiteSpace(username))
             {
-                MessageBox.Show("Vui lòng nhập Tên đăng nhập hoặc chọn Vào thẳng Sảnh chính.", "CHESS GO");
+                ChessMessageBox.Show(this,
+                    "Vui lòng nhập Tên tài khoản!",
+                    "Thiếu thông tin",
+                    ChessMsgType.Warning);
                 txtUsername.Focus();
                 return;
             }
+
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                ChessMessageBox.Show(this,
+                    "Vui lòng nhập Mật khẩu!",
+                    "Thiếu thông tin",
+                    ChessMsgType.Warning);
+                txtPassword.Focus();
+                return;
+            }
+
+            var (status, message, account) = LocalAccountStorage.Authenticate(username, password);
+
+            if (status == AuthStatus.AccountNotFound)
+            {
+                ChessMessageBox.Show(this,
+                    message,
+                    "Chưa có tài khoản",
+                    ChessMsgType.Warning);
+                return;
+            }
+
+            if (status == AuthStatus.WrongPassword)
+            {
+                ChessMessageBox.Show(this,
+                    message,
+                    "Sai mật khẩu",
+                    ChessMsgType.Error);
+                txtPassword.SelectAll();
+                txtPassword.Focus();
+                return;
+            }
+
+            CurrentAccount = account;
+            int savedReputation = CasualRoomView.GetEffectiveReputation();
+            LocalAccountStorage.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
             GoToLobby();
+        }
+
+        private void LoadRememberedAccount()
+        {
+            var remembered = LocalAccountStorage.LoadRemembered();
+            if (remembered != null)
+            {
+                txtUsername.Text = remembered.Username;
+                txtPassword.Text = remembered.Password;
+                chkRemember.Checked = true;
+            }
+        }
+
+        private void GoToRegister()
+        {
+            if (this.FindForm() is Form1 mainForm)
+            {
+                mainForm.NavigateTo(new RegisterView());
+            }
         }
 
         private void GoToLobby()
@@ -254,10 +372,9 @@ namespace ChessGame.App.Views
         private void UpdateLayout()
         {
             if (pnlCard == null) return;
-            int availableHeight = this.ClientSize.Height - (pnlFooterBar?.Height ?? 32);
             pnlCard.Location = new Point(
                 Math.Max(0, (this.ClientSize.Width - pnlCard.Width) / 2),
-                Math.Max(10, (availableHeight - pnlCard.Height) / 2)
+                Math.Max(10, (this.ClientSize.Height - pnlCard.Height) / 2)
             );
         }
 
@@ -271,6 +388,122 @@ namespace ChessGame.App.Views
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
             ctrl.Region = new Region(path);
+        }
+
+        private void LoginView_Load(object sender, EventArgs e)
+        {
+        }
+    }
+
+    public enum AuthStatus
+    {
+        Success,
+        AccountNotFound,
+        WrongPassword
+    }
+
+    public class UserAccountRecord
+    {
+        public string FullName { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public string Nationality { get; set; } = "Việt Nam";
+        public int Elo { get; set; } = 1000;
+        public int Reputation { get; set; } = 100;
+    }
+
+    internal static class LocalAccountStorage
+    {
+        private static readonly string AccountsFile =
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "accounts.json");
+
+        private static readonly string RememberFile =
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "remember_login.json");
+
+        private static List<UserAccountRecord> LoadAll()
+        {
+            if (!File.Exists(AccountsFile))
+                return new List<UserAccountRecord>();
+
+            try
+            {
+                string json = File.ReadAllText(AccountsFile);
+                return JsonSerializer.Deserialize<List<UserAccountRecord>>(json) ?? new List<UserAccountRecord>();
+            }
+            catch
+            {
+                return new List<UserAccountRecord>();
+            }
+        }
+
+        private static void SaveAll(List<UserAccountRecord> accounts)
+        {
+            string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(AccountsFile, json);
+        }
+
+        public static (bool Success, string Message) Register(string fullName, string username, string password, string nationality)
+        {
+            var accounts = LoadAll();
+            if (accounts.Any(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (false, "Tên tài khoản này đã tồn tại! Vui lòng chọn tên tài khoản khác.");
+            }
+
+            accounts.Add(new UserAccountRecord
+            {
+                FullName = fullName,
+                Username = username,
+                Password = password,
+                Nationality = nationality
+            });
+            SaveAll(accounts);
+            return (true, $"Chào mừng {fullName} ({nationality})!\nĐăng ký thành công, bạn có thể đăng nhập ngay bây giờ.");
+        }
+
+        public static (AuthStatus Status, string Message, UserAccountRecord? Account) Authenticate(string username, string password)
+        {
+            var accounts = LoadAll();
+            var user = accounts.FirstOrDefault(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+
+            if (user == null)
+            {
+                return (AuthStatus.AccountNotFound,
+                    "Tài khoản chưa tồn tại! Bạn chưa đăng ký, vui lòng bấm ĐĂNG KÝ TÀI KHOẢN trước.", null);
+            }
+
+            if (user.Password != password)
+            {
+                return (AuthStatus.WrongPassword,
+                    "Nhập sai mật khẩu! Vui lòng kiểm tra lại.", null);
+            }
+
+            return (AuthStatus.Success, "Đăng nhập thành công!", user);
+        }
+
+        public static void SaveRemembered(string? username, string? password)
+        {
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            {
+                if (File.Exists(RememberFile)) File.Delete(RememberFile);
+                return;
+            }
+
+            var data = new UserAccountRecord { Username = username, Password = password };
+            File.WriteAllText(RememberFile, JsonSerializer.Serialize(data));
+        }
+
+        public static UserAccountRecord? LoadRemembered()
+        {
+            if (!File.Exists(RememberFile)) return null;
+            try
+            {
+                return JsonSerializer.Deserialize<UserAccountRecord>(File.ReadAllText(RememberFile));
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

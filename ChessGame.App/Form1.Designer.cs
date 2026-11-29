@@ -29,8 +29,8 @@
         private void InitializeComponent()
         {
             pnlHeader = new Panel();
-            pnlMainContent = new Panel();
             btnToggleTheme = new Button();
+            pnlMainContent = new Panel();
             pnlHeader.SuspendLayout();
             SuspendLayout();
             // 
@@ -40,37 +40,42 @@
             pnlHeader.Controls.Add(btnToggleTheme);
             pnlHeader.Dock = DockStyle.Top;
             pnlHeader.Location = new Point(0, 0);
+            pnlHeader.Margin = new Padding(4, 4, 4, 4);
             pnlHeader.Name = "pnlHeader";
-            pnlHeader.Size = new Size(1262, 52);
+            pnlHeader.Size = new Size(1578, 65);
             pnlHeader.TabIndex = 0;
             pnlHeader.Tag = "siderbar";
             pnlHeader.Paint += pnlHeader_Paint;
             // 
-            // pnlMainContent
-            // 
-            pnlMainContent.Dock = DockStyle.Fill;
-            pnlMainContent.Location = new Point(0, 52);
-            pnlMainContent.Name = "pnlMainContent";
-            pnlMainContent.Size = new Size(1262, 621);
-            pnlMainContent.TabIndex = 1;
-            // 
             // btnToggleTheme
             // 
-            btnToggleTheme.Location = new Point(1114, 12);
+            btnToggleTheme.Location = new Point(1392, 15);
+            btnToggleTheme.Margin = new Padding(4, 4, 4, 4);
             btnToggleTheme.Name = "btnToggleTheme";
-            btnToggleTheme.Size = new Size(120, 34);
+            btnToggleTheme.Size = new Size(150, 42);
             btnToggleTheme.TabIndex = 0;
             btnToggleTheme.Text = "Chế độ Tối";
             btnToggleTheme.UseVisualStyleBackColor = true;
             btnToggleTheme.Click += btnToggleTheme_Click;
             // 
+            // pnlMainContent
+            // 
+            pnlMainContent.Dock = DockStyle.Fill;
+            pnlMainContent.Location = new Point(0, 65);
+            pnlMainContent.Margin = new Padding(4, 4, 4, 4);
+            pnlMainContent.Name = "pnlMainContent";
+            pnlMainContent.Size = new Size(1578, 776);
+            pnlMainContent.TabIndex = 1;
+            pnlMainContent.Paint += pnlMainContent_Paint;
+            // 
             // Form1
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
+            AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1262, 673);
+            ClientSize = new Size(1578, 841);
             Controls.Add(pnlMainContent);
             Controls.Add(pnlHeader);
+            Margin = new Padding(4, 4, 4, 4);
             MinimizeBox = false;
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
