@@ -2,463 +2,848 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows.Forms;
+using ChessGame.Core.Enums;
 
 namespace ChessGame.App.Views
 {
     public partial class BotSelectionView : UserControl
     {
-        private record BotLevelInfo(
-            int Level,
-            string Name,
-            int Elo,
-            string Description,
-            string StatusBadge,
-            string StatLabel,
-            string StatValue,
-            int Stars,
-            string PlayStyle,
-            bool IsExtreme = false
-        );
-
-        private readonly List<BotLevelInfo> _bots = new()
+        private sealed class BotTierInfo
         {
-            new(1, "Tập Sự", 400, "Dành cho người mới học đi quân.", "✔ Xong", "Tỉ lệ thắng", "100% (3/3)", 3, "Phòng thủ cơ bản, thường bỏ sót quân không bảo vệ."),
-            new(2, "Tập Sự Cao Cấp", 600, "Biết phòng thủ các đòn tấn công sơ đẳng.", "✔ Xong", "Tỉ lệ thắng", "100% (2/2)", 3, "Ưu tiên phát triển Mã và Tượng sớm ở khai cuộc."),
-            new(3, "Người Chơi Mới", 800, "Nắm vững nguyên lý khai cuộc cơ bản.", "✔ Xong", "Tỉ lệ thắng", "100% (1/1)", 3, "Biết nhập thành an toàn và kiểm soát khu trung tâm."),
-            new(4, "Nghiệp Dư", 1000, "Biết tận dụng sai lầm bắt quân không giữ.", "✔ Xong", "Tỉ lệ thắng", "100% (2/2)", 3, "Tận dụng đòn ghim và chĩa đôi khi đối thủ sơ hở."),
-            new(5, "Bán Chuyên", 1200, "Bắt đầu tính toán chiến thuật 2-3 nước.", "🎯 Đang chọn", "Thử thách sao", "2 / 3 Sao", 2, "Tấn công trực diện cánh vua, đổi quân khi có lợi thế."),
-            new(6, "Kỳ Thủ CLB", 1400, "Lối đánh chủ động, phản công sắc bén.", "🔥 Khó", "Độ nguy hiểm", "Cao", 0, "Chủ động mở cột tấn công và phối hợp Xe - Hậu."),
-            new(7, "Kiện Tướng FIDE", 1600, "Khai thác điểm yếu cấu trúc tốt chớp nhoáng.", "⚡ Rất Khó", "Đặc trưng AI", "Tia Sét Tím", 0, "Áp đặt thế trận chặt chẽ, bóp nghẹt không gian di chuyển."),
-            new(8, "Kiện Tướng Quốc Tế", 1900, "Độ chính xác cao, rất ít sơ hở tàn cuộc.", "🏅 Thử Thách", "Huy hiệu", "Vương Miện Đồng", 0, "Tính toán sâu trung cuộc và chuyển tàn cuộc chuẩn xác."),
-            new(9, "Đại Kiện Tướng", 2200, "Phân tích sâu 18 nước, bẫy chiến thuật ngầm.", "🤖 Huyền Thoại", "Phân tích", "Crystal Core AI", 0, "Thí quân tạo thế công dài hạn theo phong cách Đại Kiện Tướng."),
-            new(10, "Siêu AI Vô Địch", 2600, "Khả năng tự học lượng tử không tì vết.", "⚠ Cực Hạn", "Lõi tính toán", "Quantum Dark", 0, "Sức mạnh tính toán tối đa, trừng phạt mọi nước đi thiếu chính xác.", true)
+            public int Level { get; init; }
+            public string Title { get; init; } = string.Empty;
+            public int Elo { get; init; }
+            public string DifficultyLabel { get; init; } = string.Empty;
+            public string Description { get; init; } = string.Empty;
+            public string PlayStyle { get; init; } = string.Empty;
+            public string PieceSymbol { get; init; } = "♞";
+            public Color AccentColor { get; init; } = Color.FromArgb(124, 98, 24);
+            public bool IsExtreme { get; init; }
+        }
+
+        private sealed class LevelProgressRecord
+        {
+            public int Wins { get; set; }
+            public int TotalMatches { get; set; }
+            public int BestStars { get; set; }
+        }
+
+        private static readonly BotTierInfo[] BotTiers =
+        {
+            new()
+            {
+                Level = 1, Title = "Tập Sự", Elo = 400, DifficultyLabel = "Sơ Cấp",
+                Description = "Dành cho người mới bắt đầu làm quen cách đi quân.",
+                PlayStyle = "Lối đánh cơ bản, thiên về di chuyển tự do",
+                PieceSymbol = "♙", AccentColor = Color.FromArgb(74, 124, 89)
+            },
+            new()
+            {
+                Level = 2, Title = "Tập Sự Cao Cấp", Elo = 600, DifficultyLabel = "Sơ Cấp+",
+                Description = "Biết phòng thủ các đòn tấn công sơ đẳng.",
+                PlayStyle = "Phòng thủ an toàn, ưu tiên giữ quân chủ lực",
+                PieceSymbol = "♙", AccentColor = Color.FromArgb(74, 124, 89)
+            },
+            new()
+            {
+                Level = 3, Title = "Người Chơi Mới", Elo = 800, DifficultyLabel = "Cơ Bản",
+                Description = "Nắm vững nguyên lý khai cuộc và kiểm soát trung tâm.",
+                PlayStyle = "Khai cuộc chuẩn mực, phát triển Mã và Tượng sớm",
+                PieceSymbol = "♘", AccentColor = Color.FromArgb(56, 118, 138)
+            },
+            new()
+            {
+                Level = 4, Title = "Nghiệp Dư", Elo = 1000, DifficultyLabel = "Cơ Bản+",
+                Description = "Biết tận dụng sai lầm bắt quân không được bảo vệ.",
+                PlayStyle = "Chớp thời cơ tốt, phản công khi đối thủ hở sườn",
+                PieceSymbol = "♗", AccentColor = Color.FromArgb(56, 118, 138)
+            },
+            new()
+            {
+                Level = 5, Title = "Bán Chuyên", Elo = 1200, DifficultyLabel = "Trung Bình",
+                Description = "Bắt đầu tính toán chiến thuật phối hợp 2-3 nước.",
+                PlayStyle = "Tấn công trực diện cánh vua, đối công cởi mở",
+                PieceSymbol = "♖", AccentColor = Color.FromArgb(146, 108, 28)
+            },
+            new()
+            {
+                Level = 6, Title = "Kỳ Thủ CLB", Elo = 1400, DifficultyLabel = "Khó",
+                Description = "Lối đánh chủ động, phối hợp Xe - Tượng phản công bén.",
+                PlayStyle = "Gây áp lực liên tục lên các cột mở trung tâm",
+                PieceSymbol = "♖", AccentColor = Color.FromArgb(164, 96, 48)
+            },
+            new()
+            {
+                Level = 7, Title = "Kiện Tướng FIDE", Elo = 1600, DifficultyLabel = "Rất Khó",
+                Description = "Khai thác điểm yếu cấu trúc tốt và ghim quân chớp nhoáng.",
+                PlayStyle = "Đánh vị trí chặt chẽ, ép thế cờ tàn ưu thế",
+                PieceSymbol = "♕", AccentColor = Color.FromArgb(164, 96, 48)
+            },
+            new()
+            {
+                Level = 8, Title = "Kiện Tướng Quốc Tế", Elo = 1900, DifficultyLabel = "Thử Thách",
+                Description = "Độ chính xác cao, rất ít sơ hở trong giai đoạn tàn cuộc.",
+                PlayStyle = "Kiểm soát không gian toàn diện, chuyển hóa ưu thế",
+                PieceSymbol = "♕", AccentColor = Color.FromArgb(132, 76, 138)
+            },
+            new()
+            {
+                Level = 9, Title = "Đại Kiện Tướng", Elo = 2200, DifficultyLabel = "Huyền Thoại",
+                Description = "Phân tích sâu nhiều biến hóa, giăng bẫy chiến thuật ngầm.",
+                PlayStyle = "Hy sinh chất lấy thế công, tính toán sâu",
+                PieceSymbol = "♔", AccentColor = Color.FromArgb(132, 76, 138)
+            },
+            new()
+            {
+                Level = 10, Title = "Siêu AI Vô Địch", Elo = 2600, DifficultyLabel = "Cực Hạn",
+                Description = "Sức tính tối đa, khai thác mọi sai sót nhỏ nhất.",
+                PlayStyle = "Toàn diện hoàn hảo cả khai cuộc, trung cuộc và tàn cuộc",
+                PieceSymbol = "♔", AccentColor = Color.FromArgb(188, 48, 48), IsExtreme = true
+            }
         };
 
-        private int _selectedLevel = 5;
-        private string _selectedSide = "White";
+        private static readonly object ProgressLock = new();
+        private static readonly string ProgressFilePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ChessGameApp",
+            "practice_progress.json");
 
-        private Panel pnlHeader = null!;
-        private Panel pnlGrid = null!;
-        private Panel pnlBottomDeck = null!;
+        private Panel pnlTopBar = null!;
+        private Button btnBack = null!;
+        private Label lblSubHeader = null!;
+        private Label lblMainTitle = null!;
+        private Panel pnlProgressBadge = null!;
 
-        private Label lblSelectedBotTitle = null!;
-        private Label lblSelectedBotStyle = null!;
-        private Button btnWhite = null!;
-        private Button btnRandom = null!;
-        private Button btnBlack = null!;
-        private CheckBox chkAiHint = null!;
+        private Panel pnlCardsGrid = null!;
+        private readonly Panel[] _tierCards = new Panel[10];
+
+        private Panel pnlBottomBar = null!;
+        private Label lblSelectedEnemy = null!;
+        private Label lblSelectedStyle = null!;
+        private Label lblSideTitle = null!;
+        private readonly List<Button> _sideButtons = new();
+        private CheckBox chkOptimalHint = null!;
         private CheckBox chkBlunderWarn = null!;
+        private Button btnStartPractice = null!;
+
+        // -1 = chưa chọn chế độ nào; chỉ làm nổi bật khi người chơi ấn chuột chọn
+        private int _selectedLevelIndex = -1;
+        private string _selectedSide = "Trắng";
+        private Dictionary<int, LevelProgressRecord> _userProgress = new();
+
+        private static readonly string[] SideDisplayLabels = { "♔ Trắng", "⇄ Ngẫu nhiên", "♚ Đen" };
+        private static readonly string[] SideInternalValues = { "Trắng", "Ngẫu nhiên", "Đen" };
+
+        private Image? _bgImage;
+        private Bitmap? _cachedBgBitmap;
+        private Size _cachedBgSize = Size.Empty;
 
         public BotSelectionView()
         {
             InitializeComponent();
             this.DoubleBuffered = true;
-            BuildUI();
+            _bgImage = LoginView.LoadBackgroundImage();
+            _userProgress = LoadCurrentUserProgress();
 
-            this.Resize += (s, e) => LayoutUI();
-            LayoutUI();
+            BuildPracticeUI();
+            RefreshSelectedTierDetails();
+
+            this.Disposed += (s, e) =>
+            {
+                _cachedBgBitmap?.Dispose();
+                _bgImage?.Dispose();
+            };
+
+            this.Resize += (s, e) =>
+            {
+                if (this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
+                {
+                    LayoutPracticeUI();
+                    this.Invalidate();
+                }
+            };
         }
 
-        private void BuildUI()
+        private static string GetAccountProgressKey()
         {
-            // 1. TOP HEADER BAR
-            pnlHeader = new Panel
+            string? username = LoginView.CurrentAccount?.Username;
+            return string.IsNullOrWhiteSpace(username) ? "guest" : username.Trim().ToLowerInvariant();
+        }
+
+        private static Dictionary<string, Dictionary<int, LevelProgressRecord>> LoadAllProgressStore()
+        {
+            try
+            {
+                if (!File.Exists(ProgressFilePath))
+                    return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+
+                string json = File.ReadAllText(ProgressFilePath);
+                return JsonSerializer.Deserialize<Dictionary<string, Dictionary<int, LevelProgressRecord>>>(json)
+                       ?? new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        private static void SaveAllProgressStore(Dictionary<string, Dictionary<int, LevelProgressRecord>> store)
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(ProgressFilePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                string json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(ProgressFilePath, json);
+            }
+            catch
+            {
+                // Bỏ qua lỗi ghi file nếu thiếu quyền truy cập
+            }
+        }
+
+        private static Dictionary<int, LevelProgressRecord> LoadCurrentUserProgress()
+        {
+            lock (ProgressLock)
+            {
+                var store = LoadAllProgressStore();
+                string key = GetAccountProgressKey();
+                return store.TryGetValue(key, out var progress)
+                    ? progress
+                    : new Dictionary<int, LevelProgressRecord>();
+            }
+        }
+
+        public static void RecordPracticeMatchResult(int level, bool playerWon, int undoCount = 0)
+        {
+            if (level < 1 || level > 10) return;
+
+            lock (ProgressLock)
+            {
+                var store = LoadAllProgressStore();
+                string key = GetAccountProgressKey();
+                if (!store.TryGetValue(key, out var userMap))
+                {
+                    userMap = new Dictionary<int, LevelProgressRecord>();
+                    store[key] = userMap;
+                }
+
+                if (!userMap.TryGetValue(level, out var record))
+                {
+                    record = new LevelProgressRecord();
+                    userMap[level] = record;
+                }
+
+                record.TotalMatches++;
+                if (playerWon)
+                {
+                    record.Wins++;
+                    int earnedStars = undoCount <= 0 ? 3 : (undoCount <= 2 ? 2 : 1);
+                    if (earnedStars > record.BestStars)
+                        record.BestStars = earnedStars;
+                }
+
+                SaveAllProgressStore(store);
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            _userProgress = LoadCurrentUserProgress();
+            pnlProgressBadge?.Invalidate();
+            LayoutPracticeUI();
+            RefreshSideButtonStyles();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
+            {
+                EnsureCachedBackground();
+                if (_cachedBgBitmap != null)
+                {
+                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
+                    return;
+                }
+            }
+            base.OnPaintBackground(e);
+        }
+
+        private void EnsureCachedBackground()
+        {
+            if (_bgImage == null) return;
+            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
+
+            _cachedBgBitmap?.Dispose();
+            _cachedBgSize = this.ClientSize;
+            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
+
+            using var g = Graphics.FromImage(_cachedBgBitmap);
+            LoginView.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
+            using var veilBrush = new SolidBrush(Color.FromArgb(168, 248, 244, 236));
+            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
+        }
+
+        private void BuildPracticeUI()
+        {
+            this.SuspendLayout();
+
+            // 1. THANH TIÊU ĐỀ TRÊN CÙNG
+            pnlTopBar = new Panel
             {
                 Height = 64,
                 BackColor = Color.Transparent
             };
-            this.Controls.Add(pnlHeader);
+            this.Controls.Add(pnlTopBar);
 
-            var btnBack = new Button
+            btnBack = new Button
             {
                 Text = "← QUAY LẠI",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Size = new Size(125, 38),
-                Location = new Point(0, 13),
+                Location = new Point(0, 12),
+                Size = new Size(156, 40),
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnBack.Paint += (s, e) => ApplyRoundedCorners(btnBack, 12);
+            SetRoundedRegion(btnBack, 12);
             btnBack.Click += (s, e) =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new LobbyView());
             };
-            pnlHeader.Controls.Add(btnBack);
+            pnlTopBar.Controls.Add(btnBack);
 
-            var lblTitle = new Label
+            lblSubHeader = new Label
             {
-                Name = "lblTitle",
-                Text = "ĐẤU VỚI BOT - LUYỆN TẬP",
-                Font = new Font("Segoe UI", 17.5f, FontStyle.Bold),
-                Size = new Size(440, 34),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            pnlHeader.Controls.Add(lblTitle);
-
-            var lblSub = new Label
-            {
-                Name = "lblSub",
                 Text = "HUẤN LUYỆN KỲ PHỔ TRÍ TUỆ NHÂN TẠO",
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                Size = new Size(440, 18),
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                Size = new Size(560, 22),
                 TextAlign = ContentAlignment.MiddleCenter,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
-            pnlHeader.Controls.Add(lblSub);
+            pnlTopBar.Controls.Add(lblSubHeader);
 
-            var pnlStarBadge = new Panel
+            lblMainTitle = new Label
             {
-                Name = "pnlStarBadge",
-                Size = new Size(195, 44),
-                Tag = "card"
-            };
-            pnlStarBadge.Paint += (s, e) => ApplyRoundedCorners(pnlStarBadge, 12);
-            pnlHeader.Controls.Add(pnlStarBadge);
-
-            var lblProgressTitle = new Label
-            {
-                Text = "TIẾN ĐỘ DIỆT BOT",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Location = new Point(12, 5),
-                AutoSize = true,
-                Tag = "muted"
-            };
-            pnlStarBadge.Controls.Add(lblProgressTitle);
-
-            var lblProgressVal = new Label
-            {
-                Text = "★ 14 / 30 Sao Vàng",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Location = new Point(12, 21),
-                AutoSize = true,
+                Text = "⚔  ĐẤU LUYỆN - LUYỆN TẬP AI",
+                Font = new Font("Segoe UI", 16f, FontStyle.Bold),
+                Size = new Size(560, 40),
+                TextAlign = ContentAlignment.MiddleCenter,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
-            pnlStarBadge.Controls.Add(lblProgressVal);
+            pnlTopBar.Controls.Add(lblMainTitle);
 
-            // 2. GRID 5x2 (10 CẤP ĐỘ BOT)
-            pnlGrid = new Panel
+            pnlProgressBadge = new Panel
+            {
+                Size = new Size(242, 52),
+                Tag = "sidebar"
+            };
+            SetRoundedRegion(pnlProgressBadge, 14);
+            pnlProgressBadge.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var fill = new SolidBrush(Color.FromArgb(26, ThemeManager.Primary));
+                using var pen = new Pen(Color.FromArgb(95, ThemeManager.Primary), 1.4f);
+                e.Graphics.FillRectangle(fill, 0, 0, pnlProgressBadge.Width, pnlProgressBadge.Height);
+                e.Graphics.DrawRectangle(pen, 0, 0, pnlProgressBadge.Width - 1, pnlProgressBadge.Height - 1);
+
+                int totalStars = _userProgress.Values.Sum(r => Math.Clamp(r.BestStars, 0, 3));
+
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                using var capFont = new Font("Segoe UI", 8f, FontStyle.Bold);
+                using var valFont = new Font("Segoe UI", 9.8f, FontStyle.Bold);
+                using var mutedBrush = new SolidBrush(ThemeManager.TextMuted);
+                using var primBrush = new SolidBrush(ThemeManager.Primary);
+
+                e.Graphics.DrawString("TIẾN ĐỘ ĐẤU LUYỆN", capFont, mutedBrush, new RectangleF(6, 4, pnlProgressBadge.Width - 12, 20), sf);
+                e.Graphics.DrawString($"★ {totalStars} / 30 Sao Vàng", valFont, primBrush, new RectangleF(6, 23, pnlProgressBadge.Width - 12, 24), sf);
+            };
+            pnlTopBar.Controls.Add(pnlProgressBadge);
+
+            // 2. LƯỚI 10 THẺ CẤP ĐỘ AI (2 HÀNG x 5 CỘT - PHÓNG TO TỐI ĐA)
+            pnlCardsGrid = new Panel
             {
                 BackColor = Color.Transparent
             };
-            this.Controls.Add(pnlGrid);
+            this.Controls.Add(pnlCardsGrid);
 
-            // 3. BOTTOM CONTROL DECK BAR
-            pnlBottomDeck = new Panel
+            for (int i = 0; i < BotTiers.Length; i++)
             {
-                Height = 82,
-                Tag = "sidebar"
+                int tierIndex = i;
+                var card = new Panel
+                {
+                    Tag = "card",
+                    Cursor = Cursors.Hand
+                };
+                SetRoundedRegion(card, 18);
+                card.Paint += (s, e) => PaintTierCard(card, tierIndex, e.Graphics);
+                card.Click += (s, e) =>
+                {
+                    _selectedLevelIndex = tierIndex;
+                    RefreshSelectedTierDetails();
+                };
+
+                _tierCards[i] = card;
+                pnlCardsGrid.Controls.Add(card);
+            }
+
+            // 3. THANH ĐIỀU KHIỂN DƯỚI CÙNG
+            pnlBottomBar = new Panel
+            {
+                Height = 84,
+                Tag = "card"
             };
-            pnlBottomDeck.Paint += (s, e) => ApplyRoundedCorners(pnlBottomDeck, 16);
-            this.Controls.Add(pnlBottomDeck);
-
-            lblSelectedBotTitle = new Label
+            SetRoundedRegion(pnlBottomBar, 18);
+            pnlBottomBar.Paint += (s, e) =>
             {
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-                Location = new Point(20, 14),
-                Size = new Size(360, 26),
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var borderPen = new Pen(Color.FromArgb(80, ThemeManager.Primary), 1.5f);
+                e.Graphics.DrawRectangle(borderPen, 0, 0, pnlBottomBar.Width - 1, pnlBottomBar.Height - 1);
+            };
+            this.Controls.Add(pnlBottomBar);
+
+            lblSelectedEnemy = new Label
+            {
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                Height = 28,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
-            pnlBottomDeck.Controls.Add(lblSelectedBotTitle);
+            pnlBottomBar.Controls.Add(lblSelectedEnemy);
 
-            lblSelectedBotStyle = new Label
+            lblSelectedStyle = new Label
             {
-                Font = new Font("Segoe UI", 8.5f),
-                Location = new Point(20, 42),
-                Size = new Size(370, 24),
+                Font = new Font("Segoe UI", 9f),
+                Height = 24,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            pnlBottomDeck.Controls.Add(lblSelectedBotStyle);
+            pnlBottomBar.Controls.Add(lblSelectedStyle);
 
-            // Chọn phe cầm quân
-            var lblSideCaption = new Label
+            lblSideTitle = new Label
             {
-                Name = "lblSideCaption",
                 Text = "CHỌN PHE CẦM QUÂN",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Size = new Size(330, 16),
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Height = 20,
                 TextAlign = ContentAlignment.MiddleCenter,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            pnlBottomDeck.Controls.Add(lblSideCaption);
+            pnlBottomBar.Controls.Add(lblSideTitle);
 
-            btnWhite = CreateSideButton("⚪ Trắng", 104, () => SelectSide("White"));
-            btnRandom = CreateSideButton("⇄ Ngẫu nhiên", 112, () => SelectSide("Random"));
-            btnBlack = CreateSideButton("⚫ Đen", 96, () => SelectSide("Black"));
-            pnlBottomDeck.Controls.Add(btnWhite);
-            pnlBottomDeck.Controls.Add(btnRandom);
-            pnlBottomDeck.Controls.Add(btnBlack);
-
-            // Trợ giúp ván đấu
-            chkAiHint = new CheckBox
+            _sideButtons.Clear();
+            for (int i = 0; i < SideDisplayLabels.Length; i++)
             {
-                Name = "chkAiHint",
+                string internalVal = SideInternalValues[i];
+                var btnSide = new Button
+                {
+                    Text = SideDisplayLabels[i],
+                    Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
+                    Height = 38,
+                    Padding = new Padding(0),
+                    Margin = new Padding(0),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    FlatStyle = FlatStyle.Flat,
+                    UseVisualStyleBackColor = false,
+                    AutoEllipsis = false,
+                    UseCompatibleTextRendering = true,
+                    Cursor = Cursors.Hand
+                };
+                SetRoundedRegion(btnSide, 10);
+                btnSide.Click += (s, e) =>
+                {
+                    _selectedSide = internalVal;
+                    RefreshSideButtonStyles();
+                };
+                _sideButtons.Add(btnSide);
+                pnlBottomBar.Controls.Add(btnSide);
+            }
+
+            chkOptimalHint = new CheckBox
+            {
                 Text = "Gợi ý AI Tối Ưu",
                 Checked = true,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                AutoSize = true
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
+                Size = new Size(215, 28),
+                UseCompatibleTextRendering = true,
+                Tag = "primary",
+                Cursor = Cursors.Hand
             };
-            pnlBottomDeck.Controls.Add(chkAiHint);
+            pnlBottomBar.Controls.Add(chkOptimalHint);
 
             chkBlunderWarn = new CheckBox
             {
-                Name = "chkBlunderWarn",
                 Text = "Cảnh Báo Nước Đi Ẩu",
                 Checked = true,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                AutoSize = true
-            };
-            pnlBottomDeck.Controls.Add(chkBlunderWarn);
-
-            // Nút CTA BẮT ĐẦU ĐẤU
-            var btnStart = new Button
-            {
-                Name = "btnStart",
-                Text = "⚔  BẮT ĐẦU ĐẤU",
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                Size = new Size(205, 48),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
+                Size = new Size(235, 28),
+                UseCompatibleTextRendering = true,
+                Tag = "primary",
                 Cursor = Cursors.Hand
             };
-            btnStart.Paint += (s, e) => ApplyRoundedCorners(btnStart, 14);
-            btnStart.Click += (s, e) => StartBotMatch();
-            pnlBottomDeck.Controls.Add(btnStart);
+            pnlBottomBar.Controls.Add(chkBlunderWarn);
 
-            UpdateSelectedBotSummary();
-            UpdateSideButtonsVisual();
-        }
-
-        private void LayoutUI()
-        {
-            if (pnlHeader == null || pnlGrid == null || pnlBottomDeck == null) return;
-
-            int marginX = 24;
-            int contentW = Math.Max(940, this.ClientSize.Width - marginX * 2);
-
-            pnlHeader.Location = new Point(marginX, 10);
-            pnlHeader.Width = contentW;
-
-            var lblSub = pnlHeader.Controls["lblSub"];
-            var lblTitle = pnlHeader.Controls["lblTitle"];
-            var pnlStar = pnlHeader.Controls["pnlStarBadge"];
-            if (lblSub != null) lblSub.Location = new Point((contentW - lblSub.Width) / 2, 4);
-            if (lblTitle != null) lblTitle.Location = new Point((contentW - lblTitle.Width) / 2, 22);
-            if (pnlStar != null) pnlStar.Location = new Point(contentW - pnlStar.Width, 10);
-
-            pnlBottomDeck.Location = new Point(marginX, Math.Max(540, this.ClientSize.Height - 96));
-            pnlBottomDeck.Width = contentW;
-
-            // Căn chỉnh các thành phần trong thanh điều khiển dưới đáy
-            var btnStart = pnlBottomDeck.Controls["btnStart"];
-            if (btnStart != null)
-                btnStart.Location = new Point(contentW - btnStart.Width - 18, 17);
-
-            int sideStartX = Math.Max(395, (contentW - 520) / 2);
-            var lblSideCap = pnlBottomDeck.Controls["lblSideCaption"];
-            if (lblSideCap != null) lblSideCap.Location = new Point(sideStartX, 10);
-
-            btnWhite.Location = new Point(sideStartX, 30);
-            btnRandom.Location = new Point(btnWhite.Right + 6, 30);
-            btnBlack.Location = new Point(btnRandom.Right + 6, 30);
-
-            int chkX = btnBlack.Right + 18;
-            chkAiHint.Location = new Point(chkX, 20);
-            chkBlunderWarn.Location = new Point(chkX, 44);
-
-            // Lưới 5x2
-            int gridTop = pnlHeader.Bottom + 10;
-            int gridH = Math.Max(390, pnlBottomDeck.Top - gridTop - 12);
-            pnlGrid.Location = new Point(marginX, gridTop);
-            pnlGrid.Size = new Size(contentW, gridH);
-
-            RebuildBotGrid(contentW, gridH);
-        }
-
-        private void RebuildBotGrid(int totalW, int totalH)
-        {
-            pnlGrid.Controls.Clear();
-            int cols = 5;
-            int rows = 2;
-            int gapX = 14;
-            int gapY = 12;
-
-            int cardW = (totalW - gapX * (cols - 1)) / cols;
-            int cardH = (totalH - gapY * (rows - 1)) / rows;
-
-            for (int i = 0; i < _bots.Count; i++)
+            btnStartPractice = new Button
             {
-                int r = i / cols;
-                int c = i % cols;
-                int x = c * (cardW + gapX);
-                int y = r * (cardH + gapY);
+                Text = "⚔  BẮT ĐẦU",
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                Size = new Size(184, 48),
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                BackColor = ThemeManager.Primary,
+                ForeColor = Color.White,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
+                Cursor = Cursors.Hand
+            };
+            btnStartPractice.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnStartPractice, 14);
+            btnStartPractice.Click += BtnStartPractice_Click;
+            pnlBottomBar.Controls.Add(btnStartPractice);
 
-                pnlGrid.Controls.Add(CreateBotCard(_bots[i], x, y, cardW, cardH));
+            RefreshSideButtonStyles();
+            this.ResumeLayout(false);
+        }
+
+        private void PaintTierCard(Panel card, int index, Graphics g)
+        {
+            var tier = BotTiers[index];
+            bool isSelected = index == _selectedLevelIndex;
+            _userProgress.TryGetValue(tier.Level, out var prog);
+
+            int wins = prog?.Wins ?? 0;
+            int totalMatches = prog?.TotalMatches ?? 0;
+            int starsEarned = Math.Clamp(prog?.BestStars ?? 0, 0, 3);
+            bool hasPassed = wins > 0;
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            // Hiệu ứng nổi bật CHỈ xuất hiện khi người chơi ấn chuột chọn ô này
+            if (isSelected)
+            {
+                using var selBg = new SolidBrush(Color.FromArgb(34, ThemeManager.Primary));
+                g.FillRectangle(selBg, 0, 0, card.Width, card.Height);
+
+                using var innerGlow = new Pen(Color.FromArgb(90, ThemeManager.Primary), 5f);
+                g.DrawRectangle(innerGlow, 3, 3, card.Width - 7, card.Height - 7);
+
+                using var selPen = new Pen(ThemeManager.Primary, 3f);
+                g.DrawRectangle(selPen, 1, 1, card.Width - 3, card.Height - 3);
+            }
+            else
+            {
+                using var borderPen = new Pen(Color.FromArgb(55, ThemeManager.Primary), 1.2f);
+                g.DrawRectangle(borderPen, 0, 0, card.Width - 1, card.Height - 1);
+            }
+
+            int padX = 16;
+            int contentW = card.Width - padX * 2;
+
+            // 1. Dòng trên cùng: CẤP XX • ELO + Trạng thái thực tế
+            using var headerFont = new Font("Consolas", 9f, FontStyle.Bold);
+            using var mutedBrush = new SolidBrush(ThemeManager.TextMuted);
+            using var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
+            using var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
+            using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+
+            string levelHeader = $"CẤP {tier.Level:D2} • {tier.Elo} ELO";
+            g.DrawString(levelHeader, headerFont, mutedBrush,
+                new RectangleF(padX, 12, contentW * 0.64f, 24), sfLeft);
+
+            string badgeText = isSelected
+                ? "✔ Đang chọn"
+                : (hasPassed ? "✔ Đã vượt" : tier.DifficultyLabel);
+            Color badgeColor = isSelected
+                ? ThemeManager.Primary
+                : (hasPassed
+                    ? Color.FromArgb(46, 125, 68)
+                    : (tier.IsExtreme ? Color.FromArgb(188, 48, 48) : tier.AccentColor));
+
+            using var badgeFont = new Font("Segoe UI", 8.6f, FontStyle.Bold);
+            using var badgeBrush = new SolidBrush(badgeColor);
+            g.DrawString(badgeText, badgeFont, badgeBrush,
+                new RectangleF(padX + contentW * 0.56f, 11, contentW * 0.44f, 24), sfRight);
+
+            // 2. Hàng sao đánh giá thực tế (3 sao)
+            string starsStr = new string('★', starsEarned) + new string('☆', 3 - starsEarned);
+            using var starFont = new Font("Segoe UI Symbol", 11.5f, FontStyle.Bold);
+            using var starBrush = new SolidBrush(starsEarned > 0 ? Color.FromArgb(204, 152, 24) : Color.FromArgb(180, 170, 154));
+            g.DrawString(starsStr, starFont, starBrush, new RectangleF(padX, 36, contentW, 24), sfLeft);
+
+            // 3. Huy hiệu quân cờ AI ở vùng giữa thẻ (tự co giãn theo chiều cao lớn của thẻ)
+            int footerH = 36;
+            int textBlockH = 78;
+            int middleTop = 64;
+            int middleBottom = card.Height - footerH - textBlockH - 8;
+            int middleH = Math.Max(52, middleBottom - middleTop);
+
+            int emblemSize = Math.Clamp((int)(middleH * 0.72), 48, 84);
+            int emblemX = (card.Width - emblemSize) / 2;
+            int emblemY = middleTop + (middleH - emblemSize) / 2;
+
+            Color emblemColor = isSelected ? ThemeManager.Primary : tier.AccentColor;
+            using var emblemFill = new SolidBrush(Color.FromArgb(isSelected ? 42 : 20, emblemColor));
+            using var emblemPen = new Pen(Color.FromArgb(isSelected ? 210 : 90, emblemColor), isSelected ? 2.5f : 1.4f);
+            g.FillEllipse(emblemFill, emblemX, emblemY, emblemSize, emblemSize);
+            g.DrawEllipse(emblemPen, emblemX, emblemY, emblemSize, emblemSize);
+
+            float symbolSize = Math.Clamp(emblemSize * 0.46f, 22f, 38f);
+            using var symbolFont = new Font("Segoe UI Symbol", symbolSize, FontStyle.Bold);
+            using var symbolBrush = new SolidBrush(emblemColor);
+            g.DrawString(tier.PieceSymbol, symbolFont, symbolBrush,
+                new RectangleF(emblemX, emblemY + 1, emblemSize, emblemSize), sfCenter);
+
+            // 4. Tên cấp độ AI & Mô tả ngắn
+            int titleY = card.Height - footerH - textBlockH;
+            using var titleFont = new Font("Segoe UI", 12f, FontStyle.Bold);
+            Color titleColor = isSelected
+                ? ThemeManager.Primary
+                : (tier.IsExtreme ? Color.FromArgb(188, 48, 48) : Color.FromArgb(44, 36, 26));
+            using var titleBrush = new SolidBrush(titleColor);
+            g.DrawString(tier.Title, titleFont, titleBrush,
+                new RectangleF(padX, titleY, contentW, 28), sfLeft);
+
+            using var descFont = new Font("Segoe UI", 8.8f);
+            using var descFormat = new StringFormat
+            {
+                Alignment = StringAlignment.Near,
+                LineAlignment = StringAlignment.Near,
+                Trimming = StringTrimming.Word
+            };
+            g.DrawString(tier.Description, descFont, mutedBrush,
+                new RectangleF(padX, titleY + 30, contentW, 44), descFormat);
+
+            // 5. Chân thẻ: Thống kê thực tế (chưa đấu -> Chưa thi đấu • 0/3 Sao)
+            int footerY = card.Height - footerH;
+            using var linePen = new Pen(Color.FromArgb(45, ThemeManager.Primary), 1f);
+            g.DrawLine(linePen, padX, footerY, card.Width - padX, footerY);
+
+            string footerText;
+            if (totalMatches == 0)
+            {
+                footerText = $"Chưa thi đấu • {starsEarned}/3 Sao";
+            }
+            else
+            {
+                int winRate = (int)Math.Round(wins * 100.0 / totalMatches);
+                footerText = $"Tỉ lệ thắng: {winRate}% ({wins}/{totalMatches}) • {starsEarned}/3 Sao";
+            }
+
+            using var footerFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            using var footerBrush = new SolidBrush(
+                isSelected ? ThemeManager.Primary : (hasPassed ? Color.FromArgb(46, 125, 68) : ThemeManager.TextMuted));
+            g.DrawString(footerText, footerFont, footerBrush,
+                new RectangleF(padX, footerY + 2, contentW, footerH - 4), sfCenter);
+        }
+
+        private void RefreshSelectedTierDetails()
+        {
+            if (_selectedLevelIndex < 0 || _selectedLevelIndex >= BotTiers.Length)
+            {
+                lblSelectedEnemy.Text = "CHƯA CHỌN CẤP ĐỘ AI — Nhấn vào một ô bên trên để chọn";
+                lblSelectedStyle.Text = "Chọn một trong 10 cấp độ AI để xem phong cách thi đấu chi tiết";
+            }
+            else
+            {
+                var tier = BotTiers[_selectedLevelIndex];
+                lblSelectedEnemy.Text = $"ĐỐI THỦ: CẤP {tier.Level:D2} - {tier.Title.ToUpper()} ({tier.Elo} ELO)";
+                lblSelectedStyle.Text = $"Phong cách: {tier.PlayStyle}";
+            }
+
+            for (int i = 0; i < _tierCards.Length; i++)
+            {
+                _tierCards[i]?.Invalidate();
             }
         }
 
-        private Panel CreateBotCard(BotLevelInfo bot, int x, int y, int w, int h)
+        private void RefreshSideButtonStyles()
         {
-            bool isSelected = bot.Level == _selectedLevel;
+            Color activeBg = ThemeManager.Primary;
+            Color activeFg = Color.White;
+            Color inactiveBg = Color.FromArgb(252, 250, 246);
+            Color inactiveFg = Color.FromArgb(52, 44, 34);
+            Color inactiveBorder = Color.FromArgb(205, 193, 168);
 
-            var card = new Panel
+            for (int i = 0; i < _sideButtons.Count; i++)
             {
-                Location = new Point(x, y),
-                Size = new Size(w, h),
-                Tag = isSelected ? "card-high" : "card",
-                Cursor = Cursors.Hand
-            };
-            card.Paint += (s, e) =>
-            {
-                ApplyRoundedCorners(card, 16);
+                bool isSelected = SideInternalValues[i] == _selectedSide;
+                var btn = _sideButtons[i];
+
                 if (isSelected)
                 {
-                    using var pen = new Pen(ThemeManager.Primary, 3);
-                    e.Graphics.DrawRectangle(pen, 1, 1, card.Width - 3, card.Height - 3);
+                    btn.BackColor = activeBg;
+                    btn.ForeColor = activeFg;
+                    btn.FlatAppearance.BorderColor = activeBg;
+                    btn.FlatAppearance.BorderSize = 2;
+                    btn.FlatAppearance.MouseOverBackColor = activeBg;
+                    btn.FlatAppearance.MouseDownBackColor = activeBg;
                 }
-            };
+                else
+                {
+                    btn.BackColor = inactiveBg;
+                    btn.ForeColor = inactiveFg;
+                    btn.FlatAppearance.BorderColor = inactiveBorder;
+                    btn.FlatAppearance.BorderSize = 1;
+                    btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(242, 236, 222);
+                    btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(234, 226, 208);
+                }
+            }
+        }
 
-            // Dòng trên: Cấp độ + ELO + Huy hiệu trạng thái
-            var lblLevel = new Label
+        private void BtnStartPractice_Click(object? sender, EventArgs e)
+        {
+            if (_selectedLevelIndex < 0 || _selectedLevelIndex >= BotTiers.Length)
             {
-                Text = $"CẤP {bot.Level:00}  •  {bot.Elo} ELO",
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
-                Location = new Point(12, 10),
-                Size = new Size(w - 24, 18),
-                Tag = isSelected ? "primary" : (bot.IsExtreme ? "danger" : "muted")
-            };
-            card.Controls.Add(lblLevel);
-
-            // Số sao đạt được
-            string starsText = bot.Stars switch
-            {
-                3 => "★★★",
-                2 => "★★☆",
-                1 => "★☆☆",
-                _ => "☆☆☆"
-            };
-            var lblStars = new Label
-            {
-                Text = $"{starsText}   {bot.StatusBadge}",
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                Location = new Point(12, 30),
-                Size = new Size(w - 24, 18),
-                Tag = bot.Stars > 0 ? "primary" : "muted"
-            };
-            card.Controls.Add(lblStars);
-
-            // Tên Bot
-            var lblName = new Label
-            {
-                Text = bot.Name,
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                Location = new Point(12, 54),
-                Size = new Size(w - 24, 24),
-                ForeColor = bot.IsExtreme ? ThemeManager.Danger : (isSelected ? ThemeManager.Primary : ThemeManager.TextPrimary)
-            };
-            card.Controls.Add(lblName);
-
-            // Mô tả ngắn
-            var lblDesc = new Label
-            {
-                Text = bot.Description,
-                Font = new Font("Segoe UI", 8f),
-                Location = new Point(12, 80),
-                Size = new Size(w - 24, Math.Max(34, h - 122)),
-                Tag = "muted"
-            };
-            card.Controls.Add(lblDesc);
-
-            // Thanh chỉ số đáy thẻ
-            var pnlStat = new Panel
-            {
-                Location = new Point(10, h - 34),
-                Size = new Size(w - 20, 24),
-                Tag = "sidebar"
-            };
-            pnlStat.Paint += (s, e) => ApplyRoundedCorners(pnlStat, 8);
-            card.Controls.Add(pnlStat);
-
-            var lblStat = new Label
-            {
-                Text = $"{bot.StatLabel}: {bot.StatValue}",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Tag = isSelected ? "primary" : "muted"
-            };
-            pnlStat.Controls.Add(lblStat);
-
-            // Bấm vào thẻ hoặc control con đều chọn cấp độ Bot này
-            void SelectThisBot(object? sender, EventArgs e)
-            {
-                _selectedLevel = bot.Level;
-                UpdateSelectedBotSummary();
-                RebuildBotGrid(pnlGrid.Width, pnlGrid.Height);
-                ThemeManager.ApplyTheme(this);
+                ChessMessageBox.Show(
+                    this,
+                    "Vui lòng ấn chuột chọn một ô cấp độ AI ở phía trên trước khi bắt đầu Đấu Luyện!",
+                    "Chưa chọn cấp độ AI",
+                    ChessMsgType.Warning
+                );
+                return;
             }
 
-            card.Click += SelectThisBot;
-            foreach (Control child in card.Controls)
-                child.Click += SelectThisBot;
+            var tier = BotTiers[_selectedLevelIndex];
+            PieceColor playerColor = CasualRoomView.ResolvePlayerColor(_selectedSide);
 
-            return card;
-        }
-
-        private Button CreateSideButton(string text, int w, Action onClick)
-        {
-            var btn = new Button
+            var aiOpponent = new MatchOpponentProfile
             {
-                Text = text,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Size = new Size(w, 36),
-                Cursor = Cursors.Hand
+                DisplayName = $"AI Cấp {tier.Level:D2} • {tier.Title}",
+                Handle = $"@ai_cap{tier.Level:D2}",
+                Elo = tier.Elo,
+                AvatarSymbol = tier.PieceSymbol,
+                AvatarAccent = tier.AccentColor
             };
-            btn.Paint += (s, e) => ApplyRoundedCorners(btn, 10);
-            btn.Click += (s, e) => onClick();
-            return btn;
-        }
 
-        private void SelectSide(string side)
-        {
-            _selectedSide = side;
-            UpdateSideButtonsVisual();
-        }
-
-        private void UpdateSideButtonsVisual()
-        {
-            if (btnWhite == null) return;
-            btnWhite.Tag = _selectedSide == "White" ? null : "nav";
-            btnRandom.Tag = _selectedSide == "Random" ? null : "nav";
-            btnBlack.Tag = _selectedSide == "Black" ? null : "nav";
-            ThemeManager.ApplyTheme(this);
-        }
-
-        private void UpdateSelectedBotSummary()
-        {
-            var bot = _bots.Find(b => b.Level == _selectedLevel) ?? _bots[4];
-            lblSelectedBotTitle.Text = $"ĐỐI THỦ: CẤP {bot.Level:00} - {bot.Name.ToUpper()} ({bot.Elo} ELO)";
-            lblSelectedBotStyle.Text = $"Phong cách: {bot.PlayStyle}";
-        }
-
-        private void StartBotMatch()
-        {
             if (this.FindForm() is Form1 mainForm)
             {
-                mainForm.NavigateTo(new GameView());
+                mainForm.NavigateTo(new GameView(
+                    opponent: aiOpponent,
+                    playerColor: playerColor,
+                    timeControl: "Tự do",
+                    roomHeaderTitle: $"ĐẤU LUYỆN • CẤP {tier.Level:D2} - {tier.Title.ToUpper()}",
+                    returnToCasualRoom: false,
+                    practiceLevel: tier.Level
+                ));
             }
         }
 
-        private static void ApplyRoundedCorners(Control ctrl, int radius)
+        private void LayoutPracticeUI()
         {
-            if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
-            using var path = new GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
-            path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
-            path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
-            path.CloseFigure();
-            ctrl.Region = new Region(path);
+            if (pnlTopBar == null || pnlCardsGrid == null || pnlBottomBar == null) return;
+            if (this.ClientSize.Width < 500 || this.ClientSize.Height < 450) return;
+
+            this.SuspendLayout();
+
+            // Mở rộng tối đa chiều ngang toàn màn hình
+            int marginX = 20;
+            int shellW = Math.Max(960, this.ClientSize.Width - marginX * 2);
+            int shellX = (this.ClientSize.Width - shellW) / 2;
+
+            // 1. Top Bar
+            pnlTopBar.Location = new Point(shellX, 10);
+            pnlTopBar.Width = shellW;
+
+            lblSubHeader.Location = new Point((shellW - lblSubHeader.Width) / 2, 2);
+            lblMainTitle.Location = new Point((shellW - lblMainTitle.Width) / 2, 23);
+            pnlProgressBadge.Location = new Point(shellW - pnlProgressBadge.Width, 6);
+
+            // 2. Bottom Bar
+            int bottomY = Math.Max(520, this.ClientSize.Height - pnlBottomBar.Height - 14);
+            pnlBottomBar.Bounds = new Rectangle(shellX, bottomY, shellW, 84);
+
+            // Đo chiều rộng chữ thực tế để nút "⇄ Ngẫu nhiên" và checkbox không bao giờ bị cắt
+            int pad = 16;
+            btnStartPractice.Location = new Point(shellW - pad - btnStartPractice.Width, (pnlBottomBar.Height - btnStartPractice.Height) / 2);
+
+            int checkBoxW = 228;
+            int checksX = btnStartPractice.Left - checkBoxW - 14;
+            chkOptimalHint.Bounds = new Rectangle(checksX, 12, checkBoxW, 28);
+            chkBlunderWarn.Bounds = new Rectangle(checksX, 44, checkBoxW, 28);
+
+            int sideBtnGap = 8;
+            using var sideFont = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            int wWhite = Math.Max(104, TextRenderer.MeasureText(SideDisplayLabels[0], sideFont).Width + 30);
+            int wRandom = Math.Max(158, TextRenderer.MeasureText(SideDisplayLabels[1], sideFont).Width + 32);
+            int wBlack = Math.Max(100, TextRenderer.MeasureText(SideDisplayLabels[2], sideFont).Width + 30);
+
+            int sideGroupW = wWhite + wRandom + wBlack + sideBtnGap * 2;
+            int sideGroupX = checksX - sideGroupW - 18;
+
+            lblSideTitle.Bounds = new Rectangle(sideGroupX, 8, sideGroupW, 20);
+            if (_sideButtons.Count == 3)
+            {
+                _sideButtons[0].Bounds = new Rectangle(sideGroupX, 32, wWhite, 38);
+                _sideButtons[1].Bounds = new Rectangle(sideGroupX + wWhite + sideBtnGap, 32, wRandom, 38);
+                _sideButtons[2].Bounds = new Rectangle(sideGroupX + wWhite + wRandom + sideBtnGap * 2, 32, wBlack, 38);
+            }
+
+            int leftTextW = Math.Max(240, sideGroupX - pad - 14);
+            lblSelectedEnemy.Bounds = new Rectangle(pad, 13, leftTextW, 28);
+            lblSelectedStyle.Bounds = new Rectangle(pad, 44, leftTextW, 24);
+
+            // 3. Lưới 10 thẻ cấp độ (2 hàng x 5 cột) chiếm toàn bộ chiều cao còn lại (TO NHẤT CÓ THỂ)
+            int gridTop = pnlTopBar.Bottom + 10;
+            int gridH = Math.Max(420, pnlBottomBar.Top - gridTop - 12);
+            pnlCardsGrid.Bounds = new Rectangle(shellX, gridTop, shellW, gridH);
+
+            int colGap = 14;
+            int rowGap = 14;
+            int cardW = (shellW - colGap * 4) / 5;
+            int cardH = (gridH - rowGap) / 2;
+
+            for (int i = 0; i < _tierCards.Length; i++)
+            {
+                int row = i / 5;
+                int col = i % 5;
+                _tierCards[i].Bounds = new Rectangle(col * (cardW + colGap), row * (cardH + rowGap), cardW, cardH);
+                _tierCards[i].Invalidate();
+            }
+
+            this.ResumeLayout(true);
+        }
+
+        private static void SetRoundedRegion(Control ctrl, int radius)
+        {
+            void UpdateRegion()
+            {
+                if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
+                using var path = new GraphicsPath();
+                int d = radius * 2;
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
+                path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
+                path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                ctrl.Region?.Dispose();
+                ctrl.Region = new Region(path);
+            }
+
+            UpdateRegion();
+            ctrl.Resize += (s, e) => UpdateRegion();
+        }
+
+        private void BotSelectionView_Load(object sender, EventArgs e)
+        {
         }
     }
 }

@@ -30,6 +30,7 @@ namespace ChessGame.App.Views
         private Panel pnlCardsGrid = null!;
         private Panel pnlStatusBar = null!;
 
+        private Label lblBadges = null!;
         private Label lblClientVerLeft = null!;
         private Label lblClientFpsRight = null!;
 
@@ -73,6 +74,7 @@ namespace ChessGame.App.Views
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            RefreshPlayerBannerBadges();
             LayoutDashboard();
         }
 
@@ -119,7 +121,6 @@ namespace ChessGame.App.Views
             };
             this.Controls.Add(pnlSidebar);
 
-            // Logo tròn thương hiệu CHESS GO ở góc trên Sidebar
             var pnlSideLogo = new Panel
             {
                 Size = new Size(46, 46),
@@ -160,7 +161,7 @@ namespace ChessGame.App.Views
 
             var lblSideSub = new Label
             {
-                Text = "Bản lĩnh kì thủ",
+                Text = "Bản lĩnh kỳ thủ",
                 Font = new Font("Segoe UI", 8.8f),
                 Location = new Point(71, 43),
                 Size = new Size(165, 24),
@@ -177,16 +178,12 @@ namespace ChessGame.App.Views
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new CasualRoomView());
             });
-            AddNavButton(pnlSidebar, "♜  Luyện Tập Bot", 190, isActive: false, () =>
+            AddNavButton(pnlSidebar, "♜  Đấu Luyện", 190, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new BotSelectionView());
             });
-            AddNavButton(pnlSidebar, "♛  Trận Đấu Rank", 240, isActive: false, () =>
-            {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.RankBlitz3Plus2, new LobbyView()));
-            });
+            AddNavButton(pnlSidebar, "♛  Trận Đấu Rank", 240, isActive: false, TryStartRankedMatch);
             AddNavButton(pnlSidebar, "★  Bảng Xếp Hạng", 290, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
@@ -198,7 +195,6 @@ namespace ChessGame.App.Views
                     mainForm.NavigateTo(new SettingsView(this));
             });
 
-            // Thông tin phiên bản ở đáy Sidebar
             lblClientVerLeft = new Label
             {
                 Text = "Client v3.4",
@@ -237,7 +233,7 @@ namespace ChessGame.App.Views
                 : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
             string handleText = currentUser != null ? $"@{currentUser.Username}" : "@guest_player";
             int elo = currentUser?.Elo ?? 1000;
-            int reputation = currentUser?.Reputation ?? 100;
+            int reputation = CasualRoomView.GetEffectiveReputation();
             string nationality = currentUser?.Nationality ?? "Việt Nam";
             string rankName = GetRankTitle(elo);
 
@@ -254,7 +250,6 @@ namespace ChessGame.App.Views
             };
             pnlContentArea.Controls.Add(pnlPlayerBanner);
 
-            // Avatar mặc định là hình quân Tốt (♟)
             var pnlAvatar = new Panel
             {
                 Size = new Size(64, 64),
@@ -301,7 +296,7 @@ namespace ChessGame.App.Views
             };
             pnlPlayerBanner.Controls.Add(lblUsernameHandle);
 
-            var lblBadges = new Label
+            lblBadges = new Label
             {
                 Text = $"♛ {rankName} ({elo} Elo)    •    ✦ Uy tín: {reputation}/100    •    ◈ {nationality}",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
@@ -338,7 +333,7 @@ namespace ChessGame.App.Views
             };
             pnlContentArea.Controls.Add(pnlCardsGrid);
 
-            // 2c. Thanh trạng thái chân trang (Máy chủ Việt Nam)
+            // 2c. Thanh trạng thái chân trang
             pnlStatusBar = new Panel
             {
                 Height = 46,
@@ -372,7 +367,42 @@ namespace ChessGame.App.Views
             this.ResumeLayout(false);
         }
 
-        private static string GetRankTitle(int elo)
+        private void RefreshPlayerBannerBadges()
+        {
+            if (lblBadges == null || lblBadges.IsDisposed) return;
+
+            var currentUser = LoginView.CurrentAccount;
+            int elo = currentUser?.Elo ?? 1000;
+            int reputation = CasualRoomView.GetEffectiveReputation();
+            string nationality = currentUser?.Nationality ?? "Việt Nam";
+            string rankName = GetRankTitle(elo);
+
+            lblBadges.Text = $"♛ {rankName} ({elo} Elo)    •    ✦ Uy tín: {reputation}/100    •    ◈ {nationality}";
+        }
+
+        private void TryStartRankedMatch()
+        {
+            int currentRep = CasualRoomView.GetEffectiveReputation();
+            if (currentRep <= 80)
+            {
+                ChessMessageBox.Show(
+                    this,
+                    $"Điểm Uy tín hiện tại của bạn là {currentRep}/100 (cần đạt trên 80 điểm để tham gia Đấu Rank).\n\n" +
+                    "Bạn cần tham gia Đấu thường, Đấu giải trí hoặc Đấu luyện để tăng điểm Uy tín!",
+                    "Không đủ điểm Uy tín",
+                    ChessMsgType.Warning
+                );
+                return;
+            }
+
+            int myElo = LoginView.CurrentAccount?.Elo ?? 1000;
+            if (this.FindForm() is Form1 mainForm)
+            {
+                mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.CreateRankedForPlayer(myElo), new LobbyView()));
+            }
+        }
+
+        public static string GetRankTitle(int elo)
         {
             if (elo >= 1900) return "Đại Kiện Tướng";
             if (elo >= 1600) return "Kim Cương";
@@ -461,18 +491,14 @@ namespace ChessGame.App.Views
                 tagBadge: "★ ĐỀ XUẤT • BLITZ 3+2", iconSymbol: "♛", title: "ĐẤU RANK",
                 subtitle: "Đẳng cấp lên tiếng\nBảng vàng xướng tên",
                 btnText: "⚡ Tìm Trận Rank",
-                onClick: () =>
-                {
-                    if (this.FindForm() is Form1 mainForm)
-                        mainForm.NavigateTo(new MatchmakingView(MatchModeConfig.RankBlitz3Plus2, new LobbyView()));
-                }
+                onClick: TryStartRankedMatch
             );
 
             var card2 = CreateModeCard(
                 index: 2, x: (cardW + gap) * 2, width: cardW, height: cardHeight,
-                tagBadge: "AI LV.10", iconSymbol: "♜", title: "ĐẤU VỚI BOT",
+                tagBadge: "AI LV.10", iconSymbol: "♜", title: "ĐẤU LUYỆN",
                 subtitle: "Luyện tập đỉnh cao\nTự tin thực chiến",
-                btnText: "Luyện Tập",
+                btnText: "Đấu Luyện",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)
@@ -755,14 +781,6 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btn, 16);
             btn.Click += (s, e) => onClick();
             parent.Controls.Add(btn);
-        }
-
-        private void StartGame()
-        {
-            if (this.FindForm() is Form1 mainForm)
-            {
-                mainForm.NavigateTo(new GameView());
-            }
         }
 
         private static void SetRoundedRegion(Control ctrl, int radius)

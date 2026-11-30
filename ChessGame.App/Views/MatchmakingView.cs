@@ -1,7 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows.Forms;
+using ChessGame.Core.Enums;
 using Timer = System.Windows.Forms.Timer;
 
 namespace ChessGame.App.Views
@@ -12,25 +17,164 @@ namespace ChessGame.App.Views
         string EstimatedWaitText,
         int AutoMatchSeconds = 5,
         string SimulatedOpponentName = "HanoiTactics_99",
-        string SimulatedOpponentRank = "Đại Kiện Tướng • 2385 Elo"
+        string SimulatedOpponentRank = "Vàng • 1215 Elo",
+        string TimeControl = "10+0",
+        int SimulatedOpponentElo = 1215,
+        string SimulatedOpponentHandle = "@hanoitactics_99",
+        string SimulatedOpponentSymbol = "♞",
+        int SimulatedOpponentAccentArgb = 0
     )
     {
-        public static MatchModeConfig RankBlitz3Plus2 => new(
-            "ĐẤU RANK  •  BLITZ 3+2  •  MÙA 4",
-            "📡 2350 - 2480 Elo",
-            "Thời gian chờ ước tính: ~15 giây",
-            AutoMatchSeconds: 4,
-            SimulatedOpponentName: "SaigonBlitz_VN",
-            SimulatedOpponentRank: "Đại Kiện Tướng • 2425 Elo"
-        );
+        private static readonly (string Name, string Handle, string Symbol)[] RealisticPlayers =
+        {
+            ("Minh Quân", "@minhquan_vn", "♞"),
+            ("Tuấn Anh", "@tuananh_hn", "♝"),
+            ("Hoàng Nam", "@hoangnam99", "♜"),
+            ("Khánh Linh", "@khanhlinh_chess", "♞"),
+            ("Đức Anh", "@ducanh_2k3", "♟"),
+            ("Quang Huy", "@quanghuy_sg", "♝"),
+            ("Thùy Dương", "@thuyduong_kt", "♞"),
+            ("Bảo Long", "@baolong_chess", "♜"),
+            ("Gia Huy", "@giahuy_dn", "♞"),
+            ("Phương Thảo", "@phuongthao_04", "♝")
+        };
+
+        public static MatchModeConfig CreateRankedForPlayer(int playerElo)
+        {
+            int safePlayerElo = Math.Max(100, playerElo);
+            int spread = 60;
+            int minElo = Math.Max(100, safePlayerElo - spread);
+            int maxElo = safePlayerElo + spread;
+
+            // 1. Ưu tiên tìm người chơi thật có mức Elo sát với người chơi (±65 Elo)
+            var matchedHuman = FindRealPlayerCloseInElo(safePlayerElo, maxDiff: 65);
+            if (matchedHuman != null)
+            {
+                string humanName = string.IsNullOrWhiteSpace(matchedHuman.FullName)
+                    ? matchedHuman.Username
+                    : matchedHuman.FullName;
+                string humanRank = $"{LobbyView.GetRankTitle(matchedHuman.Elo)} • {matchedHuman.Elo} Elo";
+
+                return new MatchModeConfig(
+                    ModeTitle: "ĐẤU RANK  •  BLITZ 3+2  •  MÙA 4",
+                    EloRangeText: $"📡 {minElo} - {maxElo} Elo",
+                    EstimatedWaitText: "Đang kết nối kỳ thủ cùng mức Elo...",
+                    AutoMatchSeconds: Random.Shared.Next(3, 5),
+                    SimulatedOpponentName: humanName,
+                    SimulatedOpponentRank: humanRank,
+                    TimeControl: "3+2",
+                    SimulatedOpponentElo: matchedHuman.Elo,
+                    SimulatedOpponentHandle: $"@{matchedHuman.Username.ToLowerInvariant()}",
+                    SimulatedOpponentSymbol: "♞"
+                );
+            }
+
+            // 2. Nếu không tìm thấy người thật phù hợp, thầm lặng ghép với bot có Elo tương đương (±30 Elo)
+            int botElo = Math.Max(100, safePlayerElo + Random.Shared.Next(-28, 32));
+            var profile = RealisticPlayers[Random.Shared.Next(RealisticPlayers.Length)];
+            string botRankText = $"{LobbyView.GetRankTitle(botElo)} • {botElo} Elo";
+
+            return new MatchModeConfig(
+                ModeTitle: "ĐẤU RANK  •  BLITZ 3+2  •  MÙA 4",
+                EloRangeText: $"📡 {minElo} - {maxElo} Elo",
+                EstimatedWaitText: "Thời gian chờ ước tính: ~10 giây",
+                AutoMatchSeconds: Random.Shared.Next(5, 7),
+                SimulatedOpponentName: profile.Name,
+                SimulatedOpponentRank: botRankText,
+                TimeControl: "3+2",
+                SimulatedOpponentElo: botElo,
+                SimulatedOpponentHandle: profile.Handle,
+                SimulatedOpponentSymbol: profile.Symbol
+            );
+        }
+
+        public static MatchModeConfig CreateEntertainmentForPlayer(int playerElo)
+        {
+            int safePlayerElo = Math.Max(100, playerElo);
+            int minElo = Math.Max(100, safePlayerElo - 80);
+            int maxElo = safePlayerElo + 80;
+
+            // 1. Ưu tiên tìm người chơi thật có trình độ tương đương (±85 Elo)
+            var matchedHuman = FindRealPlayerCloseInElo(safePlayerElo, maxDiff: 85);
+            if (matchedHuman != null)
+            {
+                string humanName = string.IsNullOrWhiteSpace(matchedHuman.FullName)
+                    ? matchedHuman.Username
+                    : matchedHuman.FullName;
+                string humanRank = $"{LobbyView.GetRankTitle(matchedHuman.Elo)} • {matchedHuman.Elo} Elo";
+
+                return new MatchModeConfig(
+                    ModeTitle: "CHẾ ĐỘ GIẢI TRÍ  •  CỜ THẺ BÀI CHIẾN THUẬT  •  MÙA 4",
+                    EloRangeText: $"🎲 {minElo} - {maxElo} Elo",
+                    EstimatedWaitText: "Đang kết nối kỳ thủ cùng trình độ...",
+                    AutoMatchSeconds: Random.Shared.Next(3, 5),
+                    SimulatedOpponentName: humanName,
+                    SimulatedOpponentRank: humanRank,
+                    TimeControl: "Tự do",
+                    SimulatedOpponentElo: matchedHuman.Elo,
+                    SimulatedOpponentHandle: $"@{matchedHuman.Username.ToLowerInvariant()}",
+                    SimulatedOpponentSymbol: "♞"
+                );
+            }
+
+            // 2. Không tìm thấy người chơi thật -> âm thầm ghép với bot ẩn danh ngang trình độ (±55 Elo)
+            var disguisedBot = GameView.CreateDisguisedEntertainmentOpponent(safePlayerElo);
+            string rankDisplay = $"{LobbyView.GetRankTitle(disguisedBot.Elo)} • {disguisedBot.Elo} Elo";
+
+            return new MatchModeConfig(
+                ModeTitle: "CHẾ ĐỘ GIẢI TRÍ  •  CỜ THẺ BÀI CHIẾN THUẬT  •  MÙA 4",
+                EloRangeText: $"🎲 {minElo} - {maxElo} Elo",
+                EstimatedWaitText: "Thời gian chờ ước tính: ~10 giây",
+                AutoMatchSeconds: Random.Shared.Next(4, 7),
+                SimulatedOpponentName: disguisedBot.DisplayName,
+                SimulatedOpponentRank: rankDisplay,
+                TimeControl: "Tự do",
+                SimulatedOpponentElo: disguisedBot.Elo,
+                SimulatedOpponentHandle: disguisedBot.Handle,
+                SimulatedOpponentSymbol: disguisedBot.AvatarSymbol,
+                SimulatedOpponentAccentArgb: disguisedBot.AvatarAccent.ToArgb()
+            );
+        }
+
+        private static UserAccountRecord? FindRealPlayerCloseInElo(int playerElo, int maxDiff)
+        {
+            try
+            {
+                string accountsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "accounts.json");
+                if (!File.Exists(accountsPath)) return null;
+
+                var accounts = JsonSerializer.Deserialize<List<UserAccountRecord>>(File.ReadAllText(accountsPath));
+                if (accounts == null || accounts.Count == 0) return null;
+
+                string currentUsername = LoginView.CurrentAccount?.Username ?? string.Empty;
+                var candidates = accounts
+                    .Where(a => !string.Equals(a.Username, currentUsername, StringComparison.OrdinalIgnoreCase))
+                    .Where(a => Math.Abs(a.Elo - playerElo) <= maxDiff)
+                    .OrderBy(a => Math.Abs(a.Elo - playerElo))
+                    .ToList();
+
+                if (candidates.Count == 0) return null;
+                return candidates[Random.Shared.Next(Math.Min(3, candidates.Count))];
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static MatchModeConfig RankBlitz3Plus2 =>
+            CreateRankedForPlayer(LoginView.CurrentAccount?.Elo ?? 1000);
 
         public static MatchModeConfig RankRapid10Plus0 => new(
             "ĐẤU RANK  •  RAPID 10+0  •  MÙA 4",
-            "📡 1400 - 1500 Elo",
-            "Thời gian chờ ước tính: ~25 giây",
+            "📡 950 - 1070 Elo",
+            "Thời gian chờ ước tính: ~15 giây",
             AutoMatchSeconds: 5,
-            SimulatedOpponentName: "HanoiTactics_99",
-            SimulatedOpponentRank: "Vàng I • 1465 Elo"
+            SimulatedOpponentName: "Hoàng Nam",
+            SimulatedOpponentRank: "Bạc • 1020 Elo",
+            TimeControl: "10+0",
+            SimulatedOpponentElo: 1020,
+            SimulatedOpponentHandle: "@hoangnam99"
         );
 
         public static MatchModeConfig CasualQuickMatch => new(
@@ -38,23 +182,22 @@ namespace ChessGame.App.Views
             "📡 Mọi trình độ (Tự do)",
             "Thời gian chờ ước tính: ~10 giây",
             AutoMatchSeconds: 3,
-            SimulatedOpponentName: "PhongLuu_Chess",
-            SimulatedOpponentRank: "Kỳ thủ Tự do • Uy tín 98/100"
+            SimulatedOpponentName: "Minh Quân",
+            SimulatedOpponentRank: "Kỳ thủ Tự do • Uy tín 98/100",
+            TimeControl: "10+0",
+            SimulatedOpponentElo: 1120,
+            SimulatedOpponentHandle: "@minhquan_vn"
         );
-        public static MatchModeConfig EntertainmentMode => new(
-            "CHẾ ĐỘ GIẢI TRÍ  •  CỜ THẺ BÀI CHIẾN THUẬT  •  MÙA 4",
-            "🎲 Ghép ngẫu nhiên (Tự do)",
-            "Thời gian chờ ước tính: ~12 giây",
-            AutoMatchSeconds: 4,
-            SimulatedOpponentName: "JokerCard_VN",
-            SimulatedOpponentRank: "Bậc Thầy Thẻ Bài • Uy tín 99/100"
-        );
+
+        public static MatchModeConfig EntertainmentMode =>
+            CreateEntertainmentForPlayer(LoginView.CurrentAccount?.Elo ?? 1000);
     }
 
     public partial class MatchmakingView : UserControl
     {
         private readonly MatchModeConfig _config;
         private readonly UserControl _returnView;
+        private readonly bool _isRankedMatch;
 
         private readonly Timer _searchTimer;
         private readonly Timer _animTimer;
@@ -69,6 +212,8 @@ namespace ChessGame.App.Views
         private Label lblTimer = null!;
         private Panel pnlMyCard = null!;
         private Panel pnlOpponentCard = null!;
+        private Label lblMyName = null!;
+        private Label lblMySub = null!;
         private Label lblOpponentName = null!;
         private Label lblOpponentSub = null!;
         private Label lblOpponentAvatar = null!;
@@ -77,8 +222,16 @@ namespace ChessGame.App.Views
 
         public MatchmakingView(MatchModeConfig? config = null, UserControl? returnView = null)
         {
-            _config = config ?? MatchModeConfig.RankBlitz3Plus2;
+            var resolvedConfig = config ?? MatchModeConfig.RankBlitz3Plus2;
+            if (resolvedConfig.ModeTitle.Contains("GIẢI TRÍ", StringComparison.OrdinalIgnoreCase) &&
+                resolvedConfig.SimulatedOpponentHandle == "@jokercard_vn")
+            {
+                resolvedConfig = MatchModeConfig.CreateEntertainmentForPlayer(LoginView.CurrentAccount?.Elo ?? 1000);
+            }
+
+            _config = resolvedConfig;
             _returnView = returnView ?? new LobbyView();
+            _isRankedMatch = _config.ModeTitle.Contains("RANK", StringComparison.OrdinalIgnoreCase);
 
             InitializeComponent();
             this.DoubleBuffered = true;
@@ -124,8 +277,9 @@ namespace ChessGame.App.Views
             {
                 Text = $"●   {_config.ModeTitle}",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Location = new Point(18, 13),
-                AutoSize = true
+                Location = new Point(18, 12),
+                AutoSize = true,
+                UseCompatibleTextRendering = true
             };
             pnlTopBadge.Controls.Add(lblModeInfo);
 
@@ -135,6 +289,7 @@ namespace ChessGame.App.Views
                 Text = _config.EloRangeText,
                 Font = new Font("Consolas", 9.5f, FontStyle.Bold),
                 AutoSize = true,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
             pnlTopBadge.Controls.Add(lblEloRange);
@@ -147,7 +302,6 @@ namespace ChessGame.App.Views
             pnlArenaCard.Paint += (s, e) => ApplyRoundedCorners(pnlArenaCard, 20);
             this.Controls.Add(pnlArenaCard);
 
-            // Vòng radar xoay GDI+
             pnlRadar = new Panel
             {
                 Size = new Size(156, 156),
@@ -158,10 +312,12 @@ namespace ChessGame.App.Views
 
             lblStatusTitle = new Label
             {
-                Text = "ĐANG TÌM ĐỐI THỦ...",
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
-                Size = new Size(520, 34),
-                TextAlign = ContentAlignment.MiddleCenter
+                Text = _isRankedMatch ? "ĐANG TÌM ĐỐI THỦ ĐẤU RANK..." : "ĐANG TÌM ĐỐI THỦ...",
+                Font = new Font("Segoe UI", 17.5f, FontStyle.Bold),
+                Size = new Size(680, 42),
+                TextAlign = ContentAlignment.MiddleCenter,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true
             };
             pnlArenaCard.Controls.Add(lblStatusTitle);
 
@@ -169,8 +325,9 @@ namespace ChessGame.App.Views
             {
                 Text = "⏱  00:00",
                 Font = new Font("Consolas", 14f, FontStyle.Bold),
-                Size = new Size(150, 34),
+                Size = new Size(180, 36),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
             pnlArenaCard.Controls.Add(lblTimer);
@@ -178,7 +335,7 @@ namespace ChessGame.App.Views
             // Thẻ kỳ thủ BẠN (Bên trái)
             pnlMyCard = new Panel
             {
-                Size = new Size(370, 86),
+                Size = new Size(400, 94),
                 Tag = "card-high"
             };
             pnlMyCard.Paint += (s, e) => ApplyRoundedCorners(pnlMyCard, 16);
@@ -189,27 +346,40 @@ namespace ChessGame.App.Views
                 Text = "♚",
                 Font = new Font("Segoe UI Symbol", 22f, FontStyle.Bold),
                 Size = new Size(54, 54),
-                Location = new Point(16, 16),
+                Location = new Point(14, 20),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = "primary"
             };
             pnlMyCard.Controls.Add(lblMyAvatar);
 
-            var lblMyName = new Label
+            var currentUser = LoginView.CurrentAccount;
+            string myDisplayName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
+                ? $"{currentUser.FullName} [BẠN]"
+                : (currentUser != null ? $"{currentUser.Username} [BẠN]" : "Kỳ thủ CHESS GO [BẠN]");
+            int myElo = currentUser?.Elo ?? 1000;
+            int myRep = CasualRoomView.GetEffectiveReputation();
+
+            lblMyName = new Label
             {
-                Text = "Grandmaster Đăng Khoa  [BẠN]",
+                Text = myDisplayName,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(78, 18),
-                Size = new Size(280, 22)
+                Location = new Point(74, 15),
+                Size = new Size(314, 30),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true
             };
             pnlMyCard.Controls.Add(lblMyName);
 
-            var lblMySub = new Label
+            lblMySub = new Label
             {
-                Text = "2410 Elo   •   Uy tín 95/100",
-                Font = new Font("Consolas", 9f, FontStyle.Bold),
-                Location = new Point(78, 44),
-                Size = new Size(280, 20),
+                Text = $"{myElo} Elo  •  Uy tín {myRep}/100",
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Location = new Point(74, 48),
+                Size = new Size(314, 26),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
             pnlMyCard.Controls.Add(lblMySub);
@@ -222,6 +392,7 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 13f, FontStyle.Bold),
                 Size = new Size(48, 48),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
             pnlArenaCard.Controls.Add(lblVs);
@@ -229,7 +400,7 @@ namespace ChessGame.App.Views
             // Thẻ ĐỐI THỦ (Bên phải)
             pnlOpponentCard = new Panel
             {
-                Size = new Size(370, 86),
+                Size = new Size(400, 94),
                 Tag = "sidebar"
             };
             pnlOpponentCard.Paint += (s, e) => ApplyRoundedCorners(pnlOpponentCard, 16);
@@ -238,9 +409,9 @@ namespace ChessGame.App.Views
             lblOpponentAvatar = new Label
             {
                 Text = "?",
-                Font = new Font("Segoe UI", 20f, FontStyle.Bold),
+                Font = new Font("Segoe UI Symbol", 20f, FontStyle.Bold),
                 Size = new Size(54, 54),
-                Location = new Point(16, 16),
+                Location = new Point(14, 20),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = "muted"
             };
@@ -250,8 +421,11 @@ namespace ChessGame.App.Views
             {
                 Text = "Đang tìm kiếm...",
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(78, 18),
-                Size = new Size(280, 22),
+                Location = new Point(74, 15),
+                Size = new Size(314, 30),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlOpponentCard.Controls.Add(lblOpponentName);
@@ -259,9 +433,12 @@ namespace ChessGame.App.Views
             lblOpponentSub = new Label
             {
                 Text = "● Đang quét kỳ thủ cùng trình độ",
-                Font = new Font("Segoe UI", 8.5f),
-                Location = new Point(78, 44),
-                Size = new Size(280, 20),
+                Font = new Font("Segoe UI", 8.8f),
+                Location = new Point(74, 48),
+                Size = new Size(314, 26),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlOpponentCard.Controls.Add(lblOpponentSub);
@@ -271,7 +448,8 @@ namespace ChessGame.App.Views
             {
                 Text = "✕   HỦY GHÉP TRẬN",
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                Size = new Size(235, 44),
+                Size = new Size(256, 44),
+                UseCompatibleTextRendering = true,
                 Tag = "danger",
                 Cursor = Cursors.Hand
             };
@@ -282,9 +460,10 @@ namespace ChessGame.App.Views
             lblEstimate = new Label
             {
                 Text = _config.EstimatedWaitText,
-                Font = new Font("Segoe UI", 8.5f),
-                Size = new Size(340, 20),
+                Font = new Font("Segoe UI", 8.8f),
+                Size = new Size(460, 24),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlArenaCard.Controls.Add(lblEstimate);
@@ -311,7 +490,7 @@ namespace ChessGame.App.Views
             using var iconFont = new Font("Segoe UI Symbol", 28f, FontStyle.Bold);
             using var iconBrush = new SolidBrush(ThemeManager.Primary);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            e.Graphics.DrawString(_matchFound ? "⚔" : "♚", iconFont, iconBrush, new RectangleF(0, 0, w, h), sf);
+            e.Graphics.DrawString(_matchFound ? "⚔" : (_isRankedMatch ? "♛" : "♚"), iconFont, iconBrush, new RectangleF(0, 0, w, h), sf);
         }
 
         private void SearchTimer_Tick(object? sender, EventArgs e)
@@ -321,16 +500,19 @@ namespace ChessGame.App.Views
             int secs = _elapsedSeconds % 60;
             lblTimer.Text = $"⏱  {mins:00}:{secs:00}";
 
-            // Tự động khớp đối thủ sau số giây cấu hình
             if (!_matchFound && _elapsedSeconds >= _config.AutoMatchSeconds)
             {
                 _matchFound = true;
-                lblStatusTitle.Text = "ĐÃ TÌM THẤY ĐỐI THỦ!";
+                lblStatusTitle.Text = _isRankedMatch
+                    ? "ĐÃ TÌM THẤY ĐỐI THỦ ĐẤU RANK!"
+                    : "ĐÃ TÌM THẤY ĐỐI THỦ!";
                 lblStatusTitle.Tag = "primary";
                 lblStatusTitle.ForeColor = ThemeManager.Primary;
 
                 pnlOpponentCard.Tag = "card-high";
-                lblOpponentAvatar.Text = "♞";
+                lblOpponentAvatar.Text = string.IsNullOrWhiteSpace(_config.SimulatedOpponentSymbol)
+                    ? "♞"
+                    : _config.SimulatedOpponentSymbol;
                 lblOpponentAvatar.Tag = "primary";
                 lblOpponentName.Text = _config.SimulatedOpponentName;
                 lblOpponentName.Tag = null;
@@ -338,7 +520,7 @@ namespace ChessGame.App.Views
                 lblOpponentSub.Tag = "primary";
 
                 btnCancel.Enabled = false;
-                btnCancel.Text = "ĐANG VÀO BÀN CỜ...";
+                btnCancel.Text = _isRankedMatch ? "ĐANG VÀO TRẬN ĐẤU RANK..." : "ĐANG VÀO BÀN CỜ...";
                 lblEstimate.Text = "Chuẩn bị khai cuộc trong 2 giây...";
 
                 ThemeManager.ApplyTheme(this);
@@ -347,9 +529,30 @@ namespace ChessGame.App.Views
             {
                 _searchTimer.Stop();
                 _animTimer.Stop();
+
+                Color opponentAccent = _config.SimulatedOpponentAccentArgb != 0
+                    ? Color.FromArgb(_config.SimulatedOpponentAccentArgb)
+                    : Color.FromArgb(62, 108, 84);
+
+                var opponent = new MatchOpponentProfile
+                {
+                    DisplayName = _config.SimulatedOpponentName,
+                    Handle = _config.SimulatedOpponentHandle,
+                    Elo = _config.SimulatedOpponentElo,
+                    AvatarSymbol = string.IsNullOrWhiteSpace(_config.SimulatedOpponentSymbol) ? "♞" : _config.SimulatedOpponentSymbol,
+                    AvatarAccent = opponentAccent
+                };
+                PieceColor assignedColor = CasualRoomView.ResolvePlayerColor("Ngẫu nhiên");
+
                 if (this.FindForm() is Form1 mainForm)
                 {
-                    mainForm.NavigateTo(new GameView());
+                    mainForm.NavigateTo(new GameView(
+                        opponent: opponent,
+                        playerColor: assignedColor,
+                        timeControl: _config.TimeControl,
+                        roomHeaderTitle: _config.ModeTitle,
+                        returnToCasualRoom: false
+                    ));
                 }
             }
         }
@@ -368,7 +571,7 @@ namespace ChessGame.App.Views
         {
             if (pnlTopBadge == null || pnlArenaCard == null) return;
 
-            int contentW = Math.Min(980, Math.Max(820, this.ClientSize.Width - 160));
+            int contentW = Math.Min(1040, Math.Max(860, this.ClientSize.Width - 140));
             int leftX = (this.ClientSize.Width - contentW) / 2;
 
             pnlTopBadge.Location = new Point(leftX, 24);
@@ -378,7 +581,7 @@ namespace ChessGame.App.Views
                 lblElo.Location = new Point(contentW - lblElo.Width - 20, 14);
 
             int arenaTop = pnlTopBadge.Bottom + 18;
-            int arenaH = Math.Max(470, this.ClientSize.Height - arenaTop - 28);
+            int arenaH = Math.Max(480, this.ClientSize.Height - arenaTop - 28);
             pnlArenaCard.Location = new Point(leftX, arenaTop);
             pnlArenaCard.Size = new Size(contentW, arenaH);
 
@@ -390,16 +593,21 @@ namespace ChessGame.App.Views
             int cardsY = lblTimer.Bottom + 24;
             var lblVs = pnlArenaCard.Controls["lblVs"];
             if (lblVs != null)
-                lblVs.Location = new Point(centerX - lblVs.Width / 2, cardsY + 19);
+                lblVs.Location = new Point(centerX - lblVs.Width / 2, cardsY + 23);
 
-            int cardW = Math.Min(380, (contentW - 110) / 2);
-            pnlMyCard.Size = new Size(cardW, 86);
-            pnlOpponentCard.Size = new Size(cardW, 86);
+            int cardW = Math.Min(410, (contentW - 104) / 2);
+            pnlMyCard.Size = new Size(cardW, 94);
+            pnlOpponentCard.Size = new Size(cardW, 94);
 
-            pnlMyCard.Location = new Point(centerX - 36 - cardW, cardsY);
-            pnlOpponentCard.Location = new Point(centerX + 36, cardsY);
+            lblMyName.Width = cardW - 84;
+            lblMySub.Width = cardW - 84;
+            lblOpponentName.Width = cardW - 84;
+            lblOpponentSub.Width = cardW - 84;
 
-            btnCancel.Location = new Point(centerX - btnCancel.Width / 2, cardsY + 114);
+            pnlMyCard.Location = new Point(centerX - 34 - cardW, cardsY);
+            pnlOpponentCard.Location = new Point(centerX + 34, cardsY);
+
+            btnCancel.Location = new Point(centerX - btnCancel.Width / 2, cardsY + 122);
             lblEstimate.Location = new Point(centerX - lblEstimate.Width / 2, btnCancel.Bottom + 8);
         }
 
@@ -414,6 +622,10 @@ namespace ChessGame.App.Views
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
             ctrl.Region = new Region(path);
+        }
+
+        private void MatchmakingView_Load(object sender, EventArgs e)
+        {
         }
     }
 }

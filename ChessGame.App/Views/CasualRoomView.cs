@@ -245,6 +245,33 @@ namespace ChessGame.App.Views
                 }
             }
         }
+        public static void RestoreReputation(int amount)
+        {
+            if (amount <= 0) return;
+
+            lock (StorageLock)
+            {
+                string key = GetCurrentAccountKey();
+                var map = LoadReputationMap();
+                int current = map.TryGetValue(key, out int saved)
+                    ? saved
+                    : (LoginView.CurrentAccount?.Reputation ?? 100);
+
+                int updated = Math.Clamp(current + amount, 0, 100);
+                map[key] = updated;
+                SaveReputationMap(map);
+
+                var account = LoginView.CurrentAccount;
+                if (account != null)
+                {
+                    var prop = account.GetType().GetProperty("Reputation");
+                    if (prop != null && prop.CanWrite)
+                    {
+                        prop.SetValue(account, updated);
+                    }
+                }
+            }
+        }
 
         // ==================== ĐỒNG BỘ PHÒNG NGƯỜI CHƠI THẬT QUA FILE DÙNG CHUNG ====================
         internal static Dictionary<string, RoomSyncRecord> LoadAllRooms()
