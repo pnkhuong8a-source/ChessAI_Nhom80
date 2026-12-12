@@ -2142,15 +2142,16 @@ namespace ChessGame.App.Views
 
             if (_isLocalPvP)
             {
-                // Phòng 1vs1 cùng máy: Trắng chọn trước -> Đen chọn sau
+                // Phòng 1vs1 cùng máy: Úp bài chờ từng bên chủ động bấm lật thẻ (Trắng trước -> Đen sau)
                 var whiteOffers = DrawThreeDistinctCardsForTier(currentTier);
                 var pickedWhite = ShowThreeCardDraftDialog(
                     threeCards: whiteOffers,
                     totalPlyMilestone: _totalPliesCount,
                     tierLevel: currentTier,
                     drawerLabel: $"♔ PHE TRẮNG ({_whiteDisplayName.ToUpper()})",
-                    privacyHint: "Phe Đen tạm không nhìn màn hình khi Phe Trắng chọn thẻ!",
-                    existingHeldCard: _whiteHeldCard);
+                    privacyHint: $"Lượt rút thẻ riêng của {_whiteDisplayName} • Nhấn nút bên dưới để mở bài",
+                    existingHeldCard: _whiteHeldCard,
+                    requireRevealFirst: true);
 
                 if (pickedWhite != null)
                 {
@@ -2164,8 +2165,9 @@ namespace ChessGame.App.Views
                     totalPlyMilestone: _totalPliesCount,
                     tierLevel: currentTier,
                     drawerLabel: $"♚ PHE ĐEN ({_blackDisplayName.ToUpper()})",
-                    privacyHint: "Phe Trắng tạm không nhìn màn hình khi Phe Đen chọn thẻ!",
-                    existingHeldCard: _blackHeldCard);
+                    privacyHint: $"Lượt rút thẻ riêng của {_blackDisplayName} • Nhấn nút bên dưới để mở bài",
+                    existingHeldCard: _blackHeldCard,
+                    requireRevealFirst: true);
 
                 if (pickedBlack != null)
                 {
@@ -2177,7 +2179,7 @@ namespace ChessGame.App.Views
             }
             else
             {
-                // Đấu với Bot: Người chơi chọn 1 trong 3 thẻ, Bot tự động rút 1 trong 3 thẻ cùng cấp
+                // Đấu với Bot: Lật thẳng 3 thẻ cho người chơi chọn, Bot tự động rút 1 trong 3 thẻ cùng cấp
                 var humanOffers = DrawThreeDistinctCardsForTier(currentTier);
                 string humanSideTag = _humanColor == PieceColor.White ? "♔ PHE TRẮNG" : "♚ PHE ĐEN";
                 var pickedHuman = ShowThreeCardDraftDialog(
@@ -2186,7 +2188,8 @@ namespace ChessGame.App.Views
                     tierLevel: currentTier,
                     drawerLabel: $"{humanSideTag} ({GetPlayerName(_humanColor).ToUpper()})",
                     privacyHint: $"Mốc {_totalPliesCount} nước tổng mở khóa bộ thẻ Cấp {currentTier} (tối đa Cấp 4).",
-                    existingHeldCard: GetHeldCard(_humanColor));
+                    existingHeldCard: GetHeldCard(_humanColor),
+                    requireRevealFirst: false);
 
                 if (pickedHuman != null)
                 {
@@ -2243,10 +2246,12 @@ namespace ChessGame.App.Views
             int tierLevel,
             string drawerLabel,
             string privacyHint,
-            TacticalCard? existingHeldCard)
+            TacticalCard? existingHeldCard,
+            bool requireRevealFirst = false)
         {
             int selectedIdx = 1;
             bool keepExisting = false;
+            bool isRevealed = !requireRevealFirst;
 
             Color bgCream = Color.FromArgb(250, 245, 235);
             Color headerBg = Color.FromArgb(242, 234, 218);
@@ -2280,7 +2285,7 @@ namespace ChessGame.App.Views
 
             var lblHeader = new Label
             {
-                Text = $"🎴  MỐC {totalPlyMilestone} NƯỚC — {drawerLabel} CHỌN THẺ CẤP {tierLevel}",
+                Text = $"🎴  MỐC {totalPlyMilestone} NƯỚC — {drawerLabel}",
                 Font = new Font("Segoe UI", 12.2f, FontStyle.Bold),
                 Location = new Point(22, 10),
                 Size = new Size(dialogW - 44, 30),
@@ -2292,13 +2297,13 @@ namespace ChessGame.App.Views
             };
             dialog.Controls.Add(lblHeader);
 
-            string subPrompt = existingHeldCard != null
+            string revealedSubText = existingHeldCard != null
                 ? $"Đang giữ thẻ [{existingHeldCard.Name}] chưa dùng. Chọn 1 thẻ Cấp {tierLevel} mới để thay thế hoặc giữ thẻ cũ:"
-                : privacyHint;
+                : (requireRevealFirst ? $"Chọn 1 trong 3 Thẻ Chiến Thuật Cấp {tierLevel} bên dưới:" : privacyHint);
 
             var lblSub = new Label
             {
-                Text = subPrompt,
+                Text = isRevealed ? revealedSubText : privacyHint,
                 Font = new Font("Segoe UI", 9.2f),
                 Location = new Point(22, 42),
                 Size = new Size(dialogW - 44, 24),
@@ -2325,37 +2330,72 @@ namespace ChessGame.App.Views
                 {
                     Bounds = new Rectangle(startX + idx * (cardW + gap), startY, cardW, cardH),
                     BackColor = Color.White,
-                    Cursor = Cursors.Hand
+                    Cursor = isRevealed ? Cursors.Hand : Cursors.Default
                 };
                 SetRoundedRegion(pnl, 16);
 
                 pnl.Paint += (s, e) =>
                 {
-                    bool isSel = (selectedIdx == idx);
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                     e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                    using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
+                    if (!isRevealed)
+                    {
+                        Color backFill = Color.FromArgb(46, 38, 30);
+                        Color goldAccent = Color.FromArgb(212, 175, 95);
+
+                        using var bgBrush = new SolidBrush(backFill);
+                        e.Graphics.FillRectangle(bgBrush, 0, 0, pnl.Width, pnl.Height);
+
+                        using var outerPen = new Pen(goldAccent, 2.2f);
+                        e.Graphics.DrawRectangle(outerPen, 1, 1, pnl.Width - 3, pnl.Height - 3);
+
+                        using var innerPen = new Pen(Color.FromArgb(95, goldAccent), 1.2f);
+                        e.Graphics.DrawRectangle(innerPen, 10, 10, pnl.Width - 21, pnl.Height - 21);
+
+                        int circleD = 78;
+                        int cx = (pnl.Width - circleD) / 2;
+                        int cy = 84;
+                        using var cFill = new SolidBrush(Color.FromArgb(36, goldAccent));
+                        using var cPen = new Pen(goldAccent, 1.8f);
+                        e.Graphics.FillEllipse(cFill, cx, cy, circleD, circleD);
+                        e.Graphics.DrawEllipse(cPen, cx, cy, circleD, circleD);
+
+                        using var symFont = new Font("Segoe UI Symbol", 28f, FontStyle.Bold);
+                        using var goldBrush = new SolidBrush(goldAccent);
+                        e.Graphics.DrawString("♛", symFont, goldBrush, new RectangleF(cx, cy + 1, circleD, circleD), sfCenter);
+
+                        using var titleFont = new Font("Consolas", 9.6f, FontStyle.Bold);
+                        e.Graphics.DrawString($"THẺ CHIẾN THUẬT • CẤP {card.Tier}", titleFont, goldBrush, new RectangleF(12, 178, pnl.Width - 24, 26), sfCenter);
+
+                        using var subBackFont = new Font("Segoe UI", 8.8f);
+                        using var mutedLight = new SolidBrush(Color.FromArgb(198, 186, 165));
+                        e.Graphics.DrawString($"Lá bài số {idx + 1} • Đang úp", subBackFont, mutedLight, new RectangleF(12, 208, pnl.Width - 24, 24), sfCenter);
+                        return;
+                    }
+
+                    bool isSel = (selectedIdx == idx);
                     using var fill = new SolidBrush(isSel ? Color.FromArgb(22, card.AccentColor) : Color.White);
                     e.Graphics.FillRectangle(fill, 0, 0, pnl.Width, pnl.Height);
 
                     using var pen = new Pen(isSel ? card.AccentColor : Color.FromArgb(80, card.AccentColor), isSel ? 3f : 1.4f);
                     e.Graphics.DrawRectangle(pen, 1, 1, pnl.Width - 3, pnl.Height - 3);
 
-                    using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     using var tierFont = new Font("Consolas", 9.2f, FontStyle.Bold);
                     using var tierBrush = new SolidBrush(card.AccentColor);
                     e.Graphics.DrawString(card.TierName, tierFont, tierBrush, new RectangleF(10, 12, pnl.Width - 20, 22), sfCenter);
 
-                    int circleD = 68;
-                    int cx = (pnl.Width - circleD) / 2;
-                    int cy = 44;
-                    using var cFill = new SolidBrush(Color.FromArgb(28, card.AccentColor));
-                    using var cPen = new Pen(card.AccentColor, 1.8f);
-                    e.Graphics.FillEllipse(cFill, cx, cy, circleD, circleD);
-                    e.Graphics.DrawEllipse(cPen, cx, cy, circleD, circleD);
+                    int iconD = 68;
+                    int ix = (pnl.Width - iconD) / 2;
+                    int iy = 44;
+                    using var iconFill = new SolidBrush(Color.FromArgb(28, card.AccentColor));
+                    using var iconPen = new Pen(card.AccentColor, 1.8f);
+                    e.Graphics.FillEllipse(iconFill, ix, iy, iconD, iconD);
+                    e.Graphics.DrawEllipse(iconPen, ix, iy, iconD, iconD);
 
-                    using var symFont = new Font("Segoe UI Symbol", 26f, FontStyle.Bold);
-                    e.Graphics.DrawString(card.Symbol, symFont, tierBrush, new RectangleF(cx, cy + 1, circleD, circleD), sfCenter);
+                    using var iconFont = new Font("Segoe UI Symbol", 26f, FontStyle.Bold);
+                    e.Graphics.DrawString(card.Symbol, iconFont, tierBrush, new RectangleF(ix, iy + 1, iconD, iconD), sfCenter);
 
                     using var nameFont = new Font("Segoe UI", 10.6f, FontStyle.Bold);
                     using var nameBrush = new SolidBrush(Color.FromArgb(40, 32, 24));
@@ -2373,6 +2413,7 @@ namespace ChessGame.App.Views
 
                 pnl.Click += (s, e) =>
                 {
+                    if (!isRevealed) return;
                     selectedIdx = idx;
                     foreach (var p in cardPanels) p.Invalidate();
                 };
@@ -2396,16 +2437,17 @@ namespace ChessGame.App.Views
                 AutoEllipsis = false,
                 UseCompatibleTextRendering = true,
                 Cursor = Cursors.Hand,
-                DialogResult = DialogResult.OK
+                DialogResult = DialogResult.OK,
+                Visible = isRevealed
             };
             btnPick.FlatAppearance.BorderSize = 0;
             SetRoundedRegion(btnPick, 12);
             dialog.Controls.Add(btnPick);
-            dialog.AcceptButton = btnPick;
 
+            Button? btnKeepOld = null;
             if (existingHeldCard != null)
             {
-                var btnKeepOld = new Button
+                btnKeepOld = new Button
                 {
                     Text = $"Giữ lại thẻ [{existingHeldCard.Name}]",
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
@@ -2419,7 +2461,8 @@ namespace ChessGame.App.Views
                     AutoEllipsis = false,
                     UseCompatibleTextRendering = true,
                     Cursor = Cursors.Hand,
-                    DialogResult = DialogResult.Cancel
+                    DialogResult = DialogResult.Cancel,
+                    Visible = isRevealed
                 };
                 btnKeepOld.FlatAppearance.BorderColor = Color.FromArgb(185, 170, 145);
                 btnKeepOld.FlatAppearance.BorderSize = 1;
@@ -2427,6 +2470,43 @@ namespace ChessGame.App.Views
                 SetRoundedRegion(btnKeepOld, 12);
                 dialog.Controls.Add(btnKeepOld);
             }
+
+            var btnReveal = new Button
+            {
+                Text = "👁  Lật 3 thẻ bài",
+                Font = new Font("Segoe UI", 10.2f, FontStyle.Bold),
+                Size = new Size(260, 44),
+                Location = new Point((dialogW - 260) / 2, btnY),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.Primary,
+                ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseVisualStyleBackColor = false,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
+                Cursor = Cursors.Hand,
+                Visible = !isRevealed
+            };
+            btnReveal.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnReveal, 12);
+            btnReveal.Click += (s, e) =>
+            {
+                isRevealed = true;
+                btnReveal.Visible = false;
+                btnPick.Visible = true;
+                if (btnKeepOld != null) btnKeepOld.Visible = true;
+                lblSub.Text = revealedSubText;
+                dialog.AcceptButton = btnPick;
+
+                foreach (var p in cardPanels)
+                {
+                    p.Cursor = Cursors.Hand;
+                    p.Invalidate();
+                }
+            };
+            dialog.Controls.Add(btnReveal);
+
+            dialog.AcceptButton = isRevealed ? btnPick : btnReveal;
 
             var owner = this.FindForm();
             var res = owner != null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
