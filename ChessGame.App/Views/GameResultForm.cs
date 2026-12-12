@@ -24,53 +24,57 @@ namespace ChessGame.App.Views
         string ModeTitle,
         string ReasonSubtitle,
         string PlayerName,
-        int PlayerNewElo,
-        int PlayerEloDelta,
+        string PlayerSideSubtitle,
+        int PlayerMovesCount,
         string PlayerAccuracy,
         string OpponentName,
-        int OpponentNewElo,
-        int OpponentEloDelta,
+        string OpponentSideSubtitle,
+        int OpponentMovesCount,
         string OpponentAccuracy,
-        string BrilliantMovesText,
+        string HighlightMovesText,
         string RemainingTimeText,
-        string StockfishEvalText,
-        int TotalMoves
+        string EvalSummaryText,
+        int TotalMoves,
+        bool IsLocalPvP = false
     )
     {
         public static MatchResultSummary CreateSample(MatchResultType type, string reason = "") => type switch
         {
             MatchResultType.Victory => new(
                 MatchResultType.Victory,
-                "TRẬN ĐẤU XẾP HẠNG  •  RAPID 10+0",
+                "ĐẤU GIẢI TRÍ  •  52 THẺ BÀI",
                 string.IsNullOrWhiteSpace(reason) ? "Chiếu hết bằng quân Hậu tại nước thứ 38" : reason,
-                "Grandmaster_VN", 1468, +18, "89.4%",
-                "Alexander_Chess", 1469, -16, "76.2%",
-                "2   Brilliant (Nxe5, Qh7#)",
-                "04:22   (+1.2s/nước)",
-                "+12.4 (Checkmate)",
-                38
+                "Người chơi 1", "Cầm quân Trắng", 19, "89.4%",
+                "Bot Chiến Thuật", "Cầm quân Đen", 19, "76.2%",
+                "2 nước đi nổi bật",
+                "04:22",
+                "+12.4 (Chiếu hết)",
+                38,
+                false
             ),
             MatchResultType.Defeat => new(
                 MatchResultType.Defeat,
-                "TRẬN ĐẤU XẾP HẠNG  •  RAPID 10+0",
-                string.IsNullOrWhiteSpace(reason) ? "Bạn đã đầu hàng trước áp lực thế trận" : reason,
-                "Grandmaster_VN", 1438, -12, "74.8%",
-                "Alexander_Chess", 1501, +16, "91.2%",
-                "0   Chưa có nước xuất sắc",
-                "02:52   (-0.8s/nước)",
-                "-8.6 (Black Winning)",
-                31
+                "ĐẤU LUYỆN  •  CẤP ĐỘ TRUNG BÌNH",
+                string.IsNullOrWhiteSpace(reason) ? "Ván đấu kết thúc trước áp lực thế trận" : reason,
+                "Người chơi 1", "Cầm quân Trắng", 16, "74.8%",
+                "Bot Luyện Tập", "Cầm quân Đen", 15, "91.2%",
+                "0 nước đi nổi bật",
+                "02:52",
+                "-8.6 (Ưu thế Đen)",
+                31,
+                false
             ),
             _ => new(
                 MatchResultType.Draw,
-                "TRẬN ĐẤU XẾP HẠNG  •  RAPID 10+0",
-                string.IsNullOrWhiteSpace(reason) ? "Hai kỳ thủ đồng ý hòa cờ thế cân bằng" : reason,
-                "Grandmaster_VN", 1451, +1, "84.5%",
-                "Alexander_Chess", 1484, -1, "84.1%",
-                "1   Brilliant (Rd8+)",
-                "03:15   (Cân bằng nhịp độ)",
-                "0.00 (Equal Position)",
-                44
+                "ĐẤU THƯỜNG  •  1VS1 CÙNG MÁY",
+                string.IsNullOrWhiteSpace(reason) ? "Hai kỳ thủ hòa cờ trong thế cân bằng" : reason,
+                "Người chơi 1", "Cầm quân Trắng", 22, "84.5%",
+                "Người chơi 2", "Cầm quân Đen", 22, "84.1%",
+                "1 nước đi nổi bật",
+                "03:15",
+                "0.00 (Thế cân bằng)",
+                44,
+                true
             )
         };
     }
@@ -111,21 +115,37 @@ namespace ChessGame.App.Views
         private Color OutcomeAccentColor => _data.Outcome switch
         {
             MatchResultType.Victory => ThemeManager.Primary,
-            MatchResultType.Defeat => Color.FromArgb(220, 68, 68),
+            MatchResultType.Defeat => _data.IsLocalPvP ? ThemeManager.Primary : Color.FromArgb(220, 68, 68),
             _ => Color.FromArgb(96, 165, 250)
         };
 
-        private string OutcomeHeadline => _data.Outcome switch
+        private string OutcomeHeadline
         {
-            MatchResultType.Victory => "CHIẾN THẮNG!",
-            MatchResultType.Defeat => "THẤT BẠI!",
-            _ => "HÒA CỜ!"
-        };
+            get
+            {
+                if (_data.IsLocalPvP)
+                {
+                    return _data.Outcome switch
+                    {
+                        MatchResultType.Victory => $"{_data.PlayerName.ToUpper()} CHIẾN THẮNG!",
+                        MatchResultType.Defeat => $"{_data.OpponentName.ToUpper()} CHIẾN THẮNG!",
+                        _ => "HÒA CỜ!"
+                    };
+                }
+
+                return _data.Outcome switch
+                {
+                    MatchResultType.Victory => "CHIẾN THẮNG!",
+                    MatchResultType.Defeat => "THẤT BẠI!",
+                    _ => "HÒA CỜ!"
+                };
+            }
+        }
 
         private string OutcomeBadgeIcon => _data.Outcome switch
         {
             MatchResultType.Victory => "🏆",
-            MatchResultType.Defeat => "🏳",
+            MatchResultType.Defeat => _data.IsLocalPvP ? "🏆" : "🏳",
             _ => "🤝"
         };
 
@@ -191,7 +211,7 @@ namespace ChessGame.App.Views
             {
                 Name = "lblHeadline",
                 Text = OutcomeHeadline,
-                Font = new Font("Segoe UI", 24f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 22f, FontStyle.Bold),
                 Location = new Point(24, 90),
                 Size = new Size(this.Width - 48, 42),
                 TextAlign = ContentAlignment.MiddleCenter
@@ -209,35 +229,43 @@ namespace ChessGame.App.Views
             };
             pnlMainCard.Controls.Add(lblReason);
 
-            // 2. KHUNG SO SÁNH 2 KỲ THỦ CÂN XỨNG (50% - VS - 50%)
+            // 2. KHUNG SO SÁNH 2 KỲ THỦ CÂN XỨNG
             int cardTop = 166;
             int cardW = 396;
             int cardH = 152;
             int leftX = 28;
             int rightX = this.Width - 28 - cardW;
 
-            bool playerWon = _data.Outcome == MatchResultType.Victory;
-            bool oppWon = _data.Outcome == MatchResultType.Defeat;
+            bool leftWon = _data.Outcome == MatchResultType.Victory;
+            bool rightWon = _data.Outcome == MatchResultType.Defeat;
 
             var pnlPlayerBox = BuildPlayerCompareCard(
                 leftX, cardTop, cardW, cardH,
-                _data.PlayerName, "Cầm quân Trắng", "♔", true,
-                _data.Outcome == MatchResultType.Victory ? "THẮNG" : (_data.Outcome == MatchResultType.Defeat ? "BẠI" : "HÒA"),
-                playerWon,
-                _data.PlayerNewElo, _data.PlayerEloDelta, _data.PlayerAccuracy
+                _data.PlayerName,
+                string.IsNullOrWhiteSpace(_data.PlayerSideSubtitle) ? "Cầm quân Trắng" : _data.PlayerSideSubtitle,
+                "♔",
+                showYouBadge: !_data.IsLocalPvP,
+                leftWon ? "THẮNG" : (rightWon ? "BẠI" : "HÒA"),
+                leftWon,
+                _data.PlayerMovesCount,
+                _data.PlayerAccuracy
             );
             pnlMainCard.Controls.Add(pnlPlayerBox);
 
             var pnlOppBox = BuildPlayerCompareCard(
                 rightX, cardTop, cardW, cardH,
-                _data.OpponentName, "Cầm quân Đen", "♚", false,
-                _data.Outcome == MatchResultType.Defeat ? "THẮNG" : (_data.Outcome == MatchResultType.Victory ? "BẠI" : "HÒA"),
-                oppWon,
-                _data.OpponentNewElo, _data.OpponentEloDelta, _data.OpponentAccuracy
+                _data.OpponentName,
+                string.IsNullOrWhiteSpace(_data.OpponentSideSubtitle) ? "Cầm quân Đen" : _data.OpponentSideSubtitle,
+                "♚",
+                showYouBadge: false,
+                rightWon ? "THẮNG" : (leftWon ? "BẠI" : "HÒA"),
+                rightWon,
+                _data.OpponentMovesCount,
+                _data.OpponentAccuracy
             );
             pnlMainCard.Controls.Add(pnlOppBox);
 
-            // Huy hiệu VS tròn căn giữa tuyệt đối giữa 2 khung
+            // Huy hiệu VS tròn căn giữa
             var lblVs = new Label
             {
                 Text = "VS",
@@ -255,45 +283,45 @@ namespace ChessGame.App.Views
             int statTop = cardTop + cardH + 14;
             int statH = 66;
 
-            var pnlStat1 = BuildMiniStatCard(leftX, statTop, cardW, statH, "✨", "NƯỚC ĐI XUẤT SẮC", _data.BrilliantMovesText);
+            var pnlStat1 = BuildMiniStatCard(leftX, statTop, cardW, statH, "✨", "DIỄN BIẾN NỔI BẬT", _data.HighlightMovesText);
             var pnlStat2 = BuildMiniStatCard(rightX, statTop, cardW, statH, "⏱", "THỜI GIAN DƯ LẠI", _data.RemainingTimeText);
             pnlMainCard.Controls.Add(pnlStat1);
             pnlMainCard.Controls.Add(pnlStat2);
 
-            // 4. ĐỒ THỊ ĐÁNH GIÁ STOCKFISH 16
+            // 4. BIỂU ĐỒ ĐÁNH GIÁ THẾ TRẬN
             int graphTop = statTop + statH + 14;
             int graphW = this.Width - 56;
             int graphH = 82;
 
-            var pnlStockfish = new Panel
+            var pnlEvalPanel = new Panel
             {
                 Location = new Point(leftX, graphTop),
                 Size = new Size(graphW, graphH),
                 Tag = "sidebar"
             };
-            pnlStockfish.Paint += (s, e) => ApplyRoundedCorners(pnlStockfish, 14);
-            pnlMainCard.Controls.Add(pnlStockfish);
+            pnlEvalPanel.Paint += (s, e) => ApplyRoundedCorners(pnlEvalPanel, 14);
+            pnlMainCard.Controls.Add(pnlEvalPanel);
 
-            var lblSfTitle = new Label
+            var lblEvalTitle = new Label
             {
-                Text = "ƯU THẾ BÀN CỜ (STOCKFISH 16 EVALUATION)",
+                Text = "DIỄN BIẾN ƯU THẾ BÀN CỜ",
                 Font = new Font("Segoe UI", 8f, FontStyle.Bold),
                 Location = new Point(14, 10),
                 AutoSize = true,
                 Tag = "muted"
             };
-            pnlStockfish.Controls.Add(lblSfTitle);
+            pnlEvalPanel.Controls.Add(lblEvalTitle);
 
-            var lblSfScore = new Label
+            var lblEvalScore = new Label
             {
-                Name = "lblSfScore",
-                Text = _data.StockfishEvalText,
+                Name = "lblEvalScore",
+                Text = _data.EvalSummaryText,
                 Font = new Font("Consolas", 9f, FontStyle.Bold),
-                Location = new Point(graphW - 220, 9),
-                Size = new Size(206, 18),
+                Location = new Point(graphW - 240, 9),
+                Size = new Size(226, 18),
                 TextAlign = ContentAlignment.MiddleRight
             };
-            pnlStockfish.Controls.Add(lblSfScore);
+            pnlEvalPanel.Controls.Add(lblEvalScore);
 
             var pnlChartCanvas = new Panel
             {
@@ -301,8 +329,8 @@ namespace ChessGame.App.Views
                 Size = new Size(graphW - 28, 36),
                 Tag = "card-high"
             };
-            pnlChartCanvas.Paint += (s, e) => DrawStockfishCurve(e.Graphics, pnlChartCanvas.Width, pnlChartCanvas.Height);
-            pnlStockfish.Controls.Add(pnlChartCanvas);
+            pnlChartCanvas.Paint += (s, e) => DrawEvaluationCurve(e.Graphics, pnlChartCanvas.Width, pnlChartCanvas.Height);
+            pnlEvalPanel.Controls.Add(pnlChartCanvas);
 
             // 5. 3 NÚT HÀNH ĐỘNG ĐỒNG ĐỀU DƯỚI ĐÁY
             int btnTop = graphTop + graphH + 18;
@@ -364,9 +392,9 @@ namespace ChessGame.App.Views
 
         private Panel BuildPlayerCompareCard(
             int x, int y, int w, int h,
-            string name, string sideText, string kingSymbol, bool isMe,
+            string name, string sideText, string kingSymbol, bool showYouBadge,
             string statusBadge, bool isWinnerSide,
-            int newElo, int eloDelta, string accuracy)
+            int movesCount, string accuracy)
         {
             var box = new Panel
             {
@@ -391,14 +419,14 @@ namespace ChessGame.App.Views
                 Size = new Size(46, 46),
                 Location = new Point(16, 14),
                 TextAlign = ContentAlignment.MiddleCenter,
-                Tag = isMe ? "primary" : null
+                Tag = showYouBadge ? "primary" : null
             };
             lblAvatar.Paint += (s, e) => ApplyRoundedCorners(lblAvatar, 23);
             box.Controls.Add(lblAvatar);
 
             var lblName = new Label
             {
-                Text = isMe ? $"{name}  [BẠN]" : name,
+                Text = showYouBadge ? $"{name}  [BẠN]" : name,
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 Location = new Point(70, 14),
                 Size = new Size(215, 22)
@@ -427,37 +455,36 @@ namespace ChessGame.App.Views
             lblStatusPill.Paint += (s, e) => ApplyRoundedCorners(lblStatusPill, 12);
             box.Controls.Add(lblStatusPill);
 
-            // 2 ô con phía dưới: ELO Cập nhật & Độ chính xác
+            // 2 ô con phía dưới: Số nước đã đi & Độ chính xác
             int subW = (w - 36) / 2;
-            var pnlElo = new Panel
+            var pnlMoves = new Panel
             {
                 Location = new Point(14, 72),
                 Size = new Size(subW, 66),
                 Tag = "card-high"
             };
-            pnlElo.Paint += (s, e) => ApplyRoundedCorners(pnlElo, 12);
-            box.Controls.Add(pnlElo);
+            pnlMoves.Paint += (s, e) => ApplyRoundedCorners(pnlMoves, 12);
+            box.Controls.Add(pnlMoves);
 
-            var lblEloCap = new Label
+            var lblMovesCap = new Label
             {
-                Text = "ELO CẬP NHẬT",
+                Text = "SỐ NƯỚC ĐÃ ĐI",
                 Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
                 Location = new Point(10, 8),
                 AutoSize = true,
                 Tag = "muted"
             };
-            pnlElo.Controls.Add(lblEloCap);
+            pnlMoves.Controls.Add(lblMovesCap);
 
-            string deltaStr = eloDelta >= 0 ? $"+{eloDelta}" : eloDelta.ToString();
-            var lblEloVal = new Label
+            var lblMovesVal = new Label
             {
-                Text = $"{newElo:N0}   ({deltaStr})",
-                Font = new Font("Consolas", 11f, FontStyle.Bold),
+                Text = $"{movesCount} nước",
+                Font = new Font("Consolas", 11.5f, FontStyle.Bold),
                 Location = new Point(10, 30),
                 Size = new Size(subW - 20, 24),
-                Tag = eloDelta > 0 ? "primary" : (eloDelta < 0 ? "danger" : "muted")
+                Tag = isWinnerSide ? "primary" : null
             };
-            pnlElo.Controls.Add(lblEloVal);
+            pnlMoves.Controls.Add(lblMovesVal);
 
             var pnlAcc = new Panel
             {
@@ -532,7 +559,7 @@ namespace ChessGame.App.Views
             return pnl;
         }
 
-        private void DrawStockfishCurve(Graphics g, int w, int h)
+        private void DrawEvaluationCurve(Graphics g, int w, int h)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int midY = h / 2;
@@ -605,6 +632,10 @@ namespace ChessGame.App.Views
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
             ctrl.Region = new Region(path);
+        }
+
+        private void GameResultForm_Load(object sender, EventArgs e)
+        {
         }
     }
 }

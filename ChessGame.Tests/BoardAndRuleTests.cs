@@ -153,25 +153,20 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void Test13_ReputationAndRating_AbandonPenaltyAndRankLock()
+        public void Test13_PlayerProfile_InitializesWithUsername()
         {
-            var player = new PlayerProfile { Username = "Khuong", Elo = 1000 };
-            Assert.True(player.CanPlayRanked());
-
-            for (int i = 0; i < 4; i++) player.ApplyAbandonPenalty();
-            Assert.Equal(88, player.Reputation);
-            Assert.False(player.CanPlayRanked());
-            Assert.True(player.CanPlayCasual());
+            var player = new PlayerProfile { Username = "Khuong" };
+            Assert.Equal("Khuong", player.Username);
         }
-
 
         [Fact]
-        public void Test14_Matchmaking_PityBotTriggersAfterFiveConsecutiveLosses()
+        public void Test14_RuleEngine_DetectStalemate_WhenKingHasNoLegalMovesAndNotInCheck()
         {
-            var player = new PlayerProfile { Elo = 1400, ConsecutiveLosses = 6 };
-            int botLevel = MatchmakingAndRatingService.SelectBotLevelForRanked(player);
-            Assert.Equal(1, botLevel);
+            var board = PieceFactory.CreateBoardFromFen("7k/8/5KQ1/8/8/8/8/8");
+            Assert.False(RuleEngine.IsKingInCheck(board, PieceColor.Black));
+            Assert.Equal(GameStatus.Stalemate, RuleEngine.EvaluateGameStatus(board, PieceColor.Black));
         }
+
         [Fact]
         public void Test25_Castling_NotAllowed_WhenKingNotOnEFile()
         {

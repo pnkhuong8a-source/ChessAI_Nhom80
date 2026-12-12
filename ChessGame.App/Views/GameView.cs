@@ -5,10 +5,10 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ChessGame.Core.AI;
+using ChessGame.Core.Arcade;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
@@ -45,42 +45,43 @@ namespace ChessGame.App.Views
 
         private enum BotPlaystylePersona
         {
-            ClassicBalanced,    // Cân bằng cổ điển: kiểm soát trung tâm e4/d4
-            AggressiveAttacker, // Tấn công chủ động: ưu tiên chiếu, bắt quân, đẩy cánh
-            SolidPositional,    // Chắc chắn thực dụng: giữ cấu trúc tốt, phát triển an toàn
-            FlankHypermodern    // Linh hoạt cánh: mở cờ c4, Nf3, g3/b3
+            ClassicBalanced,
+            AggressiveAttacker,
+            SolidPositional,
+            FlankHypermodern
         }
 
         private enum TacticalCardEffect
         {
             // Cấp 1
-            RevivePawn,         // Hồi sinh 1 Tốt về hàng xuất phát
-            PawnSprint,         // Đẩy 1 Tốt tiến thẳng 2 ô
-            AllySwap,           // Hoán đổi vị trí 2 quân đồng minh (trừ Vua)
-            RetreatMinorPiece,  // Rút 1 Mã/Tượng từ nửa sân địch về hàng xuất phát
+            RevivePawn,
+            PawnSprint,
+            AllySwap,
+            RetreatMinorPiece,
 
             // Cấp 2
-            SmiteEnemyPawn,     // Loại bỏ 1 Tốt của đối thủ
-            ReviveMinorPiece,   // Hồi sinh 1 Mã hoặc Tượng
-            KnightLeap,         // Cho 1 Xe hoặc Tượng nhảy 1 nước như Mã
-            RoyalSwitch,        // Hoán đổi vị trí Vua và 1 Xe đồng minh bất kỳ
+            SmiteEnemyPawn,
+            ReviveMinorPiece,
+            KnightLeap,
+            RoyalSwitch,
 
             // Cấp 3
-            SnipeMajorMinor,    // Loại bỏ 1 Xe, Mã hoặc Tượng của đối thủ
-            PromoteToRook,      // Phong 1 Tốt thành Xe ngay lập tức
-            SummonRook,         // Triệu hồi 1 Xe đồng minh vào ô trống hàng xuất phát
-            AdjacentStrike,     // Chọn 1 Mã/Tượng tiêu diệt 1 Tốt địch nằm kề cạnh
+            SnipeMajorMinor,
+            PromoteToRook,
+            SummonRook,
+            AdjacentStrike,
 
-            // Cấp 4 (Tối đa)
-            InstantQueen,       // Phong 1 Tốt của bạn thành Hậu ngay lập tức
-            DoubleTurn,         // Nhận thêm 1 lượt đi liên tiếp
-            MeteorStrike,       // Tiêu diệt 1 quân bất kỳ của đối thủ (trừ Vua và Hậu)
-            SummonQueen         // Triệu hồi 1 Hậu đồng minh vào ô trống hàng xuất phát
+            // Cấp 4
+            InstantQueen,
+            DoubleTurn,
+            MeteorStrike,
+            SummonQueen
         }
 
         private sealed class TacticalCard
         {
-            public int Tier { get; init; } // 1..4
+            public int CardId { get; init; }
+            public int Tier { get; init; }
             public string TierName { get; init; } = string.Empty;
             public string Name { get; init; } = string.Empty;
             public string Symbol { get; init; } = "✦";
@@ -89,31 +90,7 @@ namespace ChessGame.App.Views
             public TacticalCardEffect Effect { get; init; }
         }
 
-        private static readonly (string Name, string Handle, string Symbol, Color Accent)[] RealisticPlayerPool =
-        {
-            ("Minh Anh", "@minhanh_hn", "♞", Color.FromArgb(58, 114, 88)),
-            ("Quang Huy", "@quanghuy04", "♜", Color.FromArgb(48, 96, 148)),
-            ("Linh Chi", "@linhchi_chess", "♝", Color.FromArgb(136, 74, 156)),
-            ("Tuấn Kiệt", "@tuankiet2k5", "♞", Color.FromArgb(168, 92, 46)),
-            ("Thảo Vy", "@thaovy_03", "♛", Color.FromArgb(156, 62, 82)),
-            ("Đức Mạnh", "@ducmanh_bk", "♜", Color.FromArgb(44, 108, 124)),
-            ("Khánh Linh", "@khanhlinh22", "♝", Color.FromArgb(72, 122, 68)),
-            ("Gia Bảo", "@giabao_vn", "♟", Color.FromArgb(124, 88, 52)),
-            ("Thanh Tùng", "@thanhtung98", "♜", Color.FromArgb(52, 86, 138)),
-            ("Ngọc Hân", "@ngochan_04", "♞", Color.FromArgb(148, 68, 118)),
-            ("Hoàng Long", "@hoanglong_chess", "♛", Color.FromArgb(162, 74, 52)),
-            ("Phương Thảo", "@phuongthao02", "♝", Color.FromArgb(64, 118, 104)),
-            ("Anh Khoa", "@anhkhoa_sg", "♞", Color.FromArgb(78, 96, 152)),
-            ("Bảo Trâm", "@baotram_05", "♟", Color.FromArgb(138, 84, 62)),
-            ("Trung Hiếu", "@trunghieu99", "♜", Color.FromArgb(56, 112, 76)),
-            ("Minh Quân", "@minhquan_2k4", "♝", Color.FromArgb(118, 72, 148)),
-            ("Hà My", "@hamy_chess", "♞", Color.FromArgb(164, 82, 76)),
-            ("Việt Hoàng", "@viethoang01", "♜", Color.FromArgb(46, 102, 132)),
-            ("Yến Nhi", "@yennhi_2k3", "♛", Color.FromArgb(142, 68, 96)),
-            ("Thành Đạt", "@thanhdat_hn", "♟", Color.FromArgb(68, 106, 64))
-        };
-
-        private static readonly TacticalCard[] AllTacticalCards =
+        private static readonly TacticalCard[] CardTemplates =
         {
             // ==================== CẤP 1 • SƠ CẤP ====================
             new()
@@ -220,65 +197,43 @@ namespace ChessGame.App.Views
             }
         };
 
-        /// <summary>
-        /// Tạo hồ sơ đối thủ ẩn danh ngang trình độ (Elo ±55) khi ghép trận Đấu Giải Trí không tìm thấy người chơi thật.
-        /// </summary>
-        public static MatchOpponentProfile CreateDisguisedEntertainmentOpponent(int playerElo)
+        private static readonly string[] PracticeTierTitles =
         {
-            int baseElo = playerElo > 0 ? playerElo : 1000;
-            int eloOffset = Random.Shared.Next(-55, 56);
-            int matchedElo = Math.Max(600, baseElo + eloOffset);
-
-            var pick = RealisticPlayerPool[Random.Shared.Next(RealisticPlayerPool.Length)];
-            return new MatchOpponentProfile
-            {
-                DisplayName = pick.Name,
-                Handle = pick.Handle,
-                Elo = matchedElo,
-                AvatarSymbol = pick.Symbol,
-                AvatarAccent = pick.Accent
-            };
-        }
-
-        private static bool LooksLikeObviousBotProfile(MatchOpponentProfile profile)
-        {
-            if (profile == null || string.IsNullOrWhiteSpace(profile.DisplayName))
-                return true;
-
-            string name = profile.DisplayName.Trim();
-            string handle = profile.Handle?.Trim() ?? string.Empty;
-            return name.Contains("bot", StringComparison.OrdinalIgnoreCase)
-                   || name.Contains("ai", StringComparison.OrdinalIgnoreCase)
-                   || name.Contains("máy", StringComparison.OrdinalIgnoreCase)
-                   || name.Contains("giải trí", StringComparison.OrdinalIgnoreCase)
-                   || handle.Contains("bot", StringComparison.OrdinalIgnoreCase)
-                   || handle.Contains("_ai", StringComparison.OrdinalIgnoreCase)
-                   || profile.AvatarSymbol == "🤖";
-        }
-
-        private static readonly object StatsStorageLock = new();
-        private static readonly string ReputationFilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ChessGameApp",
-            "reputation_store.json");
+            "",
+            "Tập Sự",
+            "Tập Sự Cao Cấp",
+            "Người Chơi Mới",
+            "Nghiệp Dư",
+            "Bán Chuyên",
+            "Kỳ Thủ CLB",
+            "Kiện Tướng FIDE",
+            "Kiện Tướng Quốc Tế",
+            "Đại Kiện Tướng",
+            "Siêu AI Vô Địch"
+        };
 
         private BoardState _board = new BoardState();
         private readonly AISolver _aiSolver = new AISolver();
         private readonly BoardSquareButton[,] _cells = new BoardSquareButton[8, 8];
         private readonly Dictionary<string, Image> _pieceImages = new();
 
-        private readonly MatchOpponentProfile _opponent;
-        private readonly PieceColor _playerColor;
-        private readonly PieceColor _opponentColor;
-        private readonly string _timeControl;
+        private readonly MatchConfig _config;
+        private readonly bool _isLocalPvP;
+        private readonly bool _isPracticeMode;
+        private readonly bool _isEntertainmentMode;
+        private readonly bool _autoFlipBoardInPvP;
+        private readonly bool _enableAiHint;
+        private readonly bool _enableBlunderWarning;
+
+        private readonly PieceColor _humanColor;
+        private readonly PieceColor _botColor;
+        private readonly string _whiteDisplayName;
+        private readonly string _blackDisplayName;
+        private readonly string _timeControlText;
         private readonly string _roomHeaderTitle;
-        private readonly bool _returnToCasualRoom;
         private readonly bool _isUnlimitedTime;
         private readonly int _practiceLevel;
-        private readonly bool _isPracticeMode;
-        private readonly bool _isRankedMatch;
-        private readonly bool _isEntertainmentMode;
-        private readonly BotPlaystylePersona _opponentPersona;
+        private readonly BotPlaystylePersona _botPersona;
 
         private Position? _selectedPos = null;
         private List<MoveCommand> _currentValidMoves = new();
@@ -291,34 +246,39 @@ namespace ChessGame.App.Views
         private bool _openingStarted = false;
         private int _undoUsedCount = 0;
 
-        // Trạng thái Thẻ Bài Chiến Thuật của NGƯỜI CHƠI (mốc 10 nước của bạn, Cấp 1 -> Cấp 4)
-        private int _playerMovesCount = 0;
-        private int _lastCardDraftPlayerMove = 0;
-        private TacticalCard? _heldCard = null;
+        // Bộ bài 52 lá & trạng thái thẻ theo từng phe (Trắng / Đen)
+        private readonly List<TacticalCard> _arcadeDeck = new();
+        private int _totalPliesCount = 0;
+        private int _lastMilestoneProcessed = 0;
+
+        private TacticalCard? _whiteHeldCard = null;
+        private TacticalCard? _blackHeldCard = null;
+        private bool _whiteCardHidden = true;
+        private bool _blackCardHidden = true;
+        private bool _whiteExtraTurnActive = false;
+        private bool _blackExtraTurnActive = false;
+        private int _botCardHeldTurns = 0;
+        private string? _pendingBotDrawNotice = null;
+
+        // Trạng thái chọn mục tiêu khi kích hoạt thẻ
         private bool _isTargetingCard = false;
+        private PieceColor _targetingCasterColor = PieceColor.White;
         private Position? _cardFirstTargetPos = null;
         private readonly List<Position> _cardHighlightSquares = new();
-        private bool _extraTurnActive = false;
 
-        // Trạng thái Thẻ Bài Chiến Thuật của ĐỐI THỦ (mốc 10 nước của đối thủ, Cấp 1 -> Cấp 4)
-        private int _opponentMovesCount = 0;
-        private int _lastCardDraftOpponentMove = 0;
-        private TacticalCard? _opponentHeldCard = null;
-        private int _opponentCardHeldTurns = 0;
-        private bool _opponentExtraTurnActive = false;
-        private string? _pendingOpponentDrawNotice = null;
-
-        // Thống kê quân đã ăn & lịch sử nước đi
-        private readonly List<PieceType> _capturedByPlayer = new();
-        private readonly List<PieceType> _capturedByOpponent = new();
+        // Thống kê quân đã ăn & lịch sử nước đi theo phe
+        private readonly List<PieceType> _capturedByWhite = new();
+        private readonly List<PieceType> _capturedByBlack = new();
+        private int _whiteMovesCount = 0;
+        private int _blackMovesCount = 0;
         private readonly List<string> _moveNotations = new();
         private readonly List<MoveHistorySnapshot> _moveSnapshots = new();
         private int _turnCounter = 0;
 
-        // Đồng hồ ván đấu
+        // Đồng hồ ván đấu theo phe Trắng / Đen
         private System.Windows.Forms.Timer? _clockTimer;
-        private int _playerSeconds = 600;
-        private int _opponentSeconds = 600;
+        private int _whiteSeconds = 600;
+        private int _blackSeconds = 600;
         private int _incrementSeconds = 0;
 
         // Thành phần giao diện
@@ -328,16 +288,16 @@ namespace ChessGame.App.Views
         private Label lblMatchBadge = null!;
 
         private Panel pnlArena = null!;
-        private Panel pnlOpponentCard = null!;
-        private Label lblOpponentName = null!;
-        private Label lblOpponentCaptured = null!;
-        private Label? lblOpponentCardBadge;
-        private Label lblOpponentClock = null!;
+        private Panel pnlTopPlayerCard = null!;
+        private Label lblTopPlayerName = null!;
+        private Label lblTopPlayerSub = null!;
+        private Label? lblTopPlayerCardBadge;
+        private Label lblTopPlayerClock = null!;
 
         private Panel pnlBoardFrame = null!;
         private Panel pnlBoardGrid = null!;
 
-        // Bảng công khai thẻ bài khi kích hoạt (hiển thị cho cả 2 phía)
+        // Bảng công khai thẻ bài khi kích hoạt
         private Panel? pnlCardBroadcast;
         private Label? lblBroadcastHeader;
         private Label? lblBroadcastCardTitle;
@@ -345,10 +305,10 @@ namespace ChessGame.App.Views
         private System.Windows.Forms.Timer? _broadcastTimer;
         private Color _broadcastAccent = Color.FromArgb(58, 132, 86);
 
-        private Panel pnlPlayerCard = null!;
-        private Label lblPlayerName = null!;
-        private Label lblPlayerCaptured = null!;
-        private Label lblPlayerClock = null!;
+        private Panel pnlBottomPlayerCard = null!;
+        private Label lblBottomPlayerName = null!;
+        private Label lblBottomPlayerSub = null!;
+        private Label lblBottomPlayerClock = null!;
 
         private Panel pnlSideCard = null!;
         private Panel pnlTurnBanner = null!;
@@ -357,9 +317,10 @@ namespace ChessGame.App.Views
         private Panel pnlHistoryBox = null!;
         private ListBox lstMoveHistory = null!;
 
-        // Khung hiển thị Thẻ bài đang giữ của người chơi (Chế độ Giải trí)
+        // Khung hiển thị Thẻ bài đang giữ (Chế độ Giải trí 52 thẻ)
         private Panel? pnlHeldCardBox;
         private Label? lblHeldCardTier;
+        private Button? btnToggleCardPrivacy;
         private Label? lblHeldCardName;
         private Button? btnUseHeldCard;
 
@@ -374,62 +335,85 @@ namespace ChessGame.App.Views
         private Bitmap? _cachedBgBitmap;
         private Size _cachedBgSize = Size.Empty;
 
-        public GameView()
-            : this(
-                CreateDisguisedEntertainmentOpponent(LoginView.CurrentAccount?.Elo ?? 1000),
-                CasualRoomView.ResolvePlayerColor("Ngẫu nhiên"),
-                "10+0",
-                "ĐẤU THƯỜNG • TIÊU CHUẨN",
-                returnToCasualRoom: true,
-                practiceLevel: 0)
+        public GameView() : this(new MatchConfig())
         {
         }
 
-        public GameView(
-            MatchOpponentProfile opponent,
-            PieceColor playerColor,
-            string timeControl,
-            string roomHeaderTitle,
-            bool returnToCasualRoom = true,
-            int practiceLevel = 0)
+        public GameView(MatchConfig config)
         {
-            _playerColor = playerColor;
-            _opponentColor = playerColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
-            _isBoardFlipped = (_playerColor == PieceColor.Black);
+            _config = config ?? new MatchConfig();
 
-            _timeControl = string.IsNullOrWhiteSpace(timeControl) ? "10+0" : timeControl;
-            _roomHeaderTitle = string.IsNullOrWhiteSpace(roomHeaderTitle) ? "ĐẤU THƯỜNG • TIÊU CHUẨN" : roomHeaderTitle;
-            _returnToCasualRoom = returnToCasualRoom;
-            _isUnlimitedTime = string.Equals(_timeControl, "Tự do", StringComparison.OrdinalIgnoreCase);
-            _practiceLevel = practiceLevel;
+            _isLocalPvP = _config.Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
+            _isPracticeMode = _config.Mode == GameMode.PracticeVsBot;
+            _isEntertainmentMode = _config.Mode is GameMode.ArcadeQuickBot or GameMode.ArcadeLocalRoom;
+            _autoFlipBoardInPvP = _isLocalPvP && _config.AutoFlipBoardInPvP;
+            _enableAiHint = !_isPracticeMode || _config.EnableAiHint;
+            _enableBlunderWarning = _isPracticeMode && _config.EnableBlunderWarning;
 
-            _isPracticeMode = practiceLevel > 0 || _roomHeaderTitle.Contains("ĐẤU LUYỆN", StringComparison.OrdinalIgnoreCase);
-            _isRankedMatch = _roomHeaderTitle.Contains("RANK", StringComparison.OrdinalIgnoreCase);
-            _isEntertainmentMode = _roomHeaderTitle.Contains("GIẢI TRÍ", StringComparison.OrdinalIgnoreCase)
-                                   || _roomHeaderTitle.Contains("THẺ BÀI", StringComparison.OrdinalIgnoreCase);
+            _humanColor = _config.HumanColor;
+            _botColor = _humanColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            _practiceLevel = _isPracticeMode ? Math.Clamp(_config.BotLevel, 1, 10) : 0;
 
-            // Trong Đấu Giải Trí, nếu phòng ghép truyền hồ sơ bot lộ hoặc lệch trình độ quá xa,
-            // tự động chuyển sang hồ sơ người chơi ẩn danh có Elo ngang bằng người chơi.
-            int myElo = LoginView.CurrentAccount?.Elo ?? 1000;
-            if (_isEntertainmentMode && (LooksLikeObviousBotProfile(opponent) || Math.Abs(opponent.Elo - myElo) > 160))
+            var currentUser = LoginView.CurrentAccount;
+            string accountName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
+                ? currentUser.FullName.Trim()
+                : (!string.IsNullOrWhiteSpace(currentUser?.Username) ? currentUser.Username.Trim() : "Người chơi 1");
+
+            if (_isLocalPvP)
             {
-                _opponent = CreateDisguisedEntertainmentOpponent(myElo);
+                _whiteDisplayName = string.IsNullOrWhiteSpace(_config.WhitePlayerName) ? accountName : _config.WhitePlayerName.Trim();
+                _blackDisplayName = string.IsNullOrWhiteSpace(_config.BlackPlayerName) ? "Người chơi 2" : _config.BlackPlayerName.Trim();
+                _isBoardFlipped = false;
             }
             else
             {
-                _opponent = opponent;
+                string botTitle = _isPracticeMode
+                    ? $"AI Cấp {_practiceLevel:D2} • {PracticeTierTitles[_practiceLevel]}"
+                    : (_isEntertainmentMode ? "Bot Chiến Thuật 52 Thẻ" : "Bot Cờ Vua");
+
+                if (_humanColor == PieceColor.White)
+                {
+                    _whiteDisplayName = accountName;
+                    _blackDisplayName = botTitle;
+                    _isBoardFlipped = false;
+                }
+                else
+                {
+                    _whiteDisplayName = botTitle;
+                    _blackDisplayName = accountName;
+                    _isBoardFlipped = true;
+                }
             }
 
-            // Mỗi ván chọn ngẫu nhiên 1 phong cách chơi để AI không lặp lại cùng 1 kịch bản
-            var personas = Enum.GetValues<BotPlaystylePersona>();
-            _opponentPersona = personas[Random.Shared.Next(personas.Length)];
+            _isUnlimitedTime = _config.InitialMinutes <= 0;
+            _timeControlText = _isUnlimitedTime
+                ? "Tự do"
+                : $"{_config.InitialMinutes}+{_config.IncrementSeconds}";
 
-            ParseTimeControl(_timeControl, out _playerSeconds, out _incrementSeconds);
-            _opponentSeconds = _playerSeconds;
+            _whiteSeconds = _isUnlimitedTime ? 0 : _config.InitialMinutes * 60;
+            _blackSeconds = _whiteSeconds;
+            _incrementSeconds = Math.Max(0, _config.IncrementSeconds);
+
+            _roomHeaderTitle = _config.Mode switch
+            {
+                GameMode.StandardLocalPvP => "ĐẤU THƯỜNG • 1VS1 CÙNG MÁY",
+                GameMode.ArcadeLocalRoom => "ĐẤU GIẢI TRÍ 52 THẺ • PHÒNG 1VS1",
+                GameMode.ArcadeQuickBot => "ĐẤU GIẢI TRÍ 52 THẺ • VS BOT",
+                GameMode.PracticeVsBot => $"ĐẤU LUYỆN AI • CẤP {_practiceLevel:D2} - {PracticeTierTitles[_practiceLevel].ToUpper()}",
+                _ => "CỜ VUA TIÊU CHUẨN"
+            };
+
+            var personas = Enum.GetValues<BotPlaystylePersona>();
+            _botPersona = personas[Random.Shared.Next(personas.Length)];
 
             InitializeComponent();
             this.DoubleBuffered = true;
             _bgImage = LoginView.LoadBackgroundImage();
+
+            if (_isEntertainmentMode)
+            {
+                Build52CardDeck();
+            }
 
             LoadPieceImages();
             SetupInitialBoard();
@@ -439,7 +423,7 @@ namespace ChessGame.App.Views
             RefreshTurnBannerAfterMove();
             UpdateUndoButtonState();
             UpdateHeldCardUI();
-            UpdateOpponentHeldCardUI();
+            UpdateTopCardBadgeUI();
 
             this.Disposed += (s, e) =>
             {
@@ -467,27 +451,110 @@ namespace ChessGame.App.Views
             };
         }
 
-        private static void ParseTimeControl(string tc, out int baseSeconds, out int incSeconds)
+        private PieceColor ActiveControlColor => _isLocalPvP ? _board.CurrentTurn : _humanColor;
+        private PieceColor PassiveControlColor => ActiveControlColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+
+        private PieceColor BottomStripColor => _isLocalPvP ? PieceColor.White : _humanColor;
+        private PieceColor TopStripColor => BottomStripColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+
+        private string GetPlayerName(PieceColor color) =>
+            color == PieceColor.White ? _whiteDisplayName : _blackDisplayName;
+
+        private static string GetSideVietnamese(PieceColor color) =>
+            color == PieceColor.White ? "Quân Trắng" : "Quân Đen";
+
+        private TacticalCard? GetHeldCard(PieceColor color) =>
+            color == PieceColor.White ? _whiteHeldCard : _blackHeldCard;
+
+        private void SetHeldCard(PieceColor color, TacticalCard? card)
         {
-            baseSeconds = 600;
-            incSeconds = 0;
+            if (color == PieceColor.White)
+                _whiteHeldCard = card;
+            else
+                _blackHeldCard = card;
+        }
 
-            if (string.Equals(tc, "Tự do", StringComparison.OrdinalIgnoreCase))
+        private bool IsCardHidden(PieceColor color) =>
+            color == PieceColor.White ? _whiteCardHidden : _blackCardHidden;
+
+        private void SetCardHidden(PieceColor color, bool hidden)
+        {
+            if (color == PieceColor.White)
+                _whiteCardHidden = hidden;
+            else
+                _blackCardHidden = hidden;
+        }
+
+        private void Build52CardDeck()
+        {
+            _arcadeDeck.Clear();
+            int cardId = 1;
+            for (int tier = 1; tier <= 4; tier++)
             {
-                baseSeconds = 0;
-                incSeconds = 0;
-                return;
+                var templates = CardTemplates.Where(t => t.Tier == tier).ToArray();
+                // 4 mẫu thẻ mỗi cấp: 3 mẫu x 3 bản + 1 mẫu x 4 bản = 13 lá/cấp => 4 cấp x 13 = 52 lá bài
+                for (int i = 0; i < templates.Length; i++)
+                {
+                    int copies = (i == 0) ? 4 : 3;
+                    for (int c = 0; c < copies; c++)
+                    {
+                        var tpl = templates[i];
+                        _arcadeDeck.Add(new TacticalCard
+                        {
+                            CardId = cardId++,
+                            Tier = tpl.Tier,
+                            TierName = tpl.TierName,
+                            Name = tpl.Name,
+                            Symbol = tpl.Symbol,
+                            Description = tpl.Description,
+                            AccentColor = tpl.AccentColor,
+                            Effect = tpl.Effect
+                        });
+                    }
+                }
+            }
+        }
+
+        private TacticalCard[] DrawThreeDistinctCardsForTier(int tier)
+        {
+            var availableInTier = _arcadeDeck.Where(c => c.Tier == tier).ToList();
+            if (availableInTier.Select(c => c.Effect).Distinct().Count() < 3)
+            {
+                // Nạp lại bộ bài cấp này nếu đã rút gần hết
+                int nextId = _arcadeDeck.Count + 1;
+                foreach (var tpl in CardTemplates.Where(t => t.Tier == tier))
+                {
+                    for (int c = 0; c < 3; c++)
+                    {
+                        _arcadeDeck.Add(new TacticalCard
+                        {
+                            CardId = nextId++,
+                            Tier = tpl.Tier,
+                            TierName = tpl.TierName,
+                            Name = tpl.Name,
+                            Symbol = tpl.Symbol,
+                            Description = tpl.Description,
+                            AccentColor = tpl.AccentColor,
+                            Effect = tpl.Effect
+                        });
+                    }
+                }
+                availableInTier = _arcadeDeck.Where(c => c.Tier == tier).ToList();
             }
 
-            var parts = tc.Split('+');
-            if (parts.Length >= 1 && int.TryParse(parts[0], out int mins) && mins > 0)
+            var picked = availableInTier
+                .OrderBy(_ => Random.Shared.Next())
+                .GroupBy(c => c.Effect)
+                .Select(g => g.First())
+                .Take(3)
+                .ToArray();
+
+            foreach (var card in picked)
             {
-                baseSeconds = mins * 60;
+                _arcadeDeck.Remove(card);
             }
-            if (parts.Length >= 2 && int.TryParse(parts[1], out int inc) && inc >= 0)
-            {
-                incSeconds = inc;
-            }
+
+            return picked;
         }
 
         protected override void OnParentChanged(EventArgs e)
@@ -511,10 +578,6 @@ namespace ChessGame.App.Views
         protected override async void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            if (lblMatchBadge != null && !lblMatchBadge.IsDisposed)
-            {
-                lblMatchBadge.Text = $"✦ Uy tín: {CasualRoomView.GetEffectiveReputation()}/100   •   ● {_timeControl}";
-            }
             LayoutMatchUI();
             CapNhatGiaoDienBanCo();
 
@@ -523,13 +586,13 @@ namespace ChessGame.App.Views
                 if (!this.IsDisposed)
                 {
                     CapNhatGiaoDienBanCo();
-                    UpdateOpponentHeldCardUI();
+                    UpdateTopCardBadgeUI();
                     pnlBoardGrid?.Refresh();
                 }
             }));
 
-            // Nếu người chơi cầm quân Đen, đối thủ cầm quân Trắng sẽ khai cuộc trước
-            if (!_openingStarted && _playerColor == PieceColor.Black && _board.CurrentTurn == PieceColor.White)
+            // Nếu đấu với Bot và Bot cầm quân Trắng, Bot đi trước
+            if (!_isLocalPvP && !_openingStarted && _humanColor == PieceColor.Black && _board.CurrentTurn == PieceColor.White)
             {
                 _openingStarted = true;
                 await ChoDoiThuDi(isOpeningFirstMove: true);
@@ -612,9 +675,6 @@ namespace ChessGame.App.Views
             _board.SetPieceAt(new Position(7, 7), new Rook(PieceColor.White, new Position(7, 7)));
         }
 
-        private string GetSideVietnamese(PieceColor color) =>
-            color == PieceColor.White ? "Quân Trắng" : "Quân Đen";
-
         private void BuildMatchUI()
         {
             this.SuspendLayout();
@@ -652,10 +712,13 @@ namespace ChessGame.App.Views
             };
             pnlTopBar.Controls.Add(lblMatchTitle);
 
-            int rep = CasualRoomView.GetEffectiveReputation();
+            string modeTag = _isEntertainmentMode
+                ? $"♠ Bộ bài {_arcadeDeck.Count}/52"
+                : (_isLocalPvP ? "👥 1vs1 Cùng máy" : "🤖 Đấu với AI");
+
             lblMatchBadge = new Label
             {
-                Text = $"✦ Uy tín: {rep}/100   •   ● {_timeControl}",
+                Text = $"{modeTag}   •   ⏱ {_timeControlText}",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Size = new Size(340, 34),
                 TextAlign = ContentAlignment.MiddleRight,
@@ -671,42 +734,50 @@ namespace ChessGame.App.Views
             };
             this.Controls.Add(pnlArena);
 
-            // 2a. Thẻ thông tin đối thủ
-            pnlOpponentCard = CreatePlayerStrip(
-                avatarSymbol: _opponent.AvatarSymbol,
-                avatarAccent: _opponent.AvatarAccent,
-                defaultName: $"{_opponent.DisplayName} ({GetSideVietnamese(_opponentColor)})",
-                subInfo: $"{_opponent.Handle} • {_opponent.Elo} Elo",
-                isPlayerSelf: false,
-                out lblOpponentName,
-                out lblOpponentCaptured,
-                out lblOpponentClock
-            );
-            pnlArena.Controls.Add(pnlOpponentCard);
+            // 2a. Thẻ thông tin người chơi phía trên
+            PieceColor topColor = TopStripColor;
+            string topSymbol = topColor == PieceColor.White ? "♔" : "♚";
+            Color topAccent = _isLocalPvP
+                ? Color.FromArgb(56, 118, 138)
+                : Color.FromArgb(146, 96, 48);
 
-            // Huy hiệu hiển thị Cấp độ thẻ đối thủ đang giữ (ẩn tên thẻ cho đến khi kích hoạt)
+            pnlTopPlayerCard = CreatePlayerStrip(
+                stripColorSide: topColor,
+                avatarSymbol: topSymbol,
+                avatarAccent: topAccent,
+                defaultName: $"{GetPlayerName(topColor)} ({GetSideVietnamese(topColor)})",
+                subInfo: GetSideVietnamese(topColor),
+                isPrimaryAccent: false,
+                out lblTopPlayerName,
+                out lblTopPlayerSub,
+                out lblTopPlayerClock
+            );
+            pnlArena.Controls.Add(pnlTopPlayerCard);
+
+            // Huy hiệu trạng thái thẻ bài của bên trên (ẩn tên thẻ cho đến khi kích hoạt)
             if (_isEntertainmentMode)
             {
-                lblOpponentCardBadge = new Label
+                lblTopPlayerCardBadge = new Label
                 {
                     Text = "🎴 Chưa có thẻ",
                     Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
-                    Size = new Size(128, 32),
+                    Size = new Size(134, 32),
                     TextAlign = ContentAlignment.MiddleCenter,
                     AutoEllipsis = false,
                     UseCompatibleTextRendering = true
                 };
-                SetRoundedRegion(lblOpponentCardBadge, 10);
-                lblOpponentCardBadge.Paint += (s, e) =>
+                SetRoundedRegion(lblTopPlayerCardBadge, 10);
+                lblTopPlayerCardBadge.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    Color borderCol = _opponentHeldCard != null
-                        ? _opponentHeldCard.AccentColor
+                    var topCard = GetHeldCard(TopStripColor);
+                    Color borderCol = topCard != null
+                        ? topCard.AccentColor
                         : Color.FromArgb(80, ThemeManager.Primary);
-                    using var pen = new Pen(borderCol, _opponentHeldCard != null ? 1.8f : 1f);
-                    e.Graphics.DrawRectangle(pen, 1, 1, lblOpponentCardBadge.Width - 3, lblOpponentCardBadge.Height - 3);
+                    using var pen = new Pen(borderCol, topCard != null ? 1.8f : 1f);
+                    e.Graphics.DrawRectangle(pen, 1, 1, lblTopPlayerCardBadge.Width - 3, lblTopPlayerCardBadge.Height - 3);
                 };
-                pnlOpponentCard.Controls.Add(lblOpponentCardBadge);
+                pnlTopPlayerCard.Controls.Add(lblTopPlayerCardBadge);
             }
 
             // 2b. Khung viền bàn cờ & lưới 64 ô
@@ -749,7 +820,7 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // 2b-bis. Bảng thông báo công khai thẻ bài khi kích hoạt (cả hai bên đều thấy rõ tên thẻ)
+            // 2b-bis. Bảng công khai thẻ bài khi kích hoạt
             if (_isEntertainmentMode)
             {
                 pnlCardBroadcast = new Panel
@@ -819,26 +890,22 @@ namespace ChessGame.App.Views
                 pnlCardBroadcast.BringToFront();
             }
 
-            // 2c. Thẻ thông tin người chơi
-            var currentUser = LoginView.CurrentAccount;
-            string mySideText = GetSideVietnamese(_playerColor);
-            string myName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
-                ? $"{currentUser.FullName} ({mySideText})"
-                : (currentUser != null ? $"{currentUser.Username} ({mySideText})" : $"Bạn ({mySideText})");
-            int myElo = currentUser?.Elo ?? 1000;
-            string myHandle = currentUser != null ? $"@{currentUser.Username} • {myElo} Elo" : $"{myElo} Elo";
+            // 2c. Thẻ thông tin người chơi phía dưới
+            PieceColor bottomColor = BottomStripColor;
+            string bottomSymbol = bottomColor == PieceColor.White ? "♔" : "♚";
 
-            pnlPlayerCard = CreatePlayerStrip(
-                avatarSymbol: "♟",
+            pnlBottomPlayerCard = CreatePlayerStrip(
+                stripColorSide: bottomColor,
+                avatarSymbol: bottomSymbol,
                 avatarAccent: ThemeManager.Primary,
-                defaultName: myName,
-                subInfo: myHandle,
-                isPlayerSelf: true,
-                out lblPlayerName,
-                out lblPlayerCaptured,
-                out lblPlayerClock
+                defaultName: $"{GetPlayerName(bottomColor)} ({GetSideVietnamese(bottomColor)})",
+                subInfo: GetSideVietnamese(bottomColor),
+                isPrimaryAccent: true,
+                out lblBottomPlayerName,
+                out lblBottomPlayerSub,
+                out lblBottomPlayerClock
             );
-            pnlArena.Controls.Add(pnlPlayerCard);
+            pnlArena.Controls.Add(pnlBottomPlayerCard);
 
             // 3. CỘT PHẢI: BẢNG TRẠNG THÁI, BIÊN BẢN NƯỚC ĐI, THẺ BÀI & NÚT THAO TÁC
             pnlSideCard = new Panel
@@ -873,7 +940,7 @@ namespace ChessGame.App.Views
 
             lblTurnStatus = new Label
             {
-                Text = $"●  LƯỢT CỦA BẠN ({GetSideVietnamese(_playerColor).ToUpper()})",
+                Text = $"●  LƯỢT {GetPlayerName(PieceColor.White).ToUpper()}",
                 Font = new Font("Segoe UI", 9.6f, FontStyle.Bold),
                 Location = new Point(12, 10),
                 Size = new Size(344, 26),
@@ -886,7 +953,7 @@ namespace ChessGame.App.Views
 
             lblTurnSub = new Label
             {
-                Text = $"Chọn quân cờ {GetSideVietnamese(_playerColor)} để bắt đầu nước đi",
+                Text = "Chọn quân cờ Trắng để bắt đầu nước đi",
                 Font = new Font("Segoe UI", 8.8f),
                 Location = new Point(12, 38),
                 Size = new Size(344, 24),
@@ -933,30 +1000,31 @@ namespace ChessGame.App.Views
             };
             pnlHistoryBox.Controls.Add(lstMoveHistory);
 
-            // Khung THẺ BÀI ĐANG GIỮ của người chơi (chỉ hiển thị trong Chế độ Đấu Giải Trí)
+            // Khung THẺ BÀI ĐANG GIỮ (Chế độ Giải Trí 52 Thẻ)
             if (_isEntertainmentMode)
             {
                 pnlHeldCardBox = new Panel
                 {
-                    Height = 92,
+                    Height = 104,
                     Tag = "sidebar"
                 };
                 SetRoundedRegion(pnlHeldCardBox, 14);
                 pnlHeldCardBox.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    Color borderCol = _heldCard != null ? _heldCard.AccentColor : Color.FromArgb(70, ThemeManager.Primary);
-                    using var pen = new Pen(borderCol, _heldCard != null ? 2f : 1.2f);
+                    var activeCard = GetHeldCard(ActiveControlColor);
+                    Color borderCol = activeCard != null ? activeCard.AccentColor : Color.FromArgb(70, ThemeManager.Primary);
+                    using var pen = new Pen(borderCol, activeCard != null ? 2f : 1.2f);
                     e.Graphics.DrawRectangle(pen, 1, 1, pnlHeldCardBox.Width - 3, pnlHeldCardBox.Height - 3);
                 };
                 pnlSideCard.Controls.Add(pnlHeldCardBox);
 
                 lblHeldCardTier = new Label
                 {
-                    Text = "THẺ BÀI CỦA BẠN (NƯỚC THỨ 10 • CẤP 1)",
-                    Font = new Font("Consolas", 7.9f, FontStyle.Bold),
-                    Location = new Point(12, 6),
-                    Size = new Size(340, 18),
+                    Text = "THẺ BÀI (MỐC 20 NƯỚC • CẤP 1)",
+                    Font = new Font("Consolas", 7.8f, FontStyle.Bold),
+                    Location = new Point(12, 8),
+                    Size = new Size(240, 20),
                     TextAlign = ContentAlignment.MiddleLeft,
                     AutoEllipsis = false,
                     UseCompatibleTextRendering = true,
@@ -964,11 +1032,35 @@ namespace ChessGame.App.Views
                 };
                 pnlHeldCardBox.Controls.Add(lblHeldCardTier);
 
+                btnToggleCardPrivacy = new Button
+                {
+                    Text = "👁 Hiện",
+                    Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                    Size = new Size(78, 24),
+                    FlatStyle = FlatStyle.Flat,
+                    UseVisualStyleBackColor = false,
+                    BackColor = Color.FromArgb(236, 228, 212),
+                    ForeColor = Color.FromArgb(52, 42, 32),
+                    UseCompatibleTextRendering = true,
+                    Cursor = Cursors.Hand
+                };
+                btnToggleCardPrivacy.FlatAppearance.BorderColor = Color.FromArgb(185, 170, 145);
+                btnToggleCardPrivacy.FlatAppearance.BorderSize = 1;
+                SetRoundedRegion(btnToggleCardPrivacy, 8);
+                btnToggleCardPrivacy.Click += (s, e) =>
+                {
+                    PieceColor side = ActiveControlColor;
+                    if (GetHeldCard(side) == null) return;
+                    SetCardHidden(side, !IsCardHidden(side));
+                    UpdateHeldCardUI();
+                };
+                pnlHeldCardBox.Controls.Add(btnToggleCardPrivacy);
+
                 lblHeldCardName = new Label
                 {
                     Text = "Chưa có thẻ bài đang giữ",
                     Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                    Location = new Point(12, 24),
+                    Location = new Point(12, 32),
                     Size = new Size(340, 24),
                     TextAlign = ContentAlignment.MiddleLeft,
                     AutoEllipsis = false,
@@ -979,10 +1071,10 @@ namespace ChessGame.App.Views
 
                 btnUseHeldCard = new Button
                 {
-                    Text = "Rút thẻ ở nước thứ 10 của bạn",
+                    Text = "Rút thẻ ở mốc 20 nước tổng",
                     Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
-                    Location = new Point(12, 52),
-                    Size = new Size(340, 32),
+                    Location = new Point(12, 62),
+                    Size = new Size(340, 34),
                     FlatStyle = FlatStyle.Flat,
                     UseVisualStyleBackColor = false,
                     UseCompatibleTextRendering = true,
@@ -999,6 +1091,7 @@ namespace ChessGame.App.Views
                 Text = "✦ Gợi ý nước đi AI",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Height = 40,
+                Visible = _enableAiHint,
                 UseCompatibleTextRendering = true,
                 Tag = null,
                 Cursor = Cursors.Hand
@@ -1088,13 +1181,14 @@ namespace ChessGame.App.Views
         }
 
         private Panel CreatePlayerStrip(
+            PieceColor stripColorSide,
             string avatarSymbol,
             Color avatarAccent,
             string defaultName,
             string subInfo,
-            bool isPlayerSelf,
+            bool isPrimaryAccent,
             out Label lblNameOut,
-            out Label lblCapturedOut,
+            out Label lblSubOut,
             out Label lblClockOut)
         {
             var strip = new Panel
@@ -1107,8 +1201,7 @@ namespace ChessGame.App.Views
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 bool isTurnActive = (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
-                                    ((isPlayerSelf && _board.CurrentTurn == _playerColor) ||
-                                     (!isPlayerSelf && _board.CurrentTurn == _opponentColor));
+                                    _board.CurrentTurn == stripColorSide;
                 Color borderColor = isTurnActive
                     ? ThemeManager.Primary
                     : Color.FromArgb(65, ThemeManager.Primary);
@@ -1150,7 +1243,7 @@ namespace ChessGame.App.Views
             };
             strip.Controls.Add(lblNameOut);
 
-            lblCapturedOut = new Label
+            lblSubOut = new Label
             {
                 Text = subInfo,
                 Font = new Font("Segoe UI", 8.6f),
@@ -1160,9 +1253,10 @@ namespace ChessGame.App.Views
                 UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            strip.Controls.Add(lblCapturedOut);
+            strip.Controls.Add(lblSubOut);
 
-            string initialClockText = _isUnlimitedTime ? "∞" : FormatClock(_playerSeconds);
+            int initSec = stripColorSide == PieceColor.White ? _whiteSeconds : _blackSeconds;
+            string initialClockText = _isUnlimitedTime ? "∞" : FormatClock(initSec);
             var clockLabel = new Label
             {
                 Text = initialClockText,
@@ -1170,14 +1264,13 @@ namespace ChessGame.App.Views
                 Size = new Size(94, 36),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = true,
-                Tag = isPlayerSelf ? "primary" : "muted"
+                Tag = isPrimaryAccent ? "primary" : "muted"
             };
             SetRoundedRegion(clockLabel, 10);
             clockLabel.Paint += (s, e) =>
             {
                 bool isTurnActive = (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
-                                    ((isPlayerSelf && _board.CurrentTurn == _playerColor) ||
-                                     (!isPlayerSelf && _board.CurrentTurn == _opponentColor));
+                                    _board.CurrentTurn == stripColorSide;
                 using var pen = new Pen(isTurnActive ? ThemeManager.Primary : Color.FromArgb(55, ThemeManager.Primary), isTurnActive ? 2f : 1f);
                 e.Graphics.DrawRectangle(pen, 1, 1, clockLabel.Width - 3, clockLabel.Height - 3);
             };
@@ -1247,38 +1340,53 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            if (_board.CurrentTurn == _playerColor)
+            if (_board.CurrentTurn == PieceColor.White)
             {
-                if (_playerSeconds > 0) _playerSeconds--;
-                lblPlayerClock.Text = FormatClock(_playerSeconds);
-                if (_playerSeconds == 0)
+                if (_whiteSeconds > 0) _whiteSeconds--;
+                UpdateClockLabels();
+                if (_whiteSeconds == 0)
                 {
                     _gameStatus = GameStatus.Checkmate;
                     _clockTimer?.Stop();
                     AudioManager.PlayGameOver();
-                    UpdateTurnStatusPanel("⌛ HẾT GIỜ! ĐỐI THỦ THẮNG", "Bạn đã hết thời gian suy nghĩ.");
-                    FinishMatchAndReturn(
-                        $"Hết giờ! {_opponent.DisplayName} giành chiến thắng trận đấu.",
-                        playerWon: false,
-                        isResignation: false);
+                    UpdateTurnStatusPanel($"⌛ HẾT GIỜ! {_blackDisplayName.ToUpper()} THẮNG", $"{_whiteDisplayName} đã hết thời gian suy nghĩ.");
+                    ConcludeMatch(
+                        winnerSide: PieceColor.Black,
+                        reason: $"Hết giờ! {_blackDisplayName} giành chiến thắng ván đấu.",
+                        isDraw: false);
                 }
             }
             else
             {
-                if (_opponentSeconds > 0) _opponentSeconds--;
-                lblOpponentClock.Text = FormatClock(_opponentSeconds);
-                if (_opponentSeconds == 0)
+                if (_blackSeconds > 0) _blackSeconds--;
+                UpdateClockLabels();
+                if (_blackSeconds == 0)
                 {
                     _gameStatus = GameStatus.Checkmate;
                     _clockTimer?.Stop();
                     AudioManager.PlayGameOver();
-                    UpdateTurnStatusPanel("🏆 HẾT GIỜ! BẠN THẮNG", "Đối thủ đã hết thời gian suy nghĩ.");
-                    FinishMatchAndReturn(
-                        $"Hết giờ! Bạn đã giành chiến thắng trước {_opponent.DisplayName}.",
-                        playerWon: true,
-                        isResignation: false);
+                    UpdateTurnStatusPanel($"⌛ HẾT GIỜ! {_whiteDisplayName.ToUpper()} THẮNG", $"{_blackDisplayName} đã hết thời gian suy nghĩ.");
+                    ConcludeMatch(
+                        winnerSide: PieceColor.White,
+                        reason: $"Hết giờ! {_whiteDisplayName} giành chiến thắng ván đấu.",
+                        isDraw: false);
                 }
             }
+        }
+
+        private void UpdateClockLabels()
+        {
+            if (_isUnlimitedTime)
+            {
+                lblBottomPlayerClock.Text = "∞";
+                lblTopPlayerClock.Text = "∞";
+                return;
+            }
+
+            int bottomSec = BottomStripColor == PieceColor.White ? _whiteSeconds : _blackSeconds;
+            int topSec = TopStripColor == PieceColor.White ? _whiteSeconds : _blackSeconds;
+            lblBottomPlayerClock.Text = FormatClock(bottomSec);
+            lblTopPlayerClock.Text = FormatClock(topSec);
         }
 
         private static string FormatClock(int seconds)
@@ -1317,7 +1425,8 @@ namespace ChessGame.App.Views
             if (_isTargetingCard && _cardHighlightSquares.Contains(pos))
             {
                 int ringInset = 5;
-                Color ringColor = _heldCard?.AccentColor ?? Color.FromArgb(182, 54, 54);
+                var activeCard = GetHeldCard(_targetingCasterColor);
+                Color ringColor = activeCard?.AccentColor ?? Color.FromArgb(182, 54, 54);
                 using var ringPen = new Pen(ringColor, 3.6f);
                 g.DrawEllipse(ringPen, ringInset, ringInset, btn.Width - ringInset * 2, btn.Height - ringInset * 2);
                 return;
@@ -1345,12 +1454,15 @@ namespace ChessGame.App.Views
 
         private async void OnCellClick(object? sender, EventArgs e)
         {
-            if (_isAiThinking || _board.CurrentTurn != _playerColor) return;
+            if (_isAiThinking) return;
+            if (!_isLocalPvP && _board.CurrentTurn != _humanColor) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
             if (sender is not Button btn || btn.Tag is not Position clickedPos) return;
 
+            PieceColor moverSide = ActiveControlColor;
+
             // 1. Nếu đang chọn mục tiêu cho Thẻ Bài Chiến Thuật
-            if (_isTargetingCard && _heldCard != null)
+            if (_isTargetingCard && GetHeldCard(_targetingCasterColor) != null)
             {
                 HandleCardTargetSquareClick(clickedPos);
                 return;
@@ -1360,28 +1472,56 @@ namespace ChessGame.App.Views
             var chosenMove = _currentValidMoves.FirstOrDefault(m => m.To == clickedPos);
             if (chosenMove != null)
             {
+                if (_enableBlunderWarning && ShouldWarnBlunderMove(chosenMove, moverSide))
+                {
+                    bool proceed = ShowGameDialog(
+                        title: "⚠ Cảnh báo nước đi ẩu",
+                        message: "Nước đi này đưa quân chủ lực vào ô bị đối phương kiểm soát trực tiếp và có thể mất quân miễn phí.\n\nBạn vẫn muốn thực hiện nước đi này chứ?",
+                        isConfirm: true,
+                        confirmText: "Vẫn đi nước này",
+                        cancelText: "Chọn nước khác",
+                        isDanger: true
+                    );
+                    if (!proceed) return;
+                }
+
                 _selectedPos = null;
                 _currentValidMoves.Clear();
                 _hintMove = null;
-                _pendingOpponentDrawNotice = null;
+                _pendingBotDrawNotice = null;
 
-                bool consumeExtraTurn = _extraTurnActive;
-                _extraTurnActive = false;
+                bool consumeExtraTurn = moverSide == PieceColor.White
+                    ? _whiteExtraTurnActive
+                    : _blackExtraTurnActive;
+                if (moverSide == PieceColor.White) _whiteExtraTurnActive = false;
+                else _blackExtraTurnActive = false;
 
                 ThucHienNuocDi(chosenMove);
 
-                // Kiểm tra mốc mỗi 10 nước đi CỦA RIÊNG NGƯỜI CHƠI ở Chế độ Giải Trí
-                TryTriggerPlayerTenMoveCardDraft();
+                // Kiểm tra mốc mỗi 20 nước tổng trên bàn cờ (20, 40, 60, 80) ở Chế độ Giải Trí
+                TryTriggerTwentyTotalMovesDraft();
 
                 if (consumeExtraTurn && _gameStatus is GameStatus.Playing or GameStatus.Check)
                 {
-                    SetBoardCurrentTurn(_board, _playerColor);
+                    SetBoardCurrentTurn(_board, moverSide);
                     RefreshTurnBannerAfterMove();
-                    UpdateTurnStatusPanel("⏳ LƯỢT ĐI KÉP ĐANG KÍCH HOẠT!", "Bạn được đi thêm 1 nước liên tiếp!");
+                    UpdateHeldCardUI();
+                    UpdateTurnStatusPanel($"⏳ {GetPlayerName(moverSide).ToUpper()} — LƯỢT ĐI KÉP!", "Được đi thêm 1 nước liên tiếp!");
                     return;
                 }
 
-                if (_gameStatus is GameStatus.Playing or GameStatus.Check && _board.CurrentTurn == _opponentColor)
+                // Tự động xoay bàn cờ trong chế độ 1vs1 nếu người chơi bật tùy chọn này
+                if (_autoFlipBoardInPvP && _gameStatus is GameStatus.Playing or GameStatus.Check)
+                {
+                    _isBoardFlipped = (_board.CurrentTurn == PieceColor.Black);
+                    LayoutMatchUI();
+                    CapNhatGiaoDienBanCo();
+                }
+
+                UpdateHeldCardUI();
+                UpdateTopCardBadgeUI();
+
+                if (!_isLocalPvP && _gameStatus is GameStatus.Playing or GameStatus.Check && _board.CurrentTurn == _botColor)
                 {
                     await ChoDoiThuDi();
                 }
@@ -1389,10 +1529,10 @@ namespace ChessGame.App.Views
             }
 
             var piece = _board.GetPieceAt(clickedPos);
-            if (piece != null && piece.Color == _playerColor)
+            if (piece != null && piece.Color == moverSide)
             {
                 _selectedPos = clickedPos;
-                _currentValidMoves = _board.GetAllValidMoves(_playerColor)
+                _currentValidMoves = _board.GetAllValidMoves(moverSide)
                     .Where(m => m.From == clickedPos && (m.PromotionType == null || m.PromotionType == PieceType.Queen))
                     .ToList();
             }
@@ -1403,6 +1543,27 @@ namespace ChessGame.App.Views
             }
 
             CapNhatGiaoDienBanCo();
+        }
+
+        private bool ShouldWarnBlunderMove(MoveCommand move, PieceColor moverSide)
+        {
+            var mover = _board.GetPieceAt(move.From);
+            if (mover == null || mover.Type is PieceType.Pawn or PieceType.King) return false;
+
+            int moverVal = GetPiecePoint(mover.Type);
+            var target = _board.GetPieceAt(move.To);
+            int targetVal = target != null ? GetPiecePoint(target.Type) : 0;
+
+            if (targetVal >= moverVal) return false;
+
+            PieceColor enemySide = moverSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            var sim = CloneBoardForSimulation(_board);
+            var simMove = sim.GetAllValidMoves(moverSide)
+                .FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType)
+                ?? move;
+            sim.ApplyMove(simMove);
+
+            return IsSquareDefendedByColor(sim, move.To, enemySide) && (moverVal - targetVal >= 3);
         }
 
         private static void SetBoardCurrentTurn(BoardState board, PieceColor turn)
@@ -1422,24 +1583,25 @@ namespace ChessGame.App.Views
 
         private async Task ChoDoiThuDi(bool isOpeningFirstMove = false)
         {
-            if (_isAiThinking) return;
+            if (_isAiThinking || _isLocalPvP) return;
 
             _isAiThinking = true;
             UpdateUndoButtonState();
             UpdateHeldCardUI();
-            UpdateTurnStatusPanel($"⏳ {_opponent.DisplayName.ToUpper()} ĐANG SUY NGHĨ...", "Đang cân nhắc nước đi tiếp theo...");
-            pnlPlayerCard.Invalidate();
-            pnlOpponentCard.Invalidate();
-            lblPlayerClock.Invalidate();
-            lblOpponentClock.Invalidate();
+            string botName = GetPlayerName(_botColor);
+            UpdateTurnStatusPanel($"⏳ {botName.ToUpper()} ĐANG SUY NGHĨ...", "Đang tính toán nước đi tiếp theo...");
+            pnlBottomPlayerCard.Invalidate();
+            pnlTopPlayerCard.Invalidate();
+            lblBottomPlayerClock.Invalidate();
+            lblTopPlayerClock.Invalidate();
 
-            // 1. Nếu đang ở Chế độ Giải Trí và đối thủ đang giữ thẻ bài, AI đánh giá xem đã đến lúc dùng hay nên giữ lại
-            if (_isEntertainmentMode && _opponentHeldCard != null && _gameStatus == GameStatus.Playing)
+            // 1. Nếu đang ở Chế độ Giải Trí và Bot đang giữ thẻ bài, Bot đánh giá kích hoạt thẻ
+            if (_isEntertainmentMode && GetHeldCard(_botColor) != null && _gameStatus == GameStatus.Playing)
             {
-                _opponentCardHeldTurns++;
-                if (TryActivateOpponentHeldCard(out TacticalCard? usedCard, out string effectDesc) && usedCard != null)
+                _botCardHeldTurns++;
+                if (TryActivateBotHeldCard(out TacticalCard? usedCard, out string effectDesc) && usedCard != null)
                 {
-                    UpdateOpponentHeldCardUI();
+                    UpdateTopCardBadgeUI();
                     AudioManager.PlayCapture();
                     UpdateCapturedDisplays();
 
@@ -1449,11 +1611,11 @@ namespace ChessGame.App.Views
                         : null;
 
                     CapNhatGiaoDienBanCo();
-                    ShowCardActivationBroadcast(_opponent.DisplayName, usedCard, effectDesc);
-                    UpdateTurnStatusPanel($"📢 {_opponent.DisplayName.ToUpper()} DÙNG: {usedCard.Name.ToUpper()}", effectDesc);
-                    AppendSystemLog($"[📢 {_opponent.DisplayName} dùng: {usedCard.Name} (Cấp {usedCard.Tier})]");
+                    ShowCardActivationBroadcast(botName, usedCard, effectDesc);
+                    UpdateTurnStatusPanel($"📢 {botName.ToUpper()} DÙNG: {usedCard.Name.ToUpper()}", effectDesc);
+                    AppendSystemLog($"[📢 {botName} dùng: {usedCard.Name} (Cấp {usedCard.Tier})]");
 
-                    if (_gameStatus == GameStatus.Checkmate || _gameStatus == GameStatus.Stalemate || _gameStatus == GameStatus.Draw)
+                    if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
                     {
                         _isAiThinking = false;
                         _clockTimer?.Stop();
@@ -1461,17 +1623,16 @@ namespace ChessGame.App.Views
                         RefreshTurnBannerAfterMove();
                         if (_gameStatus == GameStatus.Checkmate)
                         {
-                            FinishMatchAndReturn($"Chiếu bí! {_opponent.DisplayName} đã giành chiến thắng.", playerWon: false, isResignation: false);
+                            ConcludeMatch(_botColor, $"Chiếu bí! {botName} đã giành chiến thắng.", isDraw: false);
                         }
                         else
                         {
-                            FinishMatchAndReturn("Trận đấu kết thúc với tỷ số hòa!", playerWon: false, isResignation: false, isDraw: true);
+                            ConcludeMatch(null, "Trận đấu kết thúc với tỷ số hòa!", isDraw: true);
                         }
                         return;
                     }
 
-                    // Dừng 1.25 giây để người chơi quan sát rõ thẻ bài và hiệu ứng của đối thủ
-                    await Task.Delay(1250);
+                    await Task.Delay(1200);
                     if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                     {
                         _isAiThinking = false;
@@ -1480,47 +1641,46 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // 2. Đối thủ thực hiện nước đi cờ
-            await ExecuteSingleOpponentMoveAsync(isOpeningFirstMove);
+            // 2. Bot thực hiện nước đi cờ
+            await ExecuteSingleBotMoveAsync(isOpeningFirstMove);
 
-            // 3. Nếu đối thủ vừa kích hoạt thẻ Lượt Đi Kép, đối thủ được đi thêm 1 nước liên tiếp!
-            if (_opponentExtraTurnActive
-                && !this.IsDisposed
-                && _gameStatus is GameStatus.Playing or GameStatus.Check)
+            // 3. Nếu Bot kích hoạt thẻ Lượt Đi Kép, Bot đi thêm 1 nước liên tiếp
+            bool botExtra = _botColor == PieceColor.White ? _whiteExtraTurnActive : _blackExtraTurnActive;
+            if (botExtra && !this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
-                _opponentExtraTurnActive = false;
-                SetBoardCurrentTurn(_board, _opponentColor);
-                UpdateTurnStatusPanel($"⏳ {_opponent.DisplayName.ToUpper()} — LƯỢT ĐI KÉP!", "Đối thủ được đi thêm 1 nước liên tiếp...");
-                await Task.Delay(800);
+                if (_botColor == PieceColor.White) _whiteExtraTurnActive = false;
+                else _blackExtraTurnActive = false;
+
+                SetBoardCurrentTurn(_board, _botColor);
+                UpdateTurnStatusPanel($"⏳ {botName.ToUpper()} — LƯỢT ĐI KÉP!", "Đối thủ được đi thêm 1 nước liên tiếp...");
+                await Task.Delay(750);
                 if (!this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
                 {
-                    await ExecuteSingleOpponentMoveAsync(isOpeningFirstMove: false);
+                    await ExecuteSingleBotMoveAsync(isOpeningFirstMove: false);
                 }
             }
 
             _isAiThinking = false;
             UpdateUndoButtonState();
             UpdateHeldCardUI();
-            UpdateOpponentHeldCardUI();
+            UpdateTopCardBadgeUI();
 
             if (!this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
                 RefreshTurnBannerAfterMove();
-                if (!string.IsNullOrEmpty(_pendingOpponentDrawNotice))
+                if (!string.IsNullOrEmpty(_pendingBotDrawNotice))
                 {
-                    lblTurnSub.Text = _pendingOpponentDrawNotice;
+                    lblTurnSub.Text = _pendingBotDrawNotice;
                 }
             }
         }
 
-        private async Task ExecuteSingleOpponentMoveAsync(bool isOpeningFirstMove)
+        private async Task ExecuteSingleBotMoveAsync(bool isOpeningFirstMove)
         {
-            int thinkDelayMs = _isPracticeMode
-                ? Random.Shared.Next(600, 1100)
-                : ComputeRealisticThinkDelayMs(isOpeningFirstMove);
+            int thinkDelayMs = ComputeBotThinkDelayMs(isOpeningFirstMove);
 
             var thinkDelayTask = Task.Delay(thinkDelayMs);
-            var computeMoveTask = Task.Run(() => SelectMoveCalibratedToEloAndPersona());
+            var computeMoveTask = Task.Run(() => SelectBotMoveByDifficulty());
 
             await Task.WhenAll(thinkDelayTask, computeMoveTask);
             var aiMove = computeMoveTask.Result;
@@ -1531,60 +1691,66 @@ namespace ChessGame.App.Views
             if (aiMove != null)
             {
                 ThucHienNuocDi(aiMove);
-                TryTriggerOpponentTenMoveCardDraft();
+                TryTriggerTwentyTotalMovesDraft();
             }
         }
 
-        // ==================== AI CHỌN NƯỚC ĐI ĐA DẠNG & CHUẨN XÁC THEO ELO ====================
-        private MoveCommand? SelectMoveCalibratedToEloAndPersona()
+        private int GetEffectiveBotSkillTier()
         {
-            var validMoves = _board.GetAllValidMoves(_opponentColor)
+            if (_isPracticeMode)
+                return Math.Clamp(_practiceLevel, 1, 10);
+
+            return _config.Difficulty switch
+            {
+                BotDifficulty.Easy => 3,
+                BotDifficulty.Medium => 5,
+                _ => 8
+            };
+        }
+
+        private MoveCommand? SelectBotMoveByDifficulty()
+        {
+            var validMoves = _board.GetAllValidMoves(_botColor)
                 .Where(m => m.PromotionType == null || m.PromotionType == PieceType.Queen)
                 .ToList();
 
             if (validMoves.Count == 0) return null;
             if (validMoves.Count == 1) return validMoves[0];
 
-            int elo = _opponent.Elo;
+            int skillTier = GetEffectiveBotSkillTier();
 
-            // 1. Trong 6 nước đầu tiên (khai cuộc), dùng kho khai cuộc đa dạng theo phong cách & Elo
-            //    để mỗi ván đối thủ xuất phát một kiểu khác nhau, không lặp lại máy móc.
             if (_moveSnapshots.Count < 6 && _gameStatus == GameStatus.Playing)
             {
-                var openingMove = PickVariedOpeningMove(validMoves, elo);
+                var openingMove = PickVariedOpeningMove(validMoves, skillTier);
                 if (openingMove != null)
                     return openingMove;
             }
 
-            // 2. Đánh giá tất cả nước đi hợp lệ theo trình độ Elo & phong cách của đối thủ
-            var scoredMoves = new List<(MoveCommand Move, int Score)>(validMoves.Count);
-
-            // Chỉ chạy tìm kiếm sâu cho mốc Elo trung cấp trở lên; Elo thấp đánh theo tầm nhìn ngắn
             MoveCommand? deepBestMove = null;
-            if (elo >= 1750)
-                deepBestMove = _aiSolver.FindBestMove(_board, _opponentColor, depth: 3);
-            else if (elo >= 1250)
-                deepBestMove = _aiSolver.FindBestMove(_board, _opponentColor, depth: 2);
-            else if (elo >= 1000)
-                deepBestMove = _aiSolver.FindBestMove(_board, _opponentColor, depth: 1);
+            if (skillTier >= 8)
+                deepBestMove = _aiSolver.FindBestMove(_board, _botColor, depth: 3);
+            else if (skillTier >= 5)
+                deepBestMove = _aiSolver.FindBestMove(_board, _botColor, depth: 2);
+            else if (skillTier >= 3)
+                deepBestMove = _aiSolver.FindBestMove(_board, _botColor, depth: 1);
 
-            int noiseAmplitude = elo switch
+            int noiseAmplitude = skillTier switch
             {
-                < 900 => 220,   // Người mới: dễ bỏ sót đòn chiến thuật và đổi quân bất lợi
-                < 1100 => 145,  // Sơ cấp: biết bắt quân cơ bản nhưng hay đi nước thiếu chính xác
-                < 1350 => 85,   // Trung cấp thấp: đôi khi bỏ lỡ nước tối ưu
-                < 1600 => 42,   // Trung cấp khá: đánh chắc, thỉnh thoảng chọn phương án 2
-                < 1850 => 18,   // Khá giỏi: tính toán ổn định, biến hóa nhẹ theo phong cách
-                _ => 8          // Cao thủ: sắc bén, gần như chuẩn xác
+                <= 2 => 220,
+                <= 4 => 140,
+                <= 6 => 75,
+                <= 8 => 30,
+                _ => 8
             };
 
+            var scoredMoves = new List<(MoveCommand Move, int Score)>(validMoves.Count);
             foreach (var move in validMoves)
             {
-                int score = EvaluateCandidateMoveWithPersona(move, elo);
+                int score = EvaluateCandidateMoveWithPersona(move, skillTier);
 
                 if (deepBestMove != null && move.From == deepBestMove.From && move.To == deepBestMove.To)
                 {
-                    int engineBonus = elo >= 1750 ? 160 : (elo >= 1450 ? 115 : (elo >= 1250 ? 75 : 40));
+                    int engineBonus = skillTier >= 8 ? 165 : (skillTier >= 5 ? 110 : 55);
                     score += engineBonus;
                 }
 
@@ -1598,13 +1764,12 @@ namespace ChessGame.App.Views
 
             scoredMoves.Sort((a, b) => b.Score.CompareTo(a.Score));
 
-            // Chọn ngẫu nhiên có trọng số trong nhóm nước đi top phù hợp từng mốc Elo
-            int candidatePoolSize = elo switch
+            int candidatePoolSize = skillTier switch
             {
-                < 950 => Math.Min(5, scoredMoves.Count),
-                < 1200 => Math.Min(4, scoredMoves.Count),
-                < 1500 => Math.Min(3, scoredMoves.Count),
-                < 1800 => Math.Min(2, scoredMoves.Count),
+                <= 2 => Math.Min(5, scoredMoves.Count),
+                <= 4 => Math.Min(4, scoredMoves.Count),
+                <= 6 => Math.Min(3, scoredMoves.Count),
+                <= 8 => Math.Min(2, scoredMoves.Count),
                 _ => 1
             };
 
@@ -1627,15 +1792,16 @@ namespace ChessGame.App.Views
             return scoredMoves[0].Move;
         }
 
-        private MoveCommand? PickVariedOpeningMove(List<MoveCommand> validMoves, int elo)
+        private MoveCommand? PickVariedOpeningMove(List<MoveCommand> validMoves, int skillTier)
         {
             var preferredUci = new List<(string uci, int weight)>();
+            int botOwnMoves = _botColor == PieceColor.White ? _whiteMovesCount : _blackMovesCount;
 
-            if (_opponentColor == PieceColor.White)
+            if (_botColor == PieceColor.White)
             {
-                if (_opponentMovesCount == 0)
+                if (botOwnMoves == 0)
                 {
-                    if (elo < 1000)
+                    if (skillTier <= 3)
                     {
                         preferredUci.Add(("e2e4", 30));
                         preferredUci.Add(("d2d4", 25));
@@ -1646,7 +1812,7 @@ namespace ChessGame.App.Views
                     }
                     else
                     {
-                        switch (_opponentPersona)
+                        switch (_botPersona)
                         {
                             case BotPlaystylePersona.AggressiveAttacker:
                                 preferredUci.Add(("e2e4", 60));
@@ -1681,14 +1847,13 @@ namespace ChessGame.App.Views
                     preferredUci.Add(("c2c4", 18));
                     preferredUci.Add(("d2d4", 20));
                     preferredUci.Add(("e2e4", 20));
-                    preferredUci.Add(("g2g3", 12));
                 }
             }
             else
             {
-                if (_opponentMovesCount == 0)
+                if (botOwnMoves == 0)
                 {
-                    if (elo < 1000)
+                    if (skillTier <= 3)
                     {
                         preferredUci.Add(("e7e5", 30));
                         preferredUci.Add(("d7d5", 25));
@@ -1698,7 +1863,7 @@ namespace ChessGame.App.Views
                     }
                     else
                     {
-                        switch (_opponentPersona)
+                        switch (_botPersona)
                         {
                             case BotPlaystylePersona.AggressiveAttacker:
                                 preferredUci.Add(("c7c5", 45));
@@ -1732,7 +1897,6 @@ namespace ChessGame.App.Views
                     preferredUci.Add(("d7d5", 18));
                     preferredUci.Add(("f8e7", 15));
                     preferredUci.Add(("f8c5", 15));
-                    preferredUci.Add(("g7g6", 12));
                 }
             }
 
@@ -1764,7 +1928,7 @@ namespace ChessGame.App.Views
             return $"{(char)('a' + fc)}{8 - fr}{(char)('a' + tc)}{8 - tr}";
         }
 
-        private int EvaluateCandidateMoveWithPersona(MoveCommand move, int elo)
+        private int EvaluateCandidateMoveWithPersona(MoveCommand move, int skillTier)
         {
             int score = 0;
             var mover = _board.GetPieceAt(move.From);
@@ -1772,15 +1936,13 @@ namespace ChessGame.App.Views
             var (fromR, fromC) = ResolveCoords(move.From);
             var (toR, toC) = ResolveCoords(move.To);
 
-            // Điểm ăn quân
             if (target != null)
             {
                 int victimVal = GetPiecePoint(target.Type) * 100;
                 int attackerVal = mover != null ? GetPiecePoint(mover.Type) * 100 : 100;
                 score += victimVal;
 
-                // Elo cao biết cân nhắc đổi quân lời/lỗ; Elo thấp dễ ham ăn quân được bảo vệ
-                if (elo >= 1100 && IsSquareDefendedByColor(_board, move.To, _playerColor))
+                if (skillTier >= 4 && IsSquareDefendedByColor(_board, move.To, _humanColor))
                 {
                     score -= (int)(attackerVal * 0.85);
                 }
@@ -1789,53 +1951,47 @@ namespace ChessGame.App.Views
             if (move.PromotionType != null)
                 score += 750;
 
-            // Mô phỏng 1 nước để kiểm tra chiếu tướng và an toàn ô đích (cho Elo >= 1000)
-            if (elo >= 1000)
+            if (skillTier >= 3)
             {
                 var sim = CloneBoardForSimulation(_board);
-                var simMove = sim.GetAllValidMoves(_opponentColor)
+                var simMove = sim.GetAllValidMoves(_botColor)
                     .FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType)
                     ?? move;
                 sim.ApplyMove(simMove);
 
-                var statusAfter = RuleEngine.EvaluateGameStatus(sim, _playerColor);
+                var statusAfter = RuleEngine.EvaluateGameStatus(sim, _humanColor);
                 if (statusAfter == GameStatus.Checkmate)
                     return 50000;
                 if (statusAfter == GameStatus.Check)
-                    score += _opponentPersona == BotPlaystylePersona.AggressiveAttacker ? 65 : 35;
+                    score += _botPersona == BotPlaystylePersona.AggressiveAttacker ? 65 : 35;
 
-                // Tránh đưa quân vào ô bị đối thủ ăn miễn phí
-                if (mover != null && target == null && IsSquareDefendedByColor(sim, move.To, _playerColor))
+                if (mover != null && target == null && IsSquareDefendedByColor(sim, move.To, _humanColor))
                 {
-                    int penaltyFactor = elo >= 1400 ? 90 : 55;
+                    int penaltyFactor = skillTier >= 6 ? 90 : 55;
                     score -= GetPiecePoint(mover.Type) * penaltyFactor;
                 }
             }
 
-            // Điều chỉnh theo phong cách chơi của đối thủ
             bool isCenter = (toR is 3 or 4) && (toC is 3 or 4);
             if (isCenter)
-                score += _opponentPersona == BotPlaystylePersona.ClassicBalanced ? 34 : 18;
+                score += _botPersona == BotPlaystylePersona.ClassicBalanced ? 34 : 18;
 
             if (mover != null)
             {
-                // Nhập thành
                 if (mover.Type == PieceType.King && Math.Abs(toC - fromC) == 2)
                 {
-                    score += _opponentPersona == BotPlaystylePersona.SolidPositional ? 85 : 55;
+                    score += _botPersona == BotPlaystylePersona.SolidPositional ? 85 : 55;
                 }
 
-                // Khuyến khích phát triển Mã/Tượng khỏi hàng cuối ở đầu ván
-                int homeRow = _opponentColor == PieceColor.White ? 7 : 0;
+                int homeRow = _botColor == PieceColor.White ? 7 : 0;
                 if ((mover.Type is PieceType.Knight or PieceType.Bishop) && fromR == homeRow && toR != homeRow)
                 {
                     score += 32;
                 }
 
-                // Phong cách tấn công thích đẩy quân sang nửa sân đối phương
-                if (_opponentPersona == BotPlaystylePersona.AggressiveAttacker)
+                if (_botPersona == BotPlaystylePersona.AggressiveAttacker)
                 {
-                    int forwardGain = _opponentColor == PieceColor.White ? (fromR - toR) : (toR - fromR);
+                    int forwardGain = _botColor == PieceColor.White ? (fromR - toR) : (toR - fromR);
                     score += forwardGain * 10;
                 }
             }
@@ -1863,7 +2019,6 @@ namespace ChessGame.App.Views
         {
             var (tr, tc) = ResolveCoords(targetPos);
 
-            // Kiểm tra Tốt bảo vệ
             int pawnAttackFromRow = defenderColor == PieceColor.White ? tr + 1 : tr - 1;
             if (pawnAttackFromRow >= 0 && pawnAttackFromRow <= 7)
             {
@@ -1879,7 +2034,6 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // Kiểm tra Mã bảo vệ
             int[,] kJumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
             for (int i = 0; i < 8; i++)
             {
@@ -1892,7 +2046,6 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // Kiểm tra Xe / Hậu theo hàng & cột
             int[,] ortho = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
             for (int d = 0; d < 4; d++)
             {
@@ -1911,7 +2064,6 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // Kiểm tra Tượng / Hậu theo đường chéo
             int[,] diag = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } };
             for (int d = 0; d < 4; d++)
             {
@@ -1933,32 +2085,35 @@ namespace ChessGame.App.Views
             return false;
         }
 
-        private int ComputeRealisticThinkDelayMs(bool isOpeningFirstMove)
+        private int ComputeBotThinkDelayMs(bool isOpeningFirstMove)
         {
+            if (_isPracticeMode)
+                return Random.Shared.Next(550, 950);
+
             if (isOpeningFirstMove)
-                return Random.Shared.Next(1300, 2300);
+                return Random.Shared.Next(800, 1300);
 
             int moveCount = _moveNotations.Count;
             if (_gameStatus == GameStatus.Check)
-                return Random.Shared.Next(1800, 3400);
-            if (moveCount <= 4)
-                return Random.Shared.Next(1400, 2600);
-            if (moveCount <= 22)
-                return Random.Shared.Next(2000, 4200);
-            return Random.Shared.Next(1600, 3600);
+                return Random.Shared.Next(900, 1500);
+            if (moveCount <= 20)
+                return Random.Shared.Next(900, 1700);
+            return Random.Shared.Next(800, 1500);
         }
 
         private async void BtnHint_Click(object? sender, EventArgs e)
         {
-            if (_isAiThinking || _board.CurrentTurn != _playerColor) return;
+            if (_isAiThinking) return;
+            if (!_isLocalPvP && _board.CurrentTurn != _humanColor) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
+            PieceColor targetSide = ActiveControlColor;
             _isAiThinking = true;
             UpdateUndoButtonState();
             btnHint.Enabled = false;
             btnHint.Text = "⏳ Đang phân tích...";
 
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMove(_board, _playerColor, depth: 3));
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMove(_board, targetSide, depth: 3));
 
             _isAiThinking = false;
             UpdateUndoButtonState();
@@ -1971,147 +2126,856 @@ namespace ChessGame.App.Views
             CapNhatGiaoDienBanCo();
         }
 
-        // ==================== LOGIC THẺ BÀI CỦA ĐỐI THỦ (GIỮ THẺ CHIẾN THUẬT, KHÔNG DÙNG VỘI) ====================
-        private void TryTriggerOpponentTenMoveCardDraft()
+        // ==================== CHẾ ĐỘ GIẢI TRÍ 52 THẺ: MỐC 20, 40, 60, 80 NƯỚC TỔNG ====================
+        private void TryTriggerTwentyTotalMovesDraft()
         {
             if (!_isEntertainmentMode) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
-            if (_opponentMovesCount <= 0 || _opponentMovesCount % 10 != 0) return;
-            if (_opponentMovesCount == _lastCardDraftOpponentMove) return;
+            if (_totalPliesCount <= 0 || _totalPliesCount % 20 != 0) return;
+            if (_totalPliesCount == _lastMilestoneProcessed) return;
 
-            _lastCardDraftOpponentMove = _opponentMovesCount;
-            int currentTier = Math.Clamp(_opponentMovesCount / 10, 1, 4);
+            _lastMilestoneProcessed = _totalPliesCount;
+            int currentTier = Math.Clamp(_totalPliesCount / 20, 1, 4);
 
-            var offeredThree = AllTacticalCards
-                .Where(c => c.Tier == currentTier)
-                .OrderBy(_ => Random.Shared.Next())
-                .Take(3)
-                .ToList();
+            bool wasClockRunning = _clockTimer?.Enabled ?? false;
+            _clockTimer?.Stop();
 
-            if (offeredThree.Count == 0) return;
-
-            var picked = offeredThree
-                .OrderByDescending(ScoreCardUsabilityForOpponent)
-                .First();
-
-            if (_opponentHeldCard == null || picked.Tier >= _opponentHeldCard.Tier)
+            if (_isLocalPvP)
             {
-                _opponentHeldCard = picked;
-                _opponentCardHeldTurns = 0;
-                _pendingOpponentDrawNotice = $"🎴 {_opponent.DisplayName} vừa rút 1 Thẻ Chiến Thuật Cấp {picked.Tier}!";
-                UpdateOpponentHeldCardUI();
+                // Phòng 1vs1 cùng máy: Trắng chọn trước -> Đen chọn sau
+                var whiteOffers = DrawThreeDistinctCardsForTier(currentTier);
+                var pickedWhite = ShowThreeCardDraftDialog(
+                    threeCards: whiteOffers,
+                    totalPlyMilestone: _totalPliesCount,
+                    tierLevel: currentTier,
+                    drawerLabel: $"♔ PHE TRẮNG ({_whiteDisplayName.ToUpper()})",
+                    privacyHint: "Phe Đen tạm không nhìn màn hình khi Phe Trắng chọn thẻ!",
+                    existingHeldCard: _whiteHeldCard);
+
+                if (pickedWhite != null)
+                {
+                    SetHeldCard(PieceColor.White, pickedWhite);
+                    SetCardHidden(PieceColor.White, true);
+                }
+
+                var blackOffers = DrawThreeDistinctCardsForTier(currentTier);
+                var pickedBlack = ShowThreeCardDraftDialog(
+                    threeCards: blackOffers,
+                    totalPlyMilestone: _totalPliesCount,
+                    tierLevel: currentTier,
+                    drawerLabel: $"♚ PHE ĐEN ({_blackDisplayName.ToUpper()})",
+                    privacyHint: "Phe Trắng tạm không nhìn màn hình khi Phe Đen chọn thẻ!",
+                    existingHeldCard: _blackHeldCard);
+
+                if (pickedBlack != null)
+                {
+                    SetHeldCard(PieceColor.Black, pickedBlack);
+                    SetCardHidden(PieceColor.Black, true);
+                }
+
+                AppendSystemLog($"[🎴 Mốc {_totalPliesCount} nước: Trắng & Đen đã rút thẻ Cấp {currentTier}]");
+            }
+            else
+            {
+                // Đấu với Bot: Người chơi chọn 1 trong 3 thẻ, Bot tự động rút 1 trong 3 thẻ cùng cấp
+                var humanOffers = DrawThreeDistinctCardsForTier(currentTier);
+                string humanSideTag = _humanColor == PieceColor.White ? "♔ PHE TRẮNG" : "♚ PHE ĐEN";
+                var pickedHuman = ShowThreeCardDraftDialog(
+                    threeCards: humanOffers,
+                    totalPlyMilestone: _totalPliesCount,
+                    tierLevel: currentTier,
+                    drawerLabel: $"{humanSideTag} ({GetPlayerName(_humanColor).ToUpper()})",
+                    privacyHint: $"Mốc {_totalPliesCount} nước tổng mở khóa bộ thẻ Cấp {currentTier} (tối đa Cấp 4).",
+                    existingHeldCard: GetHeldCard(_humanColor));
+
+                if (pickedHuman != null)
+                {
+                    SetHeldCard(_humanColor, pickedHuman);
+                    SetCardHidden(_humanColor, false);
+                }
+
+                var botOffers = DrawThreeDistinctCardsForTier(currentTier);
+                var botPicked = botOffers
+                    .OrderByDescending(c => ScoreCardUsabilityForColor(_botColor, c))
+                    .First();
+
+                var existingBotCard = GetHeldCard(_botColor);
+                if (existingBotCard == null || botPicked.Tier >= existingBotCard.Tier)
+                {
+                    SetHeldCard(_botColor, botPicked);
+                    SetCardHidden(_botColor, true);
+                    _botCardHeldTurns = 0;
+                    _pendingBotDrawNotice = $"🎴 {GetPlayerName(_botColor)} vừa rút 1 Thẻ Chiến Thuật Cấp {botPicked.Tier}!";
+                }
+
+                AppendSystemLog($"[🎴 Mốc {_totalPliesCount} nước: Hai bên rút thẻ Cấp {currentTier}]");
+            }
+
+            if (wasClockRunning && !_isUnlimitedTime && _gameStatus is GameStatus.Playing or GameStatus.Check)
+            {
+                _clockTimer?.Start();
+            }
+
+            _isTargetingCard = false;
+            _cardFirstTargetPos = null;
+            _cardHighlightSquares.Clear();
+
+            UpdateTopBarBadge();
+            UpdateHeldCardUI();
+            UpdateTopCardBadgeUI();
+            CapNhatGiaoDienBanCo();
+        }
+
+        private void UpdateTopBarBadge()
+        {
+            if (lblMatchBadge == null || lblMatchBadge.IsDisposed) return;
+
+            string modeTag = _isEntertainmentMode
+                ? $"♠ Bộ bài {_arcadeDeck.Count}/52"
+                : (_isLocalPvP ? "👥 1vs1 Cùng máy" : "🤖 Đấu với AI");
+
+            lblMatchBadge.Text = $"{modeTag}   •   ⏱ {_timeControlText}";
+        }
+
+        private TacticalCard? ShowThreeCardDraftDialog(
+            TacticalCard[] threeCards,
+            int totalPlyMilestone,
+            int tierLevel,
+            string drawerLabel,
+            string privacyHint,
+            TacticalCard? existingHeldCard)
+        {
+            int selectedIdx = 1;
+            bool keepExisting = false;
+
+            Color bgCream = Color.FromArgb(250, 245, 235);
+            Color headerBg = Color.FromArgb(242, 234, 218);
+
+            int dialogW = 920;
+            int dialogH = 496;
+
+            using var dialog = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None,
+                StartPosition = FormStartPosition.CenterParent,
+                ShowInTaskbar = false,
+                Size = new Size(dialogW, dialogH),
+                BackColor = bgCream,
+                KeyPreview = true
+            };
+            SetRoundedRegion(dialog, 20);
+
+            dialog.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var hBrush = new SolidBrush(headerBg);
+                e.Graphics.FillRectangle(hBrush, 0, 0, dialog.Width, 72);
+
+                using var divPen = new Pen(Color.FromArgb(75, ThemeManager.Primary), 1.4f);
+                e.Graphics.DrawLine(divPen, 0, 72, dialog.Width, 72);
+
+                using var borderPen = new Pen(ThemeManager.Primary, 2.4f);
+                e.Graphics.DrawRectangle(borderPen, 1, 1, dialog.Width - 3, dialog.Height - 3);
+            };
+
+            var lblHeader = new Label
+            {
+                Text = $"🎴  MỐC {totalPlyMilestone} NƯỚC — {drawerLabel} CHỌN THẺ CẤP {tierLevel}",
+                Font = new Font("Segoe UI", 12.2f, FontStyle.Bold),
+                Location = new Point(22, 10),
+                Size = new Size(dialogW - 44, 30),
+                TextAlign = ContentAlignment.MiddleCenter,
+                BackColor = Color.Transparent,
+                ForeColor = ThemeManager.Primary,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true
+            };
+            dialog.Controls.Add(lblHeader);
+
+            string subPrompt = existingHeldCard != null
+                ? $"Đang giữ thẻ [{existingHeldCard.Name}] chưa dùng. Chọn 1 thẻ Cấp {tierLevel} mới để thay thế hoặc giữ thẻ cũ:"
+                : privacyHint;
+
+            var lblSub = new Label
+            {
+                Text = subPrompt,
+                Font = new Font("Segoe UI", 9.2f),
+                Location = new Point(22, 42),
+                Size = new Size(dialogW - 44, 24),
+                TextAlign = ContentAlignment.MiddleCenter,
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(78, 66, 50),
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true
+            };
+            dialog.Controls.Add(lblSub);
+
+            var cardPanels = new Panel[threeCards.Length];
+            int cardW = 276;
+            int cardH = 314;
+            int gap = 22;
+            int startX = (dialogW - (cardW * threeCards.Length + gap * (threeCards.Length - 1))) / 2;
+            int startY = 90;
+
+            for (int i = 0; i < threeCards.Length; i++)
+            {
+                int idx = i;
+                var card = threeCards[idx];
+                var pnl = new Panel
+                {
+                    Bounds = new Rectangle(startX + idx * (cardW + gap), startY, cardW, cardH),
+                    BackColor = Color.White,
+                    Cursor = Cursors.Hand
+                };
+                SetRoundedRegion(pnl, 16);
+
+                pnl.Paint += (s, e) =>
+                {
+                    bool isSel = (selectedIdx == idx);
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                    using var fill = new SolidBrush(isSel ? Color.FromArgb(22, card.AccentColor) : Color.White);
+                    e.Graphics.FillRectangle(fill, 0, 0, pnl.Width, pnl.Height);
+
+                    using var pen = new Pen(isSel ? card.AccentColor : Color.FromArgb(80, card.AccentColor), isSel ? 3f : 1.4f);
+                    e.Graphics.DrawRectangle(pen, 1, 1, pnl.Width - 3, pnl.Height - 3);
+
+                    using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    using var tierFont = new Font("Consolas", 9.2f, FontStyle.Bold);
+                    using var tierBrush = new SolidBrush(card.AccentColor);
+                    e.Graphics.DrawString(card.TierName, tierFont, tierBrush, new RectangleF(10, 12, pnl.Width - 20, 22), sfCenter);
+
+                    int circleD = 68;
+                    int cx = (pnl.Width - circleD) / 2;
+                    int cy = 44;
+                    using var cFill = new SolidBrush(Color.FromArgb(28, card.AccentColor));
+                    using var cPen = new Pen(card.AccentColor, 1.8f);
+                    e.Graphics.FillEllipse(cFill, cx, cy, circleD, circleD);
+                    e.Graphics.DrawEllipse(cPen, cx, cy, circleD, circleD);
+
+                    using var symFont = new Font("Segoe UI Symbol", 26f, FontStyle.Bold);
+                    e.Graphics.DrawString(card.Symbol, symFont, tierBrush, new RectangleF(cx, cy + 1, circleD, circleD), sfCenter);
+
+                    using var nameFont = new Font("Segoe UI", 10.6f, FontStyle.Bold);
+                    using var nameBrush = new SolidBrush(Color.FromArgb(40, 32, 24));
+                    e.Graphics.DrawString(card.Name, nameFont, nameBrush, new RectangleF(10, 122, pnl.Width - 20, 30), sfCenter);
+
+                    using var descFont = new Font("Segoe UI", 9f);
+                    using var descBrush = new SolidBrush(Color.FromArgb(76, 66, 54));
+                    using var descFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near };
+                    e.Graphics.DrawString(card.Description, descFont, descBrush, new RectangleF(14, 158, pnl.Width - 28, 104), descFmt);
+
+                    string foot = isSel ? "✔ ĐANG CHỌN LÁ NÀY" : "Nhấn để chọn";
+                    using var footFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+                    e.Graphics.DrawString(foot, footFont, isSel ? tierBrush : descBrush, new RectangleF(12, pnl.Height - 36, pnl.Width - 24, 24), sfCenter);
+                };
+
+                pnl.Click += (s, e) =>
+                {
+                    selectedIdx = idx;
+                    foreach (var p in cardPanels) p.Invalidate();
+                };
+
+                cardPanels[idx] = pnl;
+                dialog.Controls.Add(pnl);
+            }
+
+            int btnY = dialogH - 64;
+            var btnPick = new Button
+            {
+                Text = "✦ Xác nhận nhận thẻ này",
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                Size = new Size(276, 44),
+                Location = new Point(existingHeldCard != null ? (dialogW / 2 + 12) : (dialogW - 276) / 2, btnY),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.Primary,
+                ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseVisualStyleBackColor = false,
+                AutoEllipsis = false,
+                UseCompatibleTextRendering = true,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.OK
+            };
+            btnPick.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnPick, 12);
+            dialog.Controls.Add(btnPick);
+            dialog.AcceptButton = btnPick;
+
+            if (existingHeldCard != null)
+            {
+                var btnKeepOld = new Button
+                {
+                    Text = $"Giữ lại thẻ [{existingHeldCard.Name}]",
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    Size = new Size(276, 44),
+                    Location = new Point(dialogW / 2 - 288, btnY),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(236, 228, 212),
+                    ForeColor = Color.FromArgb(52, 42, 32),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    UseVisualStyleBackColor = false,
+                    AutoEllipsis = false,
+                    UseCompatibleTextRendering = true,
+                    Cursor = Cursors.Hand,
+                    DialogResult = DialogResult.Cancel
+                };
+                btnKeepOld.FlatAppearance.BorderColor = Color.FromArgb(185, 170, 145);
+                btnKeepOld.FlatAppearance.BorderSize = 1;
+                btnKeepOld.Click += (s, e) => keepExisting = true;
+                SetRoundedRegion(btnKeepOld, 12);
+                dialog.Controls.Add(btnKeepOld);
+            }
+
+            var owner = this.FindForm();
+            var res = owner != null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
+            if (keepExisting && res != DialogResult.OK)
+                return null;
+
+            return threeCards[selectedIdx];
+        }
+
+        private void UpdateHeldCardUI()
+        {
+            if (pnlHeldCardBox == null || lblHeldCardTier == null || lblHeldCardName == null || btnUseHeldCard == null)
+                return;
+
+            PieceColor activeSide = ActiveControlColor;
+            string sideOwnerLabel = _isLocalPvP
+                ? $"THẺ CỦA {GetPlayerName(activeSide).ToUpper()}"
+                : "THẺ BÀI CỦA BẠN";
+
+            var heldCard = GetHeldCard(activeSide);
+            bool hidden = IsCardHidden(activeSide);
+
+            if (btnToggleCardPrivacy != null)
+            {
+                btnToggleCardPrivacy.Visible = heldCard != null;
+                btnToggleCardPrivacy.Text = hidden ? "👁 Hiện" : "🙈 Ẩn";
+            }
+
+            if (heldCard == null)
+            {
+                int nextMilestone = ((_totalPliesCount / 20) + 1) * 20;
+                int nextTier = Math.Clamp(nextMilestone / 20, 1, 4);
+
+                lblHeldCardTier.Text = $"{sideOwnerLabel} (MỐC {nextMilestone} • CẤP {nextTier})";
+                lblHeldCardName.Text = "Chưa có thẻ bài đang giữ";
+                lblHeldCardName.ForeColor = ThemeManager.TextMuted;
+
+                btnUseHeldCard.Text = $"Rút thẻ Cấp {nextTier} ở mốc {nextMilestone} nước";
+                btnUseHeldCard.Enabled = false;
+                btnUseHeldCard.BackColor = Color.FromArgb(228, 222, 208);
+                btnUseHeldCard.ForeColor = Color.FromArgb(120, 110, 96);
+            }
+            else
+            {
+                lblHeldCardTier.Text = $"{sideOwnerLabel} • {heldCard.TierName}";
+
+                if (hidden)
+                {
+                    lblHeldCardName.Text = $"🎴 Thẻ Cấp {heldCard.Tier} (Đang ẩn để tránh lộ bài)";
+                    lblHeldCardName.ForeColor = heldCard.AccentColor;
+
+                    btnUseHeldCard.Text = "👁 Nhấn Hiện thẻ để xem & kích hoạt";
+                    btnUseHeldCard.Enabled = !_isAiThinking && (_gameStatus is GameStatus.Playing or GameStatus.Check);
+                    btnUseHeldCard.BackColor = Color.FromArgb(120, 106, 86);
+                    btnUseHeldCard.ForeColor = Color.White;
+                }
+                else
+                {
+                    lblHeldCardName.Text = $"{heldCard.Symbol} {heldCard.Name}";
+                    lblHeldCardName.ForeColor = heldCard.AccentColor;
+
+                    bool canActivate = !_isAiThinking
+                                       && _board.CurrentTurn == activeSide
+                                       && (_gameStatus is GameStatus.Playing or GameStatus.Check);
+
+                    if (_isTargetingCard)
+                    {
+                        btnUseHeldCard.Text = "✕ Hủy chọn mục tiêu thẻ";
+                        btnUseHeldCard.Enabled = true;
+                        btnUseHeldCard.BackColor = Color.FromArgb(185, 58, 58);
+                        btnUseHeldCard.ForeColor = Color.White;
+                    }
+                    else
+                    {
+                        btnUseHeldCard.Text = $"⚡ Dùng thẻ: {heldCard.Name}";
+                        btnUseHeldCard.Enabled = canActivate;
+                        btnUseHeldCard.BackColor = canActivate ? heldCard.AccentColor : Color.FromArgb(200, 195, 185);
+                        btnUseHeldCard.ForeColor = Color.White;
+                    }
+                }
+            }
+
+            pnlHeldCardBox.Invalidate();
+            UpdateTopCardBadgeUI();
+        }
+
+        private void UpdateTopCardBadgeUI()
+        {
+            if (lblTopPlayerCardBadge == null || lblTopPlayerCardBadge.IsDisposed) return;
+
+            var topCard = GetHeldCard(TopStripColor);
+            if (topCard == null)
+            {
+                lblTopPlayerCardBadge.Text = "🎴 Chưa có thẻ";
+                lblTopPlayerCardBadge.BackColor = Color.FromArgb(236, 230, 218);
+                lblTopPlayerCardBadge.ForeColor = ThemeManager.TextMuted;
+            }
+            else
+            {
+                lblTopPlayerCardBadge.Text = $"🎴 Thẻ Cấp {topCard.Tier}";
+                lblTopPlayerCardBadge.BackColor = BlendColor(Color.White, topCard.AccentColor, 0.16f);
+                lblTopPlayerCardBadge.ForeColor = topCard.AccentColor;
+            }
+
+            lblTopPlayerCardBadge.Invalidate();
+        }
+
+        private void BtnUseHeldCard_Click(object? sender, EventArgs e)
+        {
+            PieceColor casterSide = ActiveControlColor;
+            var card = GetHeldCard(casterSide);
+            if (card == null || _isAiThinking || _board.CurrentTurn != casterSide) return;
+            if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
+
+            // Nếu thẻ đang ẩn, mở thẻ ra trước để người chơi đọc rõ hiệu ứng rồi bấm kích hoạt
+            if (IsCardHidden(casterSide))
+            {
+                SetCardHidden(casterSide, false);
+                UpdateHeldCardUI();
+                return;
+            }
+
+            if (_isTargetingCard)
+            {
+                _isTargetingCard = false;
+                _cardFirstTargetPos = null;
+                _cardHighlightSquares.Clear();
+                UpdateHeldCardUI();
+                RefreshTurnBannerAfterMove();
+                CapNhatGiaoDienBanCo();
+                return;
+            }
+
+            switch (card.Effect)
+            {
+                case TacticalCardEffect.DoubleTurn:
+                    if (casterSide == PieceColor.White) _whiteExtraTurnActive = true;
+                    else _blackExtraTurnActive = true;
+                    ConsumeHeldCardAndFinishEffect(casterSide, "Kích hoạt [Lượt Đi Kép]: Được đi thêm 1 nước liên tiếp!");
+                    break;
+
+                case TacticalCardEffect.RevivePawn:
+                    if (!TrySpawnPieceForColor(casterSide, PieceType.Pawn))
+                    {
+                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để hồi sinh Tốt!", false, "OK");
+                        return;
+                    }
+                    ConsumeHeldCardAndFinishEffect(casterSide, "Kích hoạt [Khiên Bảo Hộ]: Triệu hồi 1 quân Tốt về tuyến sau!");
+                    break;
+
+                case TacticalCardEffect.ReviveMinorPiece:
+                    {
+                        PieceType spawnType = Random.Shared.Next(2) == 0 ? PieceType.Knight : PieceType.Bishop;
+                        if (!TrySpawnPieceForColor(casterSide, spawnType))
+                        {
+                            ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để hồi sinh Mã/Tượng!", false, "OK");
+                            return;
+                        }
+                        ConsumeHeldCardAndFinishEffect(casterSide, "Kích hoạt [Chiến Thuật Hồi Sinh]: Triệu hồi thêm quân nhẹ!");
+                        break;
+                    }
+
+                case TacticalCardEffect.SummonRook:
+                    if (!TrySpawnPieceForColor(casterSide, PieceType.Rook))
+                    {
+                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để triệu hồi Xe!", false, "OK");
+                        return;
+                    }
+                    ConsumeHeldCardAndFinishEffect(casterSide, "Kích hoạt [Triệu Hồi Chiến Xa]: Triệu hồi 1 quân Xe!");
+                    break;
+
+                case TacticalCardEffect.SummonQueen:
+                    if (!TrySpawnPieceForColor(casterSide, PieceType.Queen))
+                    {
+                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để triệu hồi Hậu!", false, "OK");
+                        return;
+                    }
+                    ConsumeHeldCardAndFinishEffect(casterSide, "Kích hoạt [Hồi Sinh Nữ Hoàng]: Triệu hồi 1 quân Hậu!");
+                    break;
+
+                default:
+                    BeginCardTargetSelection(card, casterSide);
+                    break;
             }
         }
 
-        private int ScoreCardUsabilityForOpponent(TacticalCard card)
+        private void BeginCardTargetSelection(TacticalCard card, PieceColor casterColor)
         {
-            bool hasOpponentPawns = HasPiece(_opponentColor, PieceType.Pawn);
-            bool hasPlayerPawns = HasPiece(_playerColor, PieceType.Pawn);
-            bool hasPlayerMinorOrRook = HasPiece(_playerColor, PieceType.Rook) || HasPiece(_playerColor, PieceType.Bishop) || HasPiece(_playerColor, PieceType.Knight);
+            PieceColor enemyColor = casterColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            _targetingCasterColor = casterColor;
+            _selectedPos = null;
+            _currentValidMoves.Clear();
+            _cardFirstTargetPos = null;
+            _cardHighlightSquares.Clear();
+
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    var pos = new Position(r, c);
+                    var p = _board.GetPieceAt(pos);
+                    if (p == null) continue;
+
+                    bool valid = card.Effect switch
+                    {
+                        TacticalCardEffect.InstantQueen => p.Color == casterColor && p.Type == PieceType.Pawn,
+                        TacticalCardEffect.PromoteToRook => p.Color == casterColor && p.Type == PieceType.Pawn,
+                        TacticalCardEffect.SmiteEnemyPawn => p.Color == enemyColor && p.Type == PieceType.Pawn,
+                        TacticalCardEffect.SnipeMajorMinor => p.Color == enemyColor && (p.Type is PieceType.Rook or PieceType.Bishop or PieceType.Knight),
+                        TacticalCardEffect.MeteorStrike => p.Color == enemyColor && (p.Type is not PieceType.King and not PieceType.Queen),
+                        TacticalCardEffect.AllySwap => p.Color == casterColor && p.Type != PieceType.King,
+                        TacticalCardEffect.RoyalSwitch => p.Color == casterColor && p.Type == PieceType.Rook && FindKingPosition(casterColor) != null,
+                        TacticalCardEffect.KnightLeap => p.Color == casterColor && (p.Type is PieceType.Rook or PieceType.Bishop),
+                        TacticalCardEffect.PawnSprint => p.Color == casterColor && p.Type == PieceType.Pawn && CanPawnSprintTwo(r, c, casterColor),
+                        TacticalCardEffect.RetreatMinorPiece => p.Color == casterColor && (p.Type is PieceType.Knight or PieceType.Bishop) && IsInEnemyHalf(r, casterColor) && HasFreeBackRankSquare(casterColor),
+                        TacticalCardEffect.AdjacentStrike => p.Color == enemyColor && p.Type == PieceType.Pawn && HasAdjacentAllyMinor(r, c, casterColor),
+                        _ => false
+                    };
+
+                    if (valid)
+                        _cardHighlightSquares.Add(pos);
+                }
+            }
+
+            if (_cardHighlightSquares.Count == 0 || (card.Effect == TacticalCardEffect.AllySwap && _cardHighlightSquares.Count < 2))
+            {
+                _cardHighlightSquares.Clear();
+                ShowGameDialog("Chưa có mục tiêu hợp lệ", $"Hiện tại trên bàn cờ chưa có quân phù hợp để dùng thẻ [{card.Name}]. Thẻ vẫn được giữ lại!", false, "OK");
+                return;
+            }
+
+            _isTargetingCard = true;
+            UpdateHeldCardUI();
+            UpdateTurnStatusPanel($"🎴 DÙNG THẺ: {card.Name.ToUpper()}", "Chọn ô được khoanh tròn trên bàn cờ");
+            CapNhatGiaoDienBanCo();
+        }
+
+        private static bool IsInEnemyHalf(int r, PieceColor casterColor) =>
+            casterColor == PieceColor.White ? r <= 3 : r >= 4;
+
+        private bool HasAdjacentAllyMinor(int r, int c, PieceColor casterColor)
+        {
+            for (int dr = -1; dr <= 1; dr++)
+            {
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    if (dr == 0 && dc == 0) continue;
+                    int nr = r + dr;
+                    int nc = c + dc;
+                    if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+                    var ally = _board.GetPieceAt(new Position(nr, nc));
+                    if (ally != null && ally.Color == casterColor && (ally.Type is PieceType.Knight or PieceType.Bishop))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private bool CanPawnSprintTwo(int r, int c, PieceColor casterColor)
+        {
+            int dir = casterColor == PieceColor.White ? -1 : 1;
+            int r1 = r + dir;
+            int r2 = r + dir * 2;
+            if (r2 < 0 || r2 > 7) return false;
+            return _board.GetPieceAt(new Position(r1, c)) == null
+                && _board.GetPieceAt(new Position(r2, c)) == null;
+        }
+
+        private void HandleCardTargetSquareClick(Position clickedPos)
+        {
+            PieceColor casterColor = _targetingCasterColor;
+            PieceColor enemyColor = casterColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            var card = GetHeldCard(casterColor);
+            if (card == null) return;
+
+            var casterCaptures = casterColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
+
+            if (!_cardHighlightSquares.Contains(clickedPos))
+            {
+                var p = _board.GetPieceAt(clickedPos);
+                if (p != null && p.Color == casterColor && _cardFirstTargetPos != null)
+                {
+                    BeginCardTargetSelection(card, casterColor);
+                }
+                return;
+            }
+
+            switch (card.Effect)
+            {
+                case TacticalCardEffect.InstantQueen:
+                    _board.SetPieceAt(clickedPos, new Queen(casterColor, clickedPos));
+                    ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Phong Hậu Tức Thì]: Tốt thăng cấp thành Hậu!");
+                    break;
+
+                case TacticalCardEffect.PromoteToRook:
+                    _board.SetPieceAt(clickedPos, new Rook(casterColor, clickedPos));
+                    ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Thăng Cấp Chiến Xa]: Tốt thăng cấp thành Xe!");
+                    break;
+
+                case TacticalCardEffect.SmiteEnemyPawn:
+                    casterCaptures.Add(PieceType.Pawn);
+                    _board.SetPieceAt(clickedPos, null!);
+                    ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Tia Chớp Tiêu Diệt]: Tiêu diệt 1 Tốt đối thủ!");
+                    break;
+
+                case TacticalCardEffect.SnipeMajorMinor:
+                case TacticalCardEffect.MeteorStrike:
+                    {
+                        var victim = _board.GetPieceAt(clickedPos);
+                        if (victim != null) casterCaptures.Add(victim.Type);
+                        _board.SetPieceAt(clickedPos, null!);
+                        ConsumeHeldCardAndFinishEffect(casterColor, $"Kích hoạt [{card.Name}]: Tiêu diệt quân mục tiêu!");
+                        break;
+                    }
+
+                case TacticalCardEffect.AdjacentStrike:
+                    casterCaptures.Add(PieceType.Pawn);
+                    _board.SetPieceAt(clickedPos, null!);
+                    ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Xung Kích Cận Chiến]: Tiêu diệt Tốt áp sát!");
+                    break;
+
+                case TacticalCardEffect.RetreatMinorPiece:
+                    {
+                        var piece = _board.GetPieceAt(clickedPos);
+                        int homeRow = casterColor == PieceColor.White ? 7 : 0;
+                        int[] colOrder = { 1, 2, 5, 6, 0, 3, 4, 7 };
+                        foreach (int c in colOrder)
+                        {
+                            var homePos = new Position(homeRow, c);
+                            if (_board.GetPieceAt(homePos) == null && piece != null)
+                            {
+                                _board.SetPieceAt(clickedPos, null!);
+                                _board.SetPieceAt(homePos, ClonePieceAt(piece, homePos));
+                                break;
+                            }
+                        }
+                        ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Tái Triển Khai]: Rút quân về tuyến sau an toàn!");
+                        break;
+                    }
+
+                case TacticalCardEffect.RoyalSwitch:
+                    {
+                        var kingPos = FindKingPosition(casterColor);
+                        if (kingPos != null)
+                        {
+                            var king = _board.GetPieceAt(kingPos);
+                            var rook = _board.GetPieceAt(clickedPos);
+                            if (king != null && rook != null)
+                            {
+                                _board.SetPieceAt(kingPos, ClonePieceAt(rook, kingPos));
+                                _board.SetPieceAt(clickedPos, ClonePieceAt(king, clickedPos));
+                            }
+                        }
+                        ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Dịch Chuyển Hoàng Gia]: Hoán đổi Vua và Xe!");
+                        break;
+                    }
+
+                case TacticalCardEffect.PawnSprint:
+                    {
+                        var (r, c) = ResolveCoords(clickedPos);
+                        int dir = casterColor == PieceColor.White ? -1 : 1;
+                        var dest = new Position(r + dir * 2, c);
+                        _board.SetPieceAt(clickedPos, null!);
+                        _board.SetPieceAt(dest, new Pawn(casterColor, dest));
+                        ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Bước Nhảy Linh Hoạt]: Tốt tiến thẳng 2 ô!");
+                        break;
+                    }
+
+                case TacticalCardEffect.AllySwap:
+                    if (_cardFirstTargetPos == null)
+                    {
+                        _cardFirstTargetPos = clickedPos;
+                        _cardHighlightSquares.Remove(clickedPos);
+                        UpdateTurnStatusPanel("⇄ HOÁN ĐỔI VỊ TRÍ", "Chọn quân đồng minh thứ 2 để đổi chỗ");
+                        CapNhatGiaoDienBanCo();
+                    }
+                    else
+                    {
+                        var p1 = _board.GetPieceAt(_cardFirstTargetPos);
+                        var p2 = _board.GetPieceAt(clickedPos);
+                        if (p1 != null && p2 != null)
+                        {
+                            _board.SetPieceAt(_cardFirstTargetPos, ClonePieceAt(p2, _cardFirstTargetPos));
+                            _board.SetPieceAt(clickedPos, ClonePieceAt(p1, clickedPos));
+                        }
+                        ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Hoán Đổi Vị Trí]: Đổi chỗ 2 quân đồng minh!");
+                    }
+                    break;
+
+                case TacticalCardEffect.KnightLeap:
+                    if (_cardFirstTargetPos == null)
+                    {
+                        _cardFirstTargetPos = clickedPos;
+                        _cardHighlightSquares.Clear();
+                        var (r, c) = ResolveCoords(clickedPos);
+                        int[,] jumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
+                        for (int i = 0; i < 8; i++)
+                        {
+                            int nr = r + jumps[i, 0];
+                            int nc = c + jumps[i, 1];
+                            if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+                            var target = new Position(nr, nc);
+                            var occupant = _board.GetPieceAt(target);
+                            if (occupant == null || (occupant.Color == enemyColor && occupant.Type != PieceType.King))
+                            {
+                                _cardHighlightSquares.Add(target);
+                            }
+                        }
+
+                        if (_cardHighlightSquares.Count == 0)
+                        {
+                            BeginCardTargetSelection(card, casterColor);
+                            return;
+                        }
+
+                        UpdateTurnStatusPanel("♞ BƯỚC NHẢY KỴ SĨ", "Chọn ô đích hình chữ L để dịch chuyển quân");
+                        CapNhatGiaoDienBanCo();
+                    }
+                    else
+                    {
+                        var mover = _board.GetPieceAt(_cardFirstTargetPos);
+                        var captured = _board.GetPieceAt(clickedPos);
+                        if (captured != null && captured.Color == enemyColor)
+                        {
+                            casterCaptures.Add(captured.Type);
+                        }
+                        if (mover != null)
+                        {
+                            _board.SetPieceAt(_cardFirstTargetPos, null!);
+                            _board.SetPieceAt(clickedPos, ClonePieceAt(mover, clickedPos));
+                        }
+                        ConsumeHeldCardAndFinishEffect(casterColor, "Kích hoạt [Bước Nhảy Kỵ Sĩ]: Dịch chuyển quân hình chữ L!");
+                    }
+                    break;
+            }
+        }
+
+        private static ChessPiece ClonePieceAt(ChessPiece source, Position newPos) => source.Type switch
+        {
+            PieceType.Queen => new Queen(source.Color, newPos),
+            PieceType.Rook => new Rook(source.Color, newPos),
+            PieceType.Bishop => new Bishop(source.Color, newPos),
+            PieceType.Knight => new Knight(source.Color, newPos),
+            PieceType.King => new King(source.Color, newPos),
+            _ => new Pawn(source.Color, newPos)
+        };
+
+        private void ConsumeHeldCardAndFinishEffect(PieceColor casterColor, string statusNote)
+        {
+            var activatedCard = GetHeldCard(casterColor);
+            string usedName = activatedCard?.Name ?? "Thẻ chiến thuật";
+            int usedTier = activatedCard?.Tier ?? 1;
+            string actorName = GetPlayerName(casterColor);
+
+            SetHeldCard(casterColor, null);
+            SetCardHidden(casterColor, true);
+            _isTargetingCard = false;
+            _cardFirstTargetPos = null;
+            _cardHighlightSquares.Clear();
+
+            AudioManager.PlayCapture();
+            UpdateCapturedDisplays();
+            UpdateHeldCardUI();
+            UpdateTopCardBadgeUI();
+
+            if (activatedCard != null)
+            {
+                ShowCardActivationBroadcast(actorName, activatedCard, statusNote);
+            }
+            AppendSystemLog($"[📢 {actorName} dùng: {usedName} (Cấp {usedTier})]");
+
+            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
+                ? FindKingPosition(_board.CurrentTurn)
+                : null;
+
+            CapNhatGiaoDienBanCo();
+            RefreshTurnBannerAfterMove();
+            UpdateTurnStatusPanel($"📢 {actorName.ToUpper()} DÙNG: {usedName.ToUpper()}", statusNote);
+        }
+
+        // ==================== AI SỬ DỤNG THẺ BÀI TRONG ĐẤU GIẢI TRÍ VS BOT ====================
+        private int ScoreCardUsabilityForColor(PieceColor side, TacticalCard card)
+        {
+            PieceColor enemy = side == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            bool hasOwnPawns = HasPiece(side, PieceType.Pawn);
+            bool hasEnemyPawns = HasPiece(enemy, PieceType.Pawn);
+            bool hasEnemyMinorOrRook = HasPiece(enemy, PieceType.Rook) || HasPiece(enemy, PieceType.Bishop) || HasPiece(enemy, PieceType.Knight);
 
             return card.Effect switch
             {
-                TacticalCardEffect.InstantQueen => hasOpponentPawns ? 100 : 10,
-                TacticalCardEffect.SummonQueen => HasFreeBackRankSquare(_opponentColor) ? 95 : 15,
-                TacticalCardEffect.MeteorStrike => hasPlayerMinorOrRook || hasPlayerPawns ? 90 : 10,
+                TacticalCardEffect.InstantQueen => hasOwnPawns ? 100 : 10,
+                TacticalCardEffect.SummonQueen => HasFreeBackRankSquare(side) ? 95 : 15,
+                TacticalCardEffect.MeteorStrike => hasEnemyMinorOrRook || hasEnemyPawns ? 90 : 10,
                 TacticalCardEffect.DoubleTurn => 85,
-                TacticalCardEffect.SnipeMajorMinor => hasPlayerMinorOrRook ? 88 : 10,
-                TacticalCardEffect.PromoteToRook => hasOpponentPawns ? 82 : 10,
-                TacticalCardEffect.SummonRook => HasFreeBackRankSquare(_opponentColor) ? 80 : 15,
-                TacticalCardEffect.SmiteEnemyPawn => hasPlayerPawns ? 75 : 10,
-                TacticalCardEffect.ReviveMinorPiece => HasFreeBackRankSquare(_opponentColor) ? 72 : 15,
-                TacticalCardEffect.RevivePawn => HasFreePawnRowSquare(_opponentColor) ? 70 : 15,
+                TacticalCardEffect.SnipeMajorMinor => hasEnemyMinorOrRook ? 88 : 10,
+                TacticalCardEffect.PromoteToRook => hasOwnPawns ? 82 : 10,
+                TacticalCardEffect.SummonRook => HasFreeBackRankSquare(side) ? 80 : 15,
+                TacticalCardEffect.SmiteEnemyPawn => hasEnemyPawns ? 75 : 10,
+                TacticalCardEffect.ReviveMinorPiece => HasFreeBackRankSquare(side) ? 72 : 15,
+                TacticalCardEffect.RevivePawn => HasFreePawnRowSquare(side) ? 70 : 15,
                 _ => 45
             };
         }
 
-        private bool ShouldOpponentHoldCardForBetterMoment(TacticalCard card)
+        private bool ShouldBotHoldCardForBetterMoment(TacticalCard card)
         {
-            int opponentScore = _capturedByOpponent.Sum(GetPiecePoint);
-            int playerScore = _capturedByPlayer.Sum(GetPiecePoint);
-            int materialDiff = opponentScore - playerScore; // Dương = đối thủ đang dẫn điểm
+            var botCaps = _botColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
+            var humanCaps = _humanColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
+            int materialDiff = botCaps.Sum(GetPiecePoint) - humanCaps.Sum(GetPiecePoint);
 
-            // Tính độ cấp bách khi dùng thẻ ngay lúc này (0..100)
-            int urgency = 35;
+            int urgency = 38;
+            if (_botCardHeldTurns <= 1) urgency -= 24;
+            else urgency += Math.Min(32, _botCardHeldTurns * 10);
 
-            // 1. Vừa rút xong ở đầu lượt trước (_opponentCardHeldTurns <= 1): ưu tiên giữ quan sát tình huống
-            if (_opponentCardHeldTurns <= 1)
-                urgency -= 28;
-            else
-                urgency += Math.Min(32, _opponentCardHeldTurns * 9);
+            if (materialDiff <= -2) urgency += 24;
+            else if (materialDiff >= 3) urgency -= 12;
 
-            // 2. Nếu đang thua thế / kém quân, có xu hướng dùng thẻ sớm hơn để lật kèo
-            if (materialDiff <= -2)
-                urgency += 24;
-            else if (materialDiff >= 3)
-                urgency -= 15; // Đang dẫn điểm nhiều -> giữ thẻ dự phòng
-
-            // 3. Nếu sắp chạm mốc rút thẻ mới (nước thứ 8, 9 của chu kỳ 10 nước), dùng thẻ cũ để tránh lãng phí
-            if (_opponentMovesCount % 10 >= 8)
-                urgency += 35;
-
-            // 4. Đánh giá chất lượng mục tiêu cụ thể trên bàn cờ
-            switch (card.Effect)
-            {
-                case TacticalCardEffect.InstantQueen:
-                case TacticalCardEffect.PromoteToRook:
-                    {
-                        var bestPawn = FindBestPawnToPromote(_opponentColor);
-                        if (bestPawn == null) return true;
-                        var (pr, _) = ResolveCoords(bestPawn);
-                        int advance = _opponentColor == PieceColor.White ? (7 - pr) : pr;
-                        urgency += advance >= 4 ? 30 : 10;
-                        break;
-                    }
-                case TacticalCardEffect.SnipeMajorMinor:
-                case TacticalCardEffect.MeteorStrike:
-                    {
-                        var target = FindHighestValueTarget(_playerColor, p => p.Type is PieceType.Rook or PieceType.Bishop or PieceType.Knight);
-                        urgency += target != null ? 22 : -25;
-                        break;
-                    }
-                case TacticalCardEffect.SmiteEnemyPawn:
-                    {
-                        var targetPawn = FindHighestValueTarget(_playerColor, p => p.Type == PieceType.Pawn);
-                        if (targetPawn == null) return true;
-                        var (tr, _) = ResolveCoords(targetPawn);
-                        int enemyAdvance = _playerColor == PieceColor.White ? (7 - tr) : tr;
-                        urgency += enemyAdvance >= 4 ? 25 : -10;
-                        break;
-                    }
-                case TacticalCardEffect.DoubleTurn:
-                    urgency += _opponentMovesCount >= 12 ? 18 : -20;
-                    break;
-            }
+            if (_totalPliesCount % 20 >= 16) urgency += 35;
 
             int roll = Random.Shared.Next(100);
-            return roll >= Math.Clamp(urgency, 12, 92);
+            return roll >= Math.Clamp(urgency, 14, 92);
         }
 
-        private bool TryActivateOpponentHeldCard(out TacticalCard? usedCard, out string effectDesc)
+        private bool TryActivateBotHeldCard(out TacticalCard? usedCard, out string effectDesc)
         {
             usedCard = null;
             effectDesc = string.Empty;
-            if (_opponentHeldCard == null) return false;
+            var card = GetHeldCard(_botColor);
+            if (card == null) return false;
+            if (ShouldBotHoldCardForBetterMoment(card)) return false;
 
-            var card = _opponentHeldCard;
-            if (ShouldOpponentHoldCardForBetterMoment(card))
-                return false;
-
+            string botName = GetPlayerName(_botColor);
+            var botCaptures = _botColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
             bool activated = false;
 
             switch (card.Effect)
             {
                 case TacticalCardEffect.DoubleTurn:
-                    _opponentExtraTurnActive = true;
-                    effectDesc = $"{_opponent.DisplayName} kích hoạt Lượt Đi Kép (đi 2 nước liên tiếp)!";
+                    if (_botColor == PieceColor.White) _whiteExtraTurnActive = true;
+                    else _blackExtraTurnActive = true;
+                    effectDesc = $"{botName} kích hoạt Lượt Đi Kép (đi 2 nước liên tiếp)!";
                     activated = true;
                     break;
 
                 case TacticalCardEffect.RevivePawn:
-                    if (TrySpawnPieceForColor(_opponentColor, PieceType.Pawn))
+                    if (TrySpawnPieceForColor(_botColor, PieceType.Pawn))
                     {
-                        effectDesc = $"{_opponent.DisplayName} triệu hồi thêm 1 quân Tốt!";
+                        effectDesc = $"{botName} triệu hồi thêm 1 quân Tốt!";
                         activated = true;
                     }
                     break;
@@ -2119,37 +2983,37 @@ namespace ChessGame.App.Views
                 case TacticalCardEffect.ReviveMinorPiece:
                     {
                         PieceType spawnType = Random.Shared.Next(2) == 0 ? PieceType.Knight : PieceType.Bishop;
-                        if (TrySpawnPieceForColor(_opponentColor, spawnType))
+                        if (TrySpawnPieceForColor(_botColor, spawnType))
                         {
-                            effectDesc = $"{_opponent.DisplayName} hồi sinh thêm 1 {(spawnType == PieceType.Knight ? "Mã" : "Tượng")}!";
+                            effectDesc = $"{botName} hồi sinh thêm 1 {(spawnType == PieceType.Knight ? "Mã" : "Tượng")}!";
                             activated = true;
                         }
                         break;
                     }
 
                 case TacticalCardEffect.SummonRook:
-                    if (TrySpawnPieceForColor(_opponentColor, PieceType.Rook))
+                    if (TrySpawnPieceForColor(_botColor, PieceType.Rook))
                     {
-                        effectDesc = $"{_opponent.DisplayName} triệu hồi thêm 1 quân Xe!";
+                        effectDesc = $"{botName} triệu hồi thêm 1 quân Xe!";
                         activated = true;
                     }
                     break;
 
                 case TacticalCardEffect.SummonQueen:
-                    if (TrySpawnPieceForColor(_opponentColor, PieceType.Queen))
+                    if (TrySpawnPieceForColor(_botColor, PieceType.Queen))
                     {
-                        effectDesc = $"{_opponent.DisplayName} triệu hồi thêm 1 quân Hậu!";
+                        effectDesc = $"{botName} triệu hồi thêm 1 quân Hậu!";
                         activated = true;
                     }
                     break;
 
                 case TacticalCardEffect.InstantQueen:
                     {
-                        var pawnPos = FindBestPawnToPromote(_opponentColor);
+                        var pawnPos = FindBestPawnToPromote(_botColor);
                         if (pawnPos != null)
                         {
-                            _board.SetPieceAt(pawnPos, new Queen(_opponentColor, pawnPos));
-                            effectDesc = $"{_opponent.DisplayName} phong cấp Tốt thành Hậu ngay lập tức!";
+                            _board.SetPieceAt(pawnPos, new Queen(_botColor, pawnPos));
+                            effectDesc = $"{botName} phong cấp Tốt thành Hậu ngay lập tức!";
                             activated = true;
                         }
                         break;
@@ -2157,11 +3021,11 @@ namespace ChessGame.App.Views
 
                 case TacticalCardEffect.PromoteToRook:
                     {
-                        var pawnPos = FindBestPawnToPromote(_opponentColor);
+                        var pawnPos = FindBestPawnToPromote(_botColor);
                         if (pawnPos != null)
                         {
-                            _board.SetPieceAt(pawnPos, new Rook(_opponentColor, pawnPos));
-                            effectDesc = $"{_opponent.DisplayName} phong cấp Tốt thành Xe ngay lập tức!";
+                            _board.SetPieceAt(pawnPos, new Rook(_botColor, pawnPos));
+                            effectDesc = $"{botName} phong cấp Tốt thành Xe ngay lập tức!";
                             activated = true;
                         }
                         break;
@@ -2169,12 +3033,12 @@ namespace ChessGame.App.Views
 
                 case TacticalCardEffect.SmiteEnemyPawn:
                     {
-                        var targetPawn = FindHighestValueTarget(_playerColor, p => p.Type == PieceType.Pawn);
+                        var targetPawn = FindHighestValueTarget(_humanColor, p => p.Type == PieceType.Pawn);
                         if (targetPawn != null)
                         {
-                            _capturedByOpponent.Add(PieceType.Pawn);
+                            botCaptures.Add(PieceType.Pawn);
                             _board.SetPieceAt(targetPawn, null!);
-                            effectDesc = $"{_opponent.DisplayName} tiêu diệt 1 quân Tốt của bạn!";
+                            effectDesc = $"{botName} tiêu diệt 1 quân Tốt của bạn!";
                             activated = true;
                         }
                         break;
@@ -2182,13 +3046,13 @@ namespace ChessGame.App.Views
 
                 case TacticalCardEffect.SnipeMajorMinor:
                     {
-                        var target = FindHighestValueTarget(_playerColor, p => p.Type is PieceType.Rook or PieceType.Bishop or PieceType.Knight);
+                        var target = FindHighestValueTarget(_humanColor, p => p.Type is PieceType.Rook or PieceType.Bishop or PieceType.Knight);
                         if (target != null)
                         {
                             var victim = _board.GetPieceAt(target);
-                            if (victim != null) _capturedByOpponent.Add(victim.Type);
+                            if (victim != null) botCaptures.Add(victim.Type);
                             _board.SetPieceAt(target, null!);
-                            effectDesc = $"{_opponent.DisplayName} ám sát 1 quân chủ lực của bạn!";
+                            effectDesc = $"{botName} ám sát 1 quân chủ lực của bạn!";
                             activated = true;
                         }
                         break;
@@ -2196,13 +3060,13 @@ namespace ChessGame.App.Views
 
                 case TacticalCardEffect.MeteorStrike:
                     {
-                        var target = FindHighestValueTarget(_playerColor, p => p.Type is not PieceType.King and not PieceType.Queen);
+                        var target = FindHighestValueTarget(_humanColor, p => p.Type is not PieceType.King and not PieceType.Queen);
                         if (target != null)
                         {
                             var victim = _board.GetPieceAt(target);
-                            if (victim != null) _capturedByOpponent.Add(victim.Type);
+                            if (victim != null) botCaptures.Add(victim.Type);
                             _board.SetPieceAt(target, null!);
-                            effectDesc = $"{_opponent.DisplayName} gọi thiên thạch tiêu diệt 1 quân của bạn!";
+                            effectDesc = $"{botName} gọi thiên thạch tiêu diệt 1 quân của bạn!";
                             activated = true;
                         }
                         break;
@@ -2210,41 +3074,37 @@ namespace ChessGame.App.Views
 
                 case TacticalCardEffect.AdjacentStrike:
                     {
-                        var target = FindAdjacentEnemyPawnForColor(_opponentColor, _playerColor);
+                        var target = FindAdjacentEnemyPawnForColor(_botColor, _humanColor);
                         if (target != null)
                         {
-                            _capturedByOpponent.Add(PieceType.Pawn);
+                            botCaptures.Add(PieceType.Pawn);
                             _board.SetPieceAt(target, null!);
-                            effectDesc = $"{_opponent.DisplayName} tiêu diệt Tốt áp sát Mã/Tượng!";
+                            effectDesc = $"{botName} tiêu diệt Tốt áp sát Mã/Tượng!";
                             activated = true;
                         }
                         break;
                     }
 
                 case TacticalCardEffect.PawnSprint:
+                    if (TryExecutePawnSprintForColor(_botColor))
                     {
-                        if (TryExecutePawnSprintForColor(_opponentColor))
-                        {
-                            effectDesc = $"{_opponent.DisplayName} đẩy 1 quân Tốt tiến thẳng 2 ô!";
-                            activated = true;
-                        }
-                        break;
+                        effectDesc = $"{botName} đẩy 1 quân Tốt tiến thẳng 2 ô!";
+                        activated = true;
                     }
+                    break;
 
                 case TacticalCardEffect.RetreatMinorPiece:
+                    if (TryExecuteRetreatMinorForColor(_botColor))
                     {
-                        if (TryExecuteRetreatMinorForColor(_opponentColor))
-                        {
-                            effectDesc = $"{_opponent.DisplayName} rút 1 quân nhẹ về tuyến sau!";
-                            activated = true;
-                        }
-                        break;
+                        effectDesc = $"{botName} rút 1 quân nhẹ về tuyến sau!";
+                        activated = true;
                     }
+                    break;
 
                 case TacticalCardEffect.RoyalSwitch:
                     {
-                        var kingPos = FindKingPosition(_opponentColor);
-                        var rookPos = FindHighestValueTarget(_opponentColor, p => p.Type == PieceType.Rook);
+                        var kingPos = FindKingPosition(_botColor);
+                        var rookPos = FindHighestValueTarget(_botColor, p => p.Type == PieceType.Rook);
                         if (kingPos != null && rookPos != null)
                         {
                             var k = _board.GetPieceAt(kingPos);
@@ -2253,7 +3113,7 @@ namespace ChessGame.App.Views
                             {
                                 _board.SetPieceAt(kingPos, ClonePieceAt(rk, kingPos));
                                 _board.SetPieceAt(rookPos, ClonePieceAt(k, rookPos));
-                                effectDesc = $"{_opponent.DisplayName} hoán đổi vị trí Vua và Xe!";
+                                effectDesc = $"{botName} hoán đổi vị trí Vua và Xe!";
                                 activated = true;
                             }
                         }
@@ -2261,31 +3121,27 @@ namespace ChessGame.App.Views
                     }
 
                 case TacticalCardEffect.KnightLeap:
+                    if (TryExecuteKnightLeapForColor(_botColor, _humanColor, botCaptures))
                     {
-                        if (TryExecuteKnightLeapForColor(_opponentColor, _playerColor))
-                        {
-                            effectDesc = $"{_opponent.DisplayName} dùng Bước Nhảy Kỵ Sĩ dịch chuyển quân!";
-                            activated = true;
-                        }
-                        break;
+                        effectDesc = $"{botName} dùng Bước Nhảy Kỵ Sĩ dịch chuyển quân!";
+                        activated = true;
                     }
+                    break;
 
                 case TacticalCardEffect.AllySwap:
+                    if (TryExecuteAllySwapForColor(_botColor))
                     {
-                        if (TryExecuteAllySwapForColor(_opponentColor))
-                        {
-                            effectDesc = $"{_opponent.DisplayName} hoán đổi vị trí 2 quân đồng minh!";
-                            activated = true;
-                        }
-                        break;
+                        effectDesc = $"{botName} hoán đổi vị trí 2 quân đồng minh!";
+                        activated = true;
                     }
+                    break;
             }
 
             if (!activated) return false;
 
             usedCard = card;
-            _opponentHeldCard = null;
-            _opponentCardHeldTurns = 0;
+            SetHeldCard(_botColor, null);
+            _botCardHeldTurns = 0;
             return true;
         }
 
@@ -2478,7 +3334,7 @@ namespace ChessGame.App.Views
             return false;
         }
 
-        private bool TryExecuteKnightLeapForColor(PieceColor color, PieceColor enemyColor)
+        private bool TryExecuteKnightLeapForColor(PieceColor color, PieceColor enemyColor, List<PieceType> captureList)
         {
             int[,] jumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
             Position? bestFrom = null;
@@ -2527,7 +3383,7 @@ namespace ChessGame.App.Views
                 var mover = _board.GetPieceAt(bestFrom);
                 var cap = _board.GetPieceAt(bestTo);
                 if (cap != null && cap.Color == enemyColor)
-                    _capturedByOpponent.Add(cap.Type);
+                    captureList.Add(cap.Type);
                 if (mover != null)
                 {
                     _board.SetPieceAt(bestFrom, null!);
@@ -2562,26 +3418,6 @@ namespace ChessGame.App.Views
             return true;
         }
 
-        private void UpdateOpponentHeldCardUI()
-        {
-            if (lblOpponentCardBadge == null || lblOpponentCardBadge.IsDisposed) return;
-
-            if (_opponentHeldCard == null)
-            {
-                lblOpponentCardBadge.Text = "🎴 Chưa có thẻ";
-                lblOpponentCardBadge.BackColor = Color.FromArgb(236, 230, 218);
-                lblOpponentCardBadge.ForeColor = ThemeManager.TextMuted;
-            }
-            else
-            {
-                lblOpponentCardBadge.Text = $"🎴 Thẻ Cấp {_opponentHeldCard.Tier}";
-                lblOpponentCardBadge.BackColor = BlendColor(Color.White, _opponentHeldCard.AccentColor, 0.16f);
-                lblOpponentCardBadge.ForeColor = _opponentHeldCard.AccentColor;
-            }
-
-            lblOpponentCardBadge.Invalidate();
-        }
-
         private void AppendSystemLog(string note)
         {
             lstMoveHistory.BeginUpdate();
@@ -2593,656 +3429,12 @@ namespace ChessGame.App.Views
             lstMoveHistory.EndUpdate();
         }
 
-        // ==================== CHẾ ĐỘ GIẢI TRÍ: RÚT 3 THẺ CÙNG CẤP CỦA NGƯỜI CHƠI (CẤP 1 -> CẤP 4) ====================
-        private void TryTriggerPlayerTenMoveCardDraft()
-        {
-            if (!_isEntertainmentMode) return;
-            if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
-            if (_playerMovesCount <= 0 || _playerMovesCount % 10 != 0) return;
-            if (_playerMovesCount == _lastCardDraftPlayerMove) return;
-
-            _lastCardDraftPlayerMove = _playerMovesCount;
-
-            int currentTier = Math.Clamp(_playerMovesCount / 10, 1, 4);
-
-            var tierPool = AllTacticalCards.Where(c => c.Tier == currentTier).ToList();
-            var offeredThree = tierPool
-                .OrderBy(_ => Random.Shared.Next())
-                .Take(3)
-                .ToArray();
-
-            bool wasClockRunning = _clockTimer?.Enabled ?? false;
-            _clockTimer?.Stop();
-
-            var picked = ShowThreeCardDraftDialog(offeredThree, _playerMovesCount, currentTier, _heldCard);
-
-            if (wasClockRunning && !_isUnlimitedTime && _gameStatus is GameStatus.Playing or GameStatus.Check)
-            {
-                _clockTimer?.Start();
-            }
-
-            if (picked != null)
-            {
-                _heldCard = picked;
-                _isTargetingCard = false;
-                _cardFirstTargetPos = null;
-                _cardHighlightSquares.Clear();
-                UpdateHeldCardUI();
-                CapNhatGiaoDienBanCo();
-            }
-        }
-
-        private TacticalCard? ShowThreeCardDraftDialog(
-            TacticalCard[] threeCards,
-            int playerMoveMilestone,
-            int tierLevel,
-            TacticalCard? existingHeldCard)
-        {
-            int selectedIdx = 1;
-            bool keepExisting = false;
-
-            Color bgCream = Color.FromArgb(250, 245, 235);
-            Color headerBg = Color.FromArgb(242, 234, 218);
-
-            int dialogW = 920;
-            int dialogH = 490;
-
-            using var dialog = new Form
-            {
-                FormBorderStyle = FormBorderStyle.None,
-                StartPosition = FormStartPosition.CenterParent,
-                ShowInTaskbar = false,
-                Size = new Size(dialogW, dialogH),
-                BackColor = bgCream,
-                KeyPreview = true
-            };
-            SetRoundedRegion(dialog, 20);
-
-            dialog.Paint += (s, e) =>
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using var hBrush = new SolidBrush(headerBg);
-                e.Graphics.FillRectangle(hBrush, 0, 0, dialog.Width, 68);
-
-                using var divPen = new Pen(Color.FromArgb(75, ThemeManager.Primary), 1.4f);
-                e.Graphics.DrawLine(divPen, 0, 68, dialog.Width, 68);
-
-                using var borderPen = new Pen(ThemeManager.Primary, 2.4f);
-                e.Graphics.DrawRectangle(borderPen, 1, 1, dialog.Width - 3, dialog.Height - 3);
-            };
-
-            var lblHeader = new Label
-            {
-                Text = $"🎴  NƯỚC THỨ {playerMoveMilestone} CỦA BẠN — CHỌN 1 THẺ BÀI CẤP {tierLevel}",
-                Font = new Font("Segoe UI", 12.8f, FontStyle.Bold),
-                Location = new Point(22, 10),
-                Size = new Size(dialogW - 44, 30),
-                TextAlign = ContentAlignment.MiddleCenter,
-                BackColor = Color.Transparent,
-                ForeColor = ThemeManager.Primary,
-                AutoEllipsis = false,
-                UseCompatibleTextRendering = true
-            };
-            dialog.Controls.Add(lblHeader);
-
-            string subPrompt = existingHeldCard != null
-                ? $"Bạn đang giữ thẻ [{existingHeldCard.Name}] chưa dùng. Chọn 1 thẻ Cấp {tierLevel} mới để thay thế hoặc giữ thẻ cũ:"
-                : $"Mốc {playerMoveMilestone} nước đi mở khóa bộ thẻ Cấp {tierLevel} (tối đa Cấp 4). Chọn 1 lá và giữ đến khi sử dụng:";
-
-            var lblSub = new Label
-            {
-                Text = subPrompt,
-                Font = new Font("Segoe UI", 9.2f),
-                Location = new Point(22, 40),
-                Size = new Size(dialogW - 44, 24),
-                TextAlign = ContentAlignment.MiddleCenter,
-                BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(78, 66, 50),
-                AutoEllipsis = false,
-                UseCompatibleTextRendering = true
-            };
-            dialog.Controls.Add(lblSub);
-
-            var cardPanels = new Panel[threeCards.Length];
-            int cardW = 276;
-            int cardH = 314;
-            int gap = 22;
-            int startX = (dialogW - (cardW * threeCards.Length + gap * (threeCards.Length - 1))) / 2;
-            int startY = 86;
-
-            for (int i = 0; i < threeCards.Length; i++)
-            {
-                int idx = i;
-                var card = threeCards[idx];
-                var pnl = new Panel
-                {
-                    Bounds = new Rectangle(startX + idx * (cardW + gap), startY, cardW, cardH),
-                    BackColor = Color.White,
-                    Cursor = Cursors.Hand
-                };
-                SetRoundedRegion(pnl, 16);
-
-                pnl.Paint += (s, e) =>
-                {
-                    bool isSel = (selectedIdx == idx);
-                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-                    using var fill = new SolidBrush(isSel ? Color.FromArgb(22, card.AccentColor) : Color.White);
-                    e.Graphics.FillRectangle(fill, 0, 0, pnl.Width, pnl.Height);
-
-                    using var pen = new Pen(isSel ? card.AccentColor : Color.FromArgb(80, card.AccentColor), isSel ? 3f : 1.4f);
-                    e.Graphics.DrawRectangle(pen, 1, 1, pnl.Width - 3, pnl.Height - 3);
-
-                    using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    using var tierFont = new Font("Consolas", 9.2f, FontStyle.Bold);
-                    using var tierBrush = new SolidBrush(card.AccentColor);
-                    e.Graphics.DrawString(card.TierName, tierFont, tierBrush, new RectangleF(10, 12, pnl.Width - 20, 22), sfCenter);
-
-                    int circleD = 68;
-                    int cx = (pnl.Width - circleD) / 2;
-                    int cy = 44;
-                    using var cFill = new SolidBrush(Color.FromArgb(28, card.AccentColor));
-                    using var cPen = new Pen(card.AccentColor, 1.8f);
-                    e.Graphics.FillEllipse(cFill, cx, cy, circleD, circleD);
-                    e.Graphics.DrawEllipse(cPen, cx, cy, circleD, circleD);
-
-                    using var symFont = new Font("Segoe UI Symbol", 26f, FontStyle.Bold);
-                    e.Graphics.DrawString(card.Symbol, symFont, tierBrush, new RectangleF(cx, cy + 1, circleD, circleD), sfCenter);
-
-                    using var nameFont = new Font("Segoe UI", 10.6f, FontStyle.Bold);
-                    using var nameBrush = new SolidBrush(Color.FromArgb(40, 32, 24));
-                    e.Graphics.DrawString(card.Name, nameFont, nameBrush, new RectangleF(10, 122, pnl.Width - 20, 30), sfCenter);
-
-                    using var descFont = new Font("Segoe UI", 9f);
-                    using var descBrush = new SolidBrush(Color.FromArgb(76, 66, 54));
-                    using var descFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near };
-                    e.Graphics.DrawString(card.Description, descFont, descBrush, new RectangleF(14, 158, pnl.Width - 28, 104), descFmt);
-
-                    string foot = isSel ? "✔ ĐANG CHỌN LÁ NÀY" : "Nhấn để chọn";
-                    using var footFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
-                    e.Graphics.DrawString(foot, footFont, isSel ? tierBrush : descBrush, new RectangleF(12, pnl.Height - 36, pnl.Width - 24, 24), sfCenter);
-                };
-
-                pnl.Click += (s, e) =>
-                {
-                    selectedIdx = idx;
-                    foreach (var p in cardPanels) p.Invalidate();
-                };
-
-                cardPanels[idx] = pnl;
-                dialog.Controls.Add(pnl);
-            }
-
-            int btnY = dialogH - 64;
-            var btnPick = new Button
-            {
-                Text = "✦ Xác nhận nhận thẻ này",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Size = new Size(276, 44),
-                Location = new Point(existingHeldCard != null ? (dialogW / 2 + 12) : (dialogW - 276) / 2, btnY),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = ThemeManager.Primary,
-                ForeColor = Color.White,
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseVisualStyleBackColor = false,
-                AutoEllipsis = false,
-                UseCompatibleTextRendering = true,
-                Cursor = Cursors.Hand,
-                DialogResult = DialogResult.OK
-            };
-            btnPick.FlatAppearance.BorderSize = 0;
-            SetRoundedRegion(btnPick, 12);
-            dialog.Controls.Add(btnPick);
-            dialog.AcceptButton = btnPick;
-
-            if (existingHeldCard != null)
-            {
-                var btnKeepOld = new Button
-                {
-                    Text = $"Giữ lại thẻ [{existingHeldCard.Name}]",
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    Size = new Size(276, 44),
-                    Location = new Point(dialogW / 2 - 288, btnY),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(236, 228, 212),
-                    ForeColor = Color.FromArgb(52, 42, 32),
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    UseVisualStyleBackColor = false,
-                    AutoEllipsis = false,
-                    UseCompatibleTextRendering = true,
-                    Cursor = Cursors.Hand,
-                    DialogResult = DialogResult.Cancel
-                };
-                btnKeepOld.FlatAppearance.BorderColor = Color.FromArgb(185, 170, 145);
-                btnKeepOld.FlatAppearance.BorderSize = 1;
-                btnKeepOld.Click += (s, e) => keepExisting = true;
-                SetRoundedRegion(btnKeepOld, 12);
-                dialog.Controls.Add(btnKeepOld);
-            }
-
-            var owner = this.FindForm();
-            var res = owner != null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
-            if (keepExisting && res != DialogResult.OK)
-                return null;
-
-            return threeCards[selectedIdx];
-        }
-
-        private void UpdateHeldCardUI()
-        {
-            if (pnlHeldCardBox == null || lblHeldCardTier == null || lblHeldCardName == null || btnUseHeldCard == null)
-                return;
-
-            if (_heldCard == null)
-            {
-                int nextMilestone = ((_playerMovesCount / 10) + 1) * 10;
-                int nextTier = Math.Clamp(nextMilestone / 10, 1, 4);
-
-                lblHeldCardTier.Text = $"THẺ BÀI CỦA BẠN (NƯỚC THỨ {nextMilestone} • CẤP {nextTier})";
-                lblHeldCardName.Text = "Chưa có thẻ bài đang giữ";
-                lblHeldCardName.ForeColor = ThemeManager.TextMuted;
-
-                btnUseHeldCard.Text = $"Rút thẻ Cấp {nextTier} ở nước thứ {nextMilestone}";
-                btnUseHeldCard.Enabled = false;
-                btnUseHeldCard.BackColor = Color.FromArgb(228, 222, 208);
-                btnUseHeldCard.ForeColor = Color.FromArgb(120, 110, 96);
-            }
-            else
-            {
-                lblHeldCardTier.Text = _heldCard.TierName;
-                lblHeldCardName.Text = $"{_heldCard.Symbol} {_heldCard.Name}";
-                lblHeldCardName.ForeColor = _heldCard.AccentColor;
-
-                bool canActivate = !_isAiThinking
-                                   && _board.CurrentTurn == _playerColor
-                                   && (_gameStatus is GameStatus.Playing or GameStatus.Check);
-
-                if (_isTargetingCard)
-                {
-                    btnUseHeldCard.Text = "✕ Hủy chọn mục tiêu thẻ";
-                    btnUseHeldCard.Enabled = true;
-                    btnUseHeldCard.BackColor = Color.FromArgb(185, 58, 58);
-                    btnUseHeldCard.ForeColor = Color.White;
-                }
-                else
-                {
-                    btnUseHeldCard.Text = $"⚡ Dùng thẻ: {_heldCard.Name}";
-                    btnUseHeldCard.Enabled = canActivate;
-                    btnUseHeldCard.BackColor = canActivate ? _heldCard.AccentColor : Color.FromArgb(200, 195, 185);
-                    btnUseHeldCard.ForeColor = Color.White;
-                }
-            }
-
-            pnlHeldCardBox.Invalidate();
-        }
-
-        private void BtnUseHeldCard_Click(object? sender, EventArgs e)
-        {
-            if (_heldCard == null || _isAiThinking || _board.CurrentTurn != _playerColor) return;
-            if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
-
-            if (_isTargetingCard)
-            {
-                _isTargetingCard = false;
-                _cardFirstTargetPos = null;
-                _cardHighlightSquares.Clear();
-                UpdateHeldCardUI();
-                RefreshTurnBannerAfterMove();
-                CapNhatGiaoDienBanCo();
-                return;
-            }
-
-            switch (_heldCard.Effect)
-            {
-                case TacticalCardEffect.DoubleTurn:
-                    _extraTurnActive = true;
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Lượt Đi Kép]: Bạn được đi thêm 1 nước liên tiếp!");
-                    break;
-
-                case TacticalCardEffect.RevivePawn:
-                    if (!TrySpawnAllyPiece(PieceType.Pawn))
-                    {
-                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để hồi sinh Tốt!", false, "OK");
-                        return;
-                    }
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Khiên Bảo Hộ]: Triệu hồi 1 quân Tốt về tuyến sau!");
-                    break;
-
-                case TacticalCardEffect.ReviveMinorPiece:
-                    {
-                        PieceType spawnType = _capturedByPlayer.Contains(PieceType.Knight) || !_capturedByOpponent.Contains(PieceType.Bishop)
-                            ? PieceType.Knight
-                            : PieceType.Bishop;
-                        if (!TrySpawnAllyPiece(spawnType))
-                        {
-                            ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để hồi sinh Mã/Tượng!", false, "OK");
-                            return;
-                        }
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Chiến Thuật Hồi Sinh]: Triệu hồi thêm quân nhẹ!");
-                        break;
-                    }
-
-                case TacticalCardEffect.SummonRook:
-                    if (!TrySpawnAllyPiece(PieceType.Rook))
-                    {
-                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để triệu hồi Xe!", false, "OK");
-                        return;
-                    }
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Triệu Hồi Chiến Xa]: Triệu hồi 1 quân Xe!");
-                    break;
-
-                case TacticalCardEffect.SummonQueen:
-                    if (!TrySpawnAllyPiece(PieceType.Queen))
-                    {
-                        ShowGameDialog("Không thể dùng thẻ", "Hàng xuất phát không còn ô trống để triệu hồi Hậu!", false, "OK");
-                        return;
-                    }
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Hồi Sinh Nữ Hoàng]: Triệu hồi 1 quân Hậu!");
-                    break;
-
-                default:
-                    BeginCardTargetSelection(_heldCard);
-                    break;
-            }
-        }
-
-        private bool TrySpawnAllyPiece(PieceType type) => TrySpawnPieceForColor(_playerColor, type);
-
-        private void BeginCardTargetSelection(TacticalCard card)
-        {
-            _selectedPos = null;
-            _currentValidMoves.Clear();
-            _cardFirstTargetPos = null;
-            _cardHighlightSquares.Clear();
-
-            for (int r = 0; r < 8; r++)
-            {
-                for (int c = 0; c < 8; c++)
-                {
-                    var pos = new Position(r, c);
-                    var p = _board.GetPieceAt(pos);
-                    if (p == null) continue;
-
-                    bool valid = card.Effect switch
-                    {
-                        TacticalCardEffect.InstantQueen => p.Color == _playerColor && p.Type == PieceType.Pawn,
-                        TacticalCardEffect.PromoteToRook => p.Color == _playerColor && p.Type == PieceType.Pawn,
-                        TacticalCardEffect.SmiteEnemyPawn => p.Color == _opponentColor && p.Type == PieceType.Pawn,
-                        TacticalCardEffect.SnipeMajorMinor => p.Color == _opponentColor && (p.Type is PieceType.Rook or PieceType.Bishop or PieceType.Knight),
-                        TacticalCardEffect.MeteorStrike => p.Color == _opponentColor && (p.Type is not PieceType.King and not PieceType.Queen),
-                        TacticalCardEffect.AllySwap => p.Color == _playerColor && p.Type != PieceType.King,
-                        TacticalCardEffect.RoyalSwitch => p.Color == _playerColor && p.Type == PieceType.Rook && FindKingPosition(_playerColor) != null,
-                        TacticalCardEffect.KnightLeap => p.Color == _playerColor && (p.Type is PieceType.Rook or PieceType.Bishop),
-                        TacticalCardEffect.PawnSprint => p.Color == _playerColor && p.Type == PieceType.Pawn && CanPawnSprintTwo(r, c),
-                        TacticalCardEffect.RetreatMinorPiece => p.Color == _playerColor && (p.Type is PieceType.Knight or PieceType.Bishop) && IsInEnemyHalf(r) && HasFreeHomeSquare(),
-                        TacticalCardEffect.AdjacentStrike => p.Color == _opponentColor && p.Type == PieceType.Pawn && HasAdjacentAllyMinor(r, c),
-                        _ => false
-                    };
-
-                    if (valid)
-                        _cardHighlightSquares.Add(pos);
-                }
-            }
-
-            if (_cardHighlightSquares.Count == 0 || (card.Effect == TacticalCardEffect.AllySwap && _cardHighlightSquares.Count < 2))
-            {
-                _cardHighlightSquares.Clear();
-                ShowGameDialog("Chưa có mục tiêu hợp lệ", $"Hiện tại trên bàn cờ chưa có quân phù hợp để dùng thẻ [{card.Name}]. Thẻ vẫn được giữ lại!", false, "OK");
-                return;
-            }
-
-            _isTargetingCard = true;
-            UpdateHeldCardUI();
-            UpdateTurnStatusPanel($"🎴 DÙNG THẺ: {card.Name.ToUpper()}", "Chọn ô được khoanh tròn trên bàn cờ");
-            CapNhatGiaoDienBanCo();
-        }
-
-        private bool IsInEnemyHalf(int r) =>
-            _playerColor == PieceColor.White ? r <= 3 : r >= 4;
-
-        private bool HasFreeHomeSquare() => HasFreeBackRankSquare(_playerColor);
-
-        private bool HasAdjacentAllyMinor(int r, int c)
-        {
-            for (int dr = -1; dr <= 1; dr++)
-            {
-                for (int dc = -1; dc <= 1; dc++)
-                {
-                    if (dr == 0 && dc == 0) continue;
-                    int nr = r + dr;
-                    int nc = c + dc;
-                    if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
-                    var ally = _board.GetPieceAt(new Position(nr, nc));
-                    if (ally != null && ally.Color == _playerColor && (ally.Type is PieceType.Knight or PieceType.Bishop))
-                        return true;
-                }
-            }
-            return false;
-        }
-
-        private bool CanPawnSprintTwo(int r, int c)
-        {
-            int dir = _playerColor == PieceColor.White ? -1 : 1;
-            int r1 = r + dir;
-            int r2 = r + dir * 2;
-            if (r2 < 0 || r2 > 7) return false;
-            return _board.GetPieceAt(new Position(r1, c)) == null
-                && _board.GetPieceAt(new Position(r2, c)) == null;
-        }
-
-        private void HandleCardTargetSquareClick(Position clickedPos)
-        {
-            if (_heldCard == null) return;
-
-            if (!_cardHighlightSquares.Contains(clickedPos))
-            {
-                var p = _board.GetPieceAt(clickedPos);
-                if (p != null && p.Color == _playerColor && _cardFirstTargetPos != null)
-                {
-                    BeginCardTargetSelection(_heldCard);
-                }
-                return;
-            }
-
-            switch (_heldCard.Effect)
-            {
-                case TacticalCardEffect.InstantQueen:
-                    _board.SetPieceAt(clickedPos, new Queen(_playerColor, clickedPos));
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Phong Hậu Tức Thì]: Tốt thăng cấp thành Hậu!");
-                    break;
-
-                case TacticalCardEffect.PromoteToRook:
-                    _board.SetPieceAt(clickedPos, new Rook(_playerColor, clickedPos));
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Thăng Cấp Chiến Xa]: Tốt thăng cấp thành Xe!");
-                    break;
-
-                case TacticalCardEffect.SmiteEnemyPawn:
-                    _capturedByPlayer.Add(PieceType.Pawn);
-                    _board.SetPieceAt(clickedPos, null!);
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Tia Chớp Tiêu Diệt]: Tiêu diệt 1 Tốt đối thủ!");
-                    break;
-
-                case TacticalCardEffect.SnipeMajorMinor:
-                case TacticalCardEffect.MeteorStrike:
-                    {
-                        var victim = _board.GetPieceAt(clickedPos);
-                        if (victim != null) _capturedByPlayer.Add(victim.Type);
-                        _board.SetPieceAt(clickedPos, null!);
-                        ConsumeHeldCardAndFinishEffect($"Kích hoạt [{_heldCard.Name}]: Tiêu diệt quân mục tiêu!");
-                        break;
-                    }
-
-                case TacticalCardEffect.AdjacentStrike:
-                    _capturedByPlayer.Add(PieceType.Pawn);
-                    _board.SetPieceAt(clickedPos, null!);
-                    ConsumeHeldCardAndFinishEffect("Kích hoạt [Xung Kích Cận Chiến]: Tiêu diệt Tốt áp sát!");
-                    break;
-
-                case TacticalCardEffect.RetreatMinorPiece:
-                    {
-                        var piece = _board.GetPieceAt(clickedPos);
-                        int homeRow = _playerColor == PieceColor.White ? 7 : 0;
-                        int[] colOrder = { 1, 2, 5, 6, 0, 3, 4, 7 };
-                        foreach (int c in colOrder)
-                        {
-                            var homePos = new Position(homeRow, c);
-                            if (_board.GetPieceAt(homePos) == null && piece != null)
-                            {
-                                _board.SetPieceAt(clickedPos, null!);
-                                _board.SetPieceAt(homePos, ClonePieceAt(piece, homePos));
-                                break;
-                            }
-                        }
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Tái Triển Khai]: Rút quân về tuyến sau an toàn!");
-                        break;
-                    }
-
-                case TacticalCardEffect.RoyalSwitch:
-                    {
-                        var kingPos = FindKingPosition(_playerColor);
-                        if (kingPos != null)
-                        {
-                            var king = _board.GetPieceAt(kingPos);
-                            var rook = _board.GetPieceAt(clickedPos);
-                            if (king != null && rook != null)
-                            {
-                                _board.SetPieceAt(kingPos, ClonePieceAt(rook, kingPos));
-                                _board.SetPieceAt(clickedPos, ClonePieceAt(king, clickedPos));
-                            }
-                        }
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Dịch Chuyển Hoàng Gia]: Hoán đổi Vua và Xe!");
-                        break;
-                    }
-
-                case TacticalCardEffect.PawnSprint:
-                    {
-                        var (r, c) = ResolveCoords(clickedPos);
-                        int dir = _playerColor == PieceColor.White ? -1 : 1;
-                        var dest = new Position(r + dir * 2, c);
-                        _board.SetPieceAt(clickedPos, null!);
-                        _board.SetPieceAt(dest, new Pawn(_playerColor, dest));
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Bước Nhảy Linh Hoạt]: Tốt tiến thẳng 2 ô!");
-                        break;
-                    }
-
-                case TacticalCardEffect.AllySwap:
-                    if (_cardFirstTargetPos == null)
-                    {
-                        _cardFirstTargetPos = clickedPos;
-                        _cardHighlightSquares.Remove(clickedPos);
-                        UpdateTurnStatusPanel("⇄ HOÁN ĐỔI VỊ TRÍ", "Chọn quân đồng minh thứ 2 để đổi chỗ");
-                        CapNhatGiaoDienBanCo();
-                    }
-                    else
-                    {
-                        var p1 = _board.GetPieceAt(_cardFirstTargetPos);
-                        var p2 = _board.GetPieceAt(clickedPos);
-                        if (p1 != null && p2 != null)
-                        {
-                            _board.SetPieceAt(_cardFirstTargetPos, ClonePieceAt(p2, _cardFirstTargetPos));
-                            _board.SetPieceAt(clickedPos, ClonePieceAt(p1, clickedPos));
-                        }
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Hoán Đổi Vị Trí]: Đổi chỗ 2 quân đồng minh!");
-                    }
-                    break;
-
-                case TacticalCardEffect.KnightLeap:
-                    if (_cardFirstTargetPos == null)
-                    {
-                        _cardFirstTargetPos = clickedPos;
-                        _cardHighlightSquares.Clear();
-                        var (r, c) = ResolveCoords(clickedPos);
-                        int[,] jumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
-                        for (int i = 0; i < 8; i++)
-                        {
-                            int nr = r + jumps[i, 0];
-                            int nc = c + jumps[i, 1];
-                            if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
-                            var target = new Position(nr, nc);
-                            var occupant = _board.GetPieceAt(target);
-                            if (occupant == null || (occupant.Color == _opponentColor && occupant.Type != PieceType.King))
-                            {
-                                _cardHighlightSquares.Add(target);
-                            }
-                        }
-
-                        if (_cardHighlightSquares.Count == 0)
-                        {
-                            BeginCardTargetSelection(_heldCard);
-                            return;
-                        }
-
-                        UpdateTurnStatusPanel("♞ BƯỚC NHẢY KỴ SĨ", "Chọn ô đích hình chữ L để dịch chuyển quân");
-                        CapNhatGiaoDienBanCo();
-                    }
-                    else
-                    {
-                        var mover = _board.GetPieceAt(_cardFirstTargetPos);
-                        var captured = _board.GetPieceAt(clickedPos);
-                        if (captured != null && captured.Color == _opponentColor)
-                        {
-                            _capturedByPlayer.Add(captured.Type);
-                        }
-                        if (mover != null)
-                        {
-                            _board.SetPieceAt(_cardFirstTargetPos, null!);
-                            _board.SetPieceAt(clickedPos, ClonePieceAt(mover, clickedPos));
-                        }
-                        ConsumeHeldCardAndFinishEffect("Kích hoạt [Bước Nhảy Kỵ Sĩ]: Dịch chuyển quân hình chữ L!");
-                    }
-                    break;
-            }
-        }
-
-        private static ChessPiece ClonePieceAt(ChessPiece source, Position newPos) => source.Type switch
-        {
-            PieceType.Queen => new Queen(source.Color, newPos),
-            PieceType.Rook => new Rook(source.Color, newPos),
-            PieceType.Bishop => new Bishop(source.Color, newPos),
-            PieceType.Knight => new Knight(source.Color, newPos),
-            PieceType.King => new King(source.Color, newPos),
-            _ => new Pawn(source.Color, newPos)
-        };
-
-        private void ConsumeHeldCardAndFinishEffect(string statusNote)
-        {
-            var activatedCard = _heldCard;
-            string usedName = activatedCard?.Name ?? "Thẻ chiến thuật";
-            int usedTier = activatedCard?.Tier ?? 1;
-
-            _heldCard = null;
-            _isTargetingCard = false;
-            _cardFirstTargetPos = null;
-            _cardHighlightSquares.Clear();
-
-            AudioManager.PlayCapture();
-            UpdateCapturedDisplays();
-            UpdateHeldCardUI();
-
-            // Công khai thẻ bài vừa dùng cho cả đối thủ và người chơi cùng thấy
-            if (activatedCard != null)
-            {
-                ShowCardActivationBroadcast($"Bạn (Công khai cho {_opponent.DisplayName})", activatedCard, statusNote);
-            }
-            AppendSystemLog($"[📢 Bạn dùng: {usedName} (Cấp {usedTier})]");
-
-            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
-                ? FindKingPosition(_board.CurrentTurn)
-                : null;
-
-            CapNhatGiaoDienBanCo();
-            RefreshTurnBannerAfterMove();
-            UpdateTurnStatusPanel($"📢 ĐÃ CÔNG KHAI: {usedName.ToUpper()}", $"{statusNote} ({_opponent.DisplayName} đã thấy thẻ)");
-        }
-
         // ==================== TÍNH NĂNG ĐI LẠI NHIỀU LẦN TRONG ĐẤU LUYỆN ====================
         private bool CanUndoMove()
         {
             if (!_isPracticeMode || _isAiThinking) return false;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return false;
-            return _moveSnapshots.Any(s => s.MoverColor == _playerColor);
+            return _moveSnapshots.Any(s => s.MoverColor == _humanColor);
         }
 
         private void UpdateUndoButtonState()
@@ -3251,7 +3443,7 @@ namespace ChessGame.App.Views
 
             bool canUndo = CanUndoMove();
             btnUndoMove.Enabled = canUndo;
-            int playerMovesCount = _moveSnapshots.Count(s => s.MoverColor == _playerColor);
+            int playerMovesCount = _moveSnapshots.Count(s => s.MoverColor == _humanColor);
             btnUndoMove.Text = playerMovesCount > 0
                 ? $"↩ Đi lại nước trước ({playerMovesCount})"
                 : "↩ Đi lại nước trước";
@@ -3261,11 +3453,11 @@ namespace ChessGame.App.Views
         {
             if (!CanUndoMove()) return;
 
-            while (_moveSnapshots.Count > 0 && _moveSnapshots[^1].MoverColor != _playerColor)
+            while (_moveSnapshots.Count > 0 && _moveSnapshots[^1].MoverColor != _humanColor)
             {
                 _moveSnapshots.RemoveAt(_moveSnapshots.Count - 1);
             }
-            if (_moveSnapshots.Count > 0 && _moveSnapshots[^1].MoverColor == _playerColor)
+            if (_moveSnapshots.Count > 0 && _moveSnapshots[^1].MoverColor == _humanColor)
             {
                 _moveSnapshots.RemoveAt(_moveSnapshots.Count - 1);
             }
@@ -3284,12 +3476,13 @@ namespace ChessGame.App.Views
             _board = new BoardState();
             SetupInitialBoard();
 
-            _capturedByPlayer.Clear();
-            _capturedByOpponent.Clear();
+            _capturedByWhite.Clear();
+            _capturedByBlack.Clear();
             _moveNotations.Clear();
             _turnCounter = 0;
-            _playerMovesCount = 0;
-            _opponentMovesCount = 0;
+            _whiteMovesCount = 0;
+            _blackMovesCount = 0;
+            _totalPliesCount = 0;
 
             lstMoveHistory.BeginUpdate();
             lstMoveHistory.Items.Clear();
@@ -3305,17 +3498,18 @@ namespace ChessGame.App.Views
                     ?? snap.Command;
 
                 _board.ApplyMove(matchingMove);
-                if (snap.MoverColor == _playerColor)
-                    _playerMovesCount++;
+                _totalPliesCount++;
+                if (snap.MoverColor == PieceColor.White)
+                    _whiteMovesCount++;
                 else
-                    _opponentMovesCount++;
+                    _blackMovesCount++;
 
                 if (snap.CapturedType != null)
                 {
-                    if (snap.MoverColor == _playerColor)
-                        _capturedByPlayer.Add(snap.CapturedType.Value);
+                    if (snap.MoverColor == PieceColor.White)
+                        _capturedByWhite.Add(snap.CapturedType.Value);
                     else
-                        _capturedByOpponent.Add(snap.CapturedType.Value);
+                        _capturedByBlack.Add(snap.CapturedType.Value);
                 }
 
                 AppendMoveNotation(snap.MoverColor, snap.Notation);
@@ -3332,7 +3526,7 @@ namespace ChessGame.App.Views
             RefreshTurnBannerAfterMove();
             UpdateUndoButtonState();
             UpdateHeldCardUI();
-            UpdateOpponentHeldCardUI();
+            UpdateTopCardBadgeUI();
         }
 
         private void ThucHienNuocDi(MoveCommand move)
@@ -3348,32 +3542,28 @@ namespace ChessGame.App.Views
             }
             if (capturedType != null)
             {
-                if (moverColor == _playerColor)
-                    _capturedByPlayer.Add(capturedType.Value);
+                if (moverColor == PieceColor.White)
+                    _capturedByWhite.Add(capturedType.Value);
                 else
-                    _capturedByOpponent.Add(capturedType.Value);
+                    _capturedByBlack.Add(capturedType.Value);
             }
 
             string notation = BuildMoveNotation(movingPiece, move, capturedType != null);
 
             _board.ApplyMove(move);
-            if (moverColor == _playerColor)
-                _playerMovesCount++;
+            _totalPliesCount++;
+            if (moverColor == PieceColor.White)
+                _whiteMovesCount++;
             else
-                _opponentMovesCount++;
+                _blackMovesCount++;
 
             if (!_isUnlimitedTime && _incrementSeconds > 0)
             {
-                if (moverColor == _playerColor)
-                {
-                    _playerSeconds += _incrementSeconds;
-                    lblPlayerClock.Text = FormatClock(_playerSeconds);
-                }
+                if (moverColor == PieceColor.White)
+                    _whiteSeconds += _incrementSeconds;
                 else
-                {
-                    _opponentSeconds += _incrementSeconds;
-                    lblOpponentClock.Text = FormatClock(_opponentSeconds);
-                }
+                    _blackSeconds += _incrementSeconds;
+                UpdateClockLabels();
             }
 
             _lastMove = move;
@@ -3396,9 +3586,9 @@ namespace ChessGame.App.Views
             UpdateCapturedDisplays();
             UpdateUndoButtonState();
             UpdateHeldCardUI();
-            UpdateOpponentHeldCardUI();
+            UpdateTopCardBadgeUI();
 
-            if (_gameStatus == GameStatus.Checkmate || _gameStatus == GameStatus.Stalemate || _gameStatus == GameStatus.Draw)
+            if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
             {
                 _clockTimer?.Stop();
                 AudioManager.PlayGameOver();
@@ -3425,15 +3615,19 @@ namespace ChessGame.App.Views
 
             if (_gameStatus == GameStatus.Checkmate)
             {
-                bool playerWon = _board.CurrentTurn == _opponentColor;
-                string endMsg = playerWon
-                    ? $"Chiếu bí! Bạn đã giành chiến thắng trước {_opponent.DisplayName}."
-                    : $"Chiếu bí! {_opponent.DisplayName} đã giành chiến thắng.";
-                FinishMatchAndReturn(endMsg, playerWon: playerWon, isResignation: false);
+                PieceColor winnerSide = _board.CurrentTurn == PieceColor.White ? PieceColor.Black : PieceColor.White;
+                string winnerName = GetPlayerName(winnerSide);
+                ConcludeMatch(
+                    winnerSide: winnerSide,
+                    reason: $"Chiếu bí! {winnerName} ({GetSideVietnamese(winnerSide)}) giành chiến thắng.",
+                    isDraw: false);
             }
-            else if (_gameStatus == GameStatus.Stalemate || _gameStatus == GameStatus.Draw)
+            else if (_gameStatus is GameStatus.Stalemate or GameStatus.Draw)
             {
-                FinishMatchAndReturn("Trận đấu kết thúc với tỷ số hòa!", playerWon: false, isResignation: false, isDraw: true);
+                ConcludeMatch(
+                    winnerSide: null,
+                    reason: "Trận đấu kết thúc với tỷ số hòa!",
+                    isDraw: true);
             }
         }
 
@@ -3525,24 +3719,22 @@ namespace ChessGame.App.Views
 
         private void UpdateCapturedDisplays()
         {
-            int playerScore = _capturedByPlayer.Sum(GetPiecePoint);
-            int opponentScore = _capturedByOpponent.Sum(GetPiecePoint);
+            int whiteScore = _capturedByWhite.Sum(GetPiecePoint);
+            int blackScore = _capturedByBlack.Sum(GetPiecePoint);
 
-            string playerDiff = playerScore > opponentScore ? $"  (+{playerScore - opponentScore})" : string.Empty;
-            string opponentDiff = opponentScore > playerScore ? $"  (+{opponentScore - playerScore})" : string.Empty;
+            string whiteDiff = whiteScore > blackScore ? $"  (+{whiteScore - blackScore})" : string.Empty;
+            string blackDiff = blackScore > whiteScore ? $"  (+{blackScore - whiteScore})" : string.Empty;
 
-            var currentUser = LoginView.CurrentAccount;
-            int myElo = currentUser?.Elo ?? 1000;
-            string basePlayerSub = currentUser != null ? $"@{currentUser.Username} • {myElo} Elo" : $"{myElo} Elo";
-            string baseOpponentSub = $"{_opponent.Handle} • {_opponent.Elo} Elo";
+            string whiteText = _capturedByWhite.Count > 0
+                ? $"Đã ăn: {FormatCapturedIcons(_capturedByWhite, isBlackVictim: true)}{whiteDiff}"
+                : GetSideVietnamese(PieceColor.White);
 
-            lblPlayerCaptured.Text = _capturedByPlayer.Count > 0
-                ? $"Đã ăn: {FormatCapturedIcons(_capturedByPlayer, isBlackVictim: _opponentColor == PieceColor.Black)}{playerDiff}"
-                : basePlayerSub;
+            string blackText = _capturedByBlack.Count > 0
+                ? $"Đã ăn: {FormatCapturedIcons(_capturedByBlack, isBlackVictim: false)}{blackDiff}"
+                : GetSideVietnamese(PieceColor.Black);
 
-            lblOpponentCaptured.Text = _capturedByOpponent.Count > 0
-                ? $"Đã ăn: {FormatCapturedIcons(_capturedByOpponent, isBlackVictim: _playerColor == PieceColor.Black)}{opponentDiff}"
-                : baseOpponentSub;
+            lblBottomPlayerSub.Text = BottomStripColor == PieceColor.White ? whiteText : blackText;
+            lblTopPlayerSub.Text = TopStripColor == PieceColor.White ? whiteText : blackText;
         }
 
         private static int GetPiecePoint(PieceType type) => type switch
@@ -3577,37 +3769,38 @@ namespace ChessGame.App.Views
         {
             if (_gameStatus == GameStatus.Checkmate)
             {
-                bool playerWon = _board.CurrentTurn == _opponentColor;
+                PieceColor winnerSide = _board.CurrentTurn == PieceColor.White ? PieceColor.Black : PieceColor.White;
+                string winnerName = GetPlayerName(winnerSide);
                 UpdateTurnStatusPanel(
-                    playerWon ? "🏆 CHIẾU BÍ! BẠN THẮNG" : "✖ CHIẾU BÍ! BẠN THUA",
-                    playerWon ? "Chúc mừng chiến thắng của bạn!" : $"Vua {GetSideVietnamese(_playerColor)} không còn nước thoát."
+                    $"🏆 {winnerName.ToUpper()} CHIẾU BÍ!",
+                    $"{GetSideVietnamese(winnerSide)} đã giành chiến thắng!"
                 );
             }
-            else if (_gameStatus == GameStatus.Stalemate || _gameStatus == GameStatus.Draw)
+            else if (_gameStatus is GameStatus.Stalemate or GameStatus.Draw)
             {
                 UpdateTurnStatusPanel("🤝 TRẬN ĐẤU HÒA", "Hai bên bất phân thắng bại.");
             }
             else if (_gameStatus == GameStatus.Check)
             {
-                bool playerChecked = _board.CurrentTurn == _playerColor;
+                PieceColor checkedSide = _board.CurrentTurn;
                 UpdateTurnStatusPanel(
-                    playerChecked ? "⚠ BẠN ĐANG BỊ CHIẾU!" : "⚡ CHIẾU TƯỚNG ĐỐI THỦ!",
-                    playerChecked ? "Hãy bảo vệ Vua ngay lập tức." : "Đối thủ đang tìm nước thoát chiếu."
+                    $"⚠ {GetPlayerName(checkedSide).ToUpper()} ĐANG BỊ CHIẾU!",
+                    $"Hãy bảo vệ Vua {GetSideVietnamese(checkedSide)} ngay lập tức."
                 );
-            }
-            else if (_board.CurrentTurn == _playerColor)
-            {
-                UpdateTurnStatusPanel($"●  LƯỢT CỦA BẠN ({GetSideVietnamese(_playerColor).ToUpper()})", "Chọn quân cờ để thực hiện nước đi");
             }
             else
             {
-                UpdateTurnStatusPanel($"⏳ LƯỢT CỦA {_opponent.DisplayName.ToUpper()}", "Đang chờ đối thủ đi quân...");
+                PieceColor turnSide = _board.CurrentTurn;
+                UpdateTurnStatusPanel(
+                    $"●  LƯỢT {GetPlayerName(turnSide).ToUpper()} ({GetSideVietnamese(turnSide).ToUpper()})",
+                    $"Chọn quân cờ {GetSideVietnamese(turnSide)} để thực hiện nước đi"
+                );
             }
 
-            pnlPlayerCard.Invalidate();
-            pnlOpponentCard.Invalidate();
-            lblPlayerClock.Invalidate();
-            lblOpponentClock.Invalidate();
+            pnlBottomPlayerCard.Invalidate();
+            pnlTopPlayerCard.Invalidate();
+            lblBottomPlayerClock.Invalidate();
+            lblTopPlayerClock.Invalidate();
             pnlTurnBanner.Invalidate();
         }
 
@@ -3616,7 +3809,7 @@ namespace ChessGame.App.Views
             lblTurnStatus.Text = title;
             lblTurnSub.Text = sub;
 
-            if (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
+            if (_gameStatus is GameStatus.Check or GameStatus.Checkmate)
             {
                 lblTurnStatus.ForeColor = Color.FromArgb(195, 50, 50);
             }
@@ -3631,13 +3824,13 @@ namespace ChessGame.App.Views
         {
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
-            string resignNote = _isRankedMatch
-                ? "Bạn có chắc chắn muốn đầu hàng ván Đấu Rank này không?\n(Thua do đầu hàng sẽ KHÔNG được cộng điểm Uy tín và bị trừ 15 điểm Elo.)"
-                : "Bạn có chắc chắn muốn đầu hàng ván đấu này không?\n(Thua do đầu hàng sẽ KHÔNG được cộng điểm Uy tín.)";
+            PieceColor resigningSide = _isLocalPvP ? _board.CurrentTurn : _humanColor;
+            PieceColor winnerSide = resigningSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            string resignerName = GetPlayerName(resigningSide);
 
             bool confirmed = ShowGameDialog(
                 title: "Xác nhận đầu hàng",
-                message: resignNote,
+                message: $"{resignerName} ({GetSideVietnamese(resigningSide)}) có chắc chắn muốn đầu hàng ván đấu này không?",
                 isConfirm: true,
                 confirmText: "Đầu hàng",
                 cancelText: "Tiếp tục chơi",
@@ -3648,202 +3841,119 @@ namespace ChessGame.App.Views
             _gameStatus = GameStatus.Checkmate;
             _clockTimer?.Stop();
             AudioManager.PlayGameOver();
-            UpdateTurnStatusPanel("⚑ BẠN ĐÃ ĐẦU HÀNG", $"{_opponent.DisplayName} giành chiến thắng ván đấu.");
-            pnlPlayerCard.Invalidate();
-            pnlOpponentCard.Invalidate();
+            UpdateTurnStatusPanel($"⚑ {resignerName.ToUpper()} ĐÃ ĐẦU HÀNG", $"{GetPlayerName(winnerSide)} giành chiến thắng ván đấu.");
+            pnlBottomPlayerCard.Invalidate();
+            pnlTopPlayerCard.Invalidate();
 
-            FinishMatchAndReturn(
-                $"Bạn đã đầu hàng. {_opponent.DisplayName} giành chiến thắng ván đấu.",
-                playerWon: false,
-                isResignation: true);
+            ConcludeMatch(
+                winnerSide: winnerSide,
+                reason: $"{resignerName} đã đầu hàng. {GetPlayerName(winnerSide)} giành chiến thắng.",
+                isDraw: false);
         }
 
         private void ConfirmAndLeaveMatch()
         {
             if (_gameStatus is GameStatus.Playing or GameStatus.Check)
             {
-                if (_isPracticeMode)
-                {
-                    bool confirmedPractice = ShowGameDialog(
-                        title: "Rời trận Đấu Luyện",
-                        message: "Bạn đang trong chế độ Đấu Luyện nên rời trận lúc này sẽ KHÔNG bị trừ điểm Uy tín.\n\nBạn có muốn quay lại màn hình chọn cấp độ AI không?",
-                        isConfirm: true,
-                        confirmText: "Rời trận",
-                        cancelText: "Tiếp tục luyện",
-                        isDanger: false
-                    );
-
-                    if (!confirmedPractice) return;
-                    ExitRoomToPreviousView();
-                    return;
-                }
-
-                int currentRep = CasualRoomView.GetEffectiveReputation();
-                int nextRep = Math.Max(0, currentRep - 5);
-
-                string rankedWarning = _isRankedMatch
-                    ? $"Ván Đấu Rank vẫn đang diễn ra! Nếu rời trận giữa chừng, bạn sẽ bị xử thua, trừ 5 điểm Uy tín ({currentRep} → {nextRep}/100) và trừ 15 điểm Elo.\n\nBạn có chắc chắn muốn rời trận không?"
-                    : $"Ván đấu vẫn đang diễn ra! Nếu rời trận ngay lúc này, bạn sẽ bị xử thua và trừ 5 điểm Uy tín ({currentRep} → {nextRep}/100).\n\nBạn có chắc chắn muốn rời trận không?";
-
                 bool confirmed = ShowGameDialog(
-                    title: "Cảnh báo rời trận giữa chừng",
-                    message: rankedWarning,
+                    title: "Rời khỏi trận đấu",
+                    message: "Ván đấu vẫn đang diễn ra. Bạn có chắc chắn muốn thoát khỏi bàn cờ không?",
                     isConfirm: true,
-                    confirmText: "Rời trận (-5 Uy tín)",
+                    confirmText: "Rời trận",
                     cancelText: "Ở lại trận",
-                    isDanger: true
+                    isDanger: false
                 );
 
                 if (!confirmed) return;
-
-                CasualRoomView.DeductReputation(5);
-                if (_isRankedMatch)
-                {
-                    ApplyEloDelta(-15);
-                }
-                lblMatchBadge.Text = $"✦ Uy tín: {CasualRoomView.GetEffectiveReputation()}/100   •   ● {_timeControl}";
             }
 
             ExitRoomToPreviousView();
         }
 
-        private void FinishMatchAndReturn(string resultMessage, bool playerWon = false, bool isResignation = false, bool isDraw = false)
+        private void ConcludeMatch(PieceColor? winnerSide, string reason, bool isDraw)
         {
+            _clockTimer?.Stop();
+
             if (_isPracticeMode && _practiceLevel > 0)
             {
+                bool playerWon = !isDraw && winnerSide == _humanColor;
                 BotSelectionView.RecordPracticeMatchResult(_practiceLevel, playerWon, _undoUsedCount);
             }
 
-            int repDelta = 0;
-            if (playerWon)
-                repDelta = 2;
-            else if (!isResignation)
-                repDelta = 1;
+            PieceColor leftSide = _isLocalPvP ? PieceColor.White : _humanColor;
+            PieceColor rightSide = leftSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
-            int beforeRep = CasualRoomView.GetEffectiveReputation();
-            int afterRep = beforeRep;
-            if (repDelta > 0)
-            {
-                afterRep = AdjustReputationAndPersist(repDelta);
-                if (lblMatchBadge != null && !lblMatchBadge.IsDisposed)
-                {
-                    lblMatchBadge.Text = $"✦ Uy tín: {afterRep}/100   •   ● {_timeControl}";
-                }
-            }
+            MatchResultType outcome;
+            if (isDraw || winnerSide == null)
+                outcome = MatchResultType.Draw;
+            else if (winnerSide == leftSide)
+                outcome = MatchResultType.Victory;
+            else
+                outcome = MatchResultType.Defeat;
 
-            int eloDelta = 0;
-            int updatedElo = LoginView.CurrentAccount?.Elo ?? 1000;
-            if (_isRankedMatch && !isDraw)
-            {
-                eloDelta = playerWon ? 18 : -15;
-                updatedElo = ApplyEloDelta(eloDelta);
-            }
+            int leftMoves = leftSide == PieceColor.White ? _whiteMovesCount : _blackMovesCount;
+            int rightMoves = rightSide == PieceColor.White ? _whiteMovesCount : _blackMovesCount;
 
-            var summaryLines = new List<string> { resultMessage };
-            if (repDelta > 0)
-                summaryLines.Add($"✦ Uy tín: +{repDelta} điểm ({beforeRep} → {afterRep}/100)");
-            else if (isResignation)
-                summaryLines.Add($"✦ Uy tín: +0 điểm (Thua do đầu hàng không được cộng uy tín — {afterRep}/100)");
+            int leftScore = (leftSide == PieceColor.White ? _capturedByWhite : _capturedByBlack).Sum(GetPiecePoint);
+            int rightScore = (rightSide == PieceColor.White ? _capturedByWhite : _capturedByBlack).Sum(GetPiecePoint);
 
-            if (_isRankedMatch && eloDelta != 0)
-            {
-                string sign = eloDelta > 0 ? "+" : "";
-                summaryLines.Add($"♛ Điểm Rank: {sign}{eloDelta} Elo (Hiện tại: {updatedElo} Elo)");
-            }
+            string leftAcc = $"{Math.Clamp(72 + Math.Max(0, leftScore - rightScore) * 2 + (outcome == MatchResultType.Victory ? 8 : 0), 65, 97)}.{Random.Shared.Next(1, 9)}%";
+            string rightAcc = $"{Math.Clamp(72 + Math.Max(0, rightScore - leftScore) * 2 + (outcome == MatchResultType.Defeat ? 8 : 0), 65, 97)}.{Random.Shared.Next(1, 9)}%";
 
-            ShowGameDialog(
-                title: "Kết thúc trận đấu",
-                message: string.Join("\n", summaryLines),
-                isConfirm: false,
-                confirmText: "OK"
+            string remainingTimeText = _isUnlimitedTime
+                ? "Không giới hạn"
+                : $"{FormatClock(_whiteSeconds)} (Trắng) / {FormatClock(_blackSeconds)} (Đen)";
+
+            int matDiff = _capturedByWhite.Sum(GetPiecePoint) - _capturedByBlack.Sum(GetPiecePoint);
+            string evalText = isDraw
+                ? "0.00 (Thế cân bằng)"
+                : (matDiff >= 0 ? $"+{matDiff}.0 (Ưu thế Trắng)" : $"{matDiff}.0 (Ưu thế Đen)");
+
+            var summary = new MatchResultSummary(
+                Outcome: outcome,
+                ModeTitle: _roomHeaderTitle,
+                ReasonSubtitle: reason,
+                PlayerName: GetPlayerName(leftSide),
+                PlayerSideSubtitle: $"Cầm {GetSideVietnamese(leftSide)}",
+                PlayerMovesCount: leftMoves,
+                PlayerAccuracy: leftAcc,
+                OpponentName: GetPlayerName(rightSide),
+                OpponentSideSubtitle: $"Cầm {GetSideVietnamese(rightSide)}",
+                OpponentMovesCount: rightMoves,
+                OpponentAccuracy: rightAcc,
+                HighlightMovesText: $"{_totalPliesCount} nước tổng • Hơn {Math.Abs(matDiff)} điểm quân",
+                RemainingTimeText: remainingTimeText,
+                EvalSummaryText: evalText,
+                TotalMoves: _turnCounter,
+                IsLocalPvP: _isLocalPvP
             );
 
-            ExitRoomToPreviousView();
-        }
+            using var resultForm = new GameResultForm(summary);
+            var owner = this.FindForm();
+            if (owner != null)
+                resultForm.ShowDialog(owner);
+            else
+                resultForm.ShowDialog();
 
-        private static int AdjustReputationAndPersist(int delta)
-        {
-            lock (StatsStorageLock)
+            switch (resultForm.SelectedAction)
             {
-                var account = LoginView.CurrentAccount;
-                string key = string.IsNullOrWhiteSpace(account?.Username)
-                    ? "guest"
-                    : account.Username.Trim().ToLowerInvariant();
+                case PostMatchAction.Rematch:
+                    _clockTimer?.Stop();
+                    _broadcastTimer?.Stop();
+                    if (this.FindForm() is Form1 rematchForm)
+                    {
+                        rematchForm.NavigateTo(new GameView(_config));
+                    }
+                    break;
 
-                Dictionary<string, int> map;
-                try
-                {
-                    map = File.Exists(ReputationFilePath)
-                        ? (JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(ReputationFilePath))
-                           ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase))
-                        : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                }
-                catch
-                {
-                    map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                }
+                case PostMatchAction.AnalyzeMatch:
+                    // Giữ nguyên bàn cờ cuối trận để hai bên xem lại thế cờ; bấm "Rời trận đấu" khi xong
+                    UpdateTurnStatusPanel("🔍 CHẾ ĐỘ XEM LẠI THẾ CỜ", "Bấm 'Rời trận đấu' ở góc dưới khi hoàn tất.");
+                    break;
 
-                int current = map.TryGetValue(key, out int saved)
-                    ? saved
-                    : CasualRoomView.GetEffectiveReputation();
-
-                int updated = Math.Clamp(current + delta, 0, 100);
-                map[key] = updated;
-
-                try
-                {
-                    string? dir = Path.GetDirectoryName(ReputationFilePath);
-                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                    File.WriteAllText(ReputationFilePath, JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true }));
-                }
-                catch
-                {
-                }
-
-                if (account != null)
-                {
-                    account.Reputation = updated;
-                    PersistAccountRecordToDisk(account);
-                }
-
-                return updated;
-            }
-        }
-
-        private static int ApplyEloDelta(int delta)
-        {
-            lock (StatsStorageLock)
-            {
-                var account = LoginView.CurrentAccount;
-                if (account == null) return Math.Max(0, 1000 + delta);
-
-                account.Elo = Math.Max(0, account.Elo + delta);
-                PersistAccountRecordToDisk(account);
-                return account.Elo;
-            }
-        }
-
-        private static void PersistAccountRecordToDisk(UserAccountRecord updatedAccount)
-        {
-            try
-            {
-                string accountsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "accounts.json");
-                if (!File.Exists(accountsPath)) return;
-
-                var list = JsonSerializer.Deserialize<List<UserAccountRecord>>(File.ReadAllText(accountsPath));
-                if (list == null) return;
-
-                var match = list.FirstOrDefault(a =>
-                    a.Username.Equals(updatedAccount.Username, StringComparison.OrdinalIgnoreCase));
-                if (match != null)
-                {
-                    match.Elo = updatedAccount.Elo;
-                    match.Reputation = updatedAccount.Reputation;
-                    File.WriteAllText(accountsPath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }));
-                }
-            }
-            catch
-            {
+                default:
+                    ExitRoomToPreviousView();
+                    break;
             }
         }
 
@@ -3853,10 +3963,12 @@ namespace ChessGame.App.Views
             _broadcastTimer?.Stop();
             if (this.FindForm() is Form1 mainForm)
             {
-                if (_isPracticeMode)
+                if (_config.Mode == GameMode.PracticeVsBot)
                     mainForm.NavigateTo(new BotSelectionView());
-                else if (_returnToCasualRoom)
-                    mainForm.NavigateTo(new CasualRoomView());
+                else if (_config.Mode is GameMode.ArcadeQuickBot or GameMode.ArcadeLocalRoom)
+                    mainForm.NavigateTo(new CasualRoomView(isArcadeMode: true));
+                else if (_config.Mode == GameMode.StandardLocalPvP)
+                    mainForm.NavigateTo(new CasualRoomView(isArcadeMode: false));
                 else
                     mainForm.NavigateTo(new LobbyView());
             }
@@ -4111,23 +4223,23 @@ namespace ChessGame.App.Views
             int leftStartY = Math.Max(0, (arenaH - totalLeftH) / 2);
             int leftStartX = Math.Max(0, (leftAreaW - frameSide) / 2);
 
-            // 1. Thẻ đối thủ trên cùng
-            pnlOpponentCard.Bounds = new Rectangle(leftStartX, leftStartY, frameSide, stripH);
-            lblOpponentClock.Location = new Point(frameSide - lblOpponentClock.Width - 12, (stripH - lblOpponentClock.Height) / 2);
+            // 1. Thẻ người chơi phía trên
+            pnlTopPlayerCard.Bounds = new Rectangle(leftStartX, leftStartY, frameSide, stripH);
+            lblTopPlayerClock.Location = new Point(frameSide - lblTopPlayerClock.Width - 12, (stripH - lblTopPlayerClock.Height) / 2);
 
-            int rightEdgeForOpponentText = lblOpponentClock.Left;
-            if (lblOpponentCardBadge != null)
+            int rightEdgeForTopText = lblTopPlayerClock.Left;
+            if (lblTopPlayerCardBadge != null)
             {
-                lblOpponentCardBadge.Location = new Point(
-                    lblOpponentClock.Left - lblOpponentCardBadge.Width - 8,
-                    (stripH - lblOpponentCardBadge.Height) / 2);
-                rightEdgeForOpponentText = lblOpponentCardBadge.Left;
+                lblTopPlayerCardBadge.Location = new Point(
+                    lblTopPlayerClock.Left - lblTopPlayerCardBadge.Width - 8,
+                    (stripH - lblTopPlayerCardBadge.Height) / 2);
+                rightEdgeForTopText = lblTopPlayerCardBadge.Left;
             }
-            lblOpponentName.Width = Math.Max(120, rightEdgeForOpponentText - 70);
-            lblOpponentCaptured.Width = Math.Max(120, rightEdgeForOpponentText - 70);
+            lblTopPlayerName.Width = Math.Max(120, rightEdgeForTopText - 70);
+            lblTopPlayerSub.Width = Math.Max(120, rightEdgeForTopText - 70);
 
             // 2. Khung bàn cờ ở giữa
-            pnlBoardFrame.Bounds = new Rectangle(leftStartX, pnlOpponentCard.Bottom + stripGap, frameSide, frameSide);
+            pnlBoardFrame.Bounds = new Rectangle(leftStartX, pnlTopPlayerCard.Bottom + stripGap, frameSide, frameSide);
             pnlBoardGrid.Bounds = new Rectangle(framePad, framePad, boardSide, boardSide);
 
             if (pnlCardBroadcast != null && lblBroadcastHeader != null && lblBroadcastCardTitle != null && lblBroadcastDetail != null)
@@ -4149,11 +4261,11 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // 3. Thẻ người chơi dưới cùng
-            pnlPlayerCard.Bounds = new Rectangle(leftStartX, pnlBoardFrame.Bottom + stripGap, frameSide, stripH);
-            lblPlayerClock.Location = new Point(frameSide - lblPlayerClock.Width - 12, (stripH - lblPlayerClock.Height) / 2);
-            lblPlayerName.Width = lblPlayerClock.Left - 72;
-            lblPlayerCaptured.Width = lblPlayerClock.Left - 72;
+            // 3. Thẻ người chơi phía dưới
+            pnlBottomPlayerCard.Bounds = new Rectangle(leftStartX, pnlBoardFrame.Bottom + stripGap, frameSide, stripH);
+            lblBottomPlayerClock.Location = new Point(frameSide - lblBottomPlayerClock.Width - 12, (stripH - lblBottomPlayerClock.Height) / 2);
+            lblBottomPlayerName.Width = lblBottomPlayerClock.Left - 72;
+            lblBottomPlayerSub.Width = lblBottomPlayerClock.Left - 72;
 
             // 4. Bảng điều khiển bên phải
             int sideX = leftStartX + frameSide + colGap;
@@ -4177,31 +4289,34 @@ namespace ChessGame.App.Views
             btnFlipBoard.Bounds = new Rectangle(18, row1Y, halfBtnW, 38);
             btnSound.Bounds = new Rectangle(18 + halfBtnW + btnGap, row1Y, sideInnerW - halfBtnW - btnGap, 38);
 
-            int topOfControlsY;
+            int topOfControlsY = row1Y;
             if (btnUndoMove != null)
             {
-                int undoY = row1Y - btnGap - 38;
-                int hintY = undoY - btnGap - 40;
+                int undoY = topOfControlsY - btnGap - 38;
                 btnUndoMove.Bounds = new Rectangle(18, undoY, sideInnerW, 38);
+                topOfControlsY = undoY;
+            }
+
+            if (btnHint.Visible)
+            {
+                int hintY = topOfControlsY - btnGap - 40;
                 btnHint.Bounds = new Rectangle(18, hintY, sideInnerW, 40);
                 topOfControlsY = hintY;
             }
-            else if (pnlHeldCardBox != null)
+
+            if (pnlHeldCardBox != null)
             {
-                int hintY = row1Y - btnGap - 40;
-                int cardBoxY = hintY - btnGap - 92;
-                btnHint.Bounds = new Rectangle(18, hintY, sideInnerW, 40);
-                pnlHeldCardBox.Bounds = new Rectangle(18, cardBoxY, sideInnerW, 92);
-                if (lblHeldCardTier != null) lblHeldCardTier.Width = sideInnerW - 22;
-                if (lblHeldCardName != null) lblHeldCardName.Width = sideInnerW - 22;
-                if (btnUseHeldCard != null) btnUseHeldCard.Width = sideInnerW - 22;
+                int cardBoxY = topOfControlsY - btnGap - 104;
+                pnlHeldCardBox.Bounds = new Rectangle(18, cardBoxY, sideInnerW, 104);
+                if (btnToggleCardPrivacy != null)
+                    btnToggleCardPrivacy.Location = new Point(sideInnerW - 90, 6);
+                if (lblHeldCardTier != null)
+                    lblHeldCardTier.Width = sideInnerW - 106;
+                if (lblHeldCardName != null)
+                    lblHeldCardName.Width = sideInnerW - 24;
+                if (btnUseHeldCard != null)
+                    btnUseHeldCard.Width = sideInnerW - 24;
                 topOfControlsY = cardBoxY;
-            }
-            else
-            {
-                int hintY = row1Y - btnGap - 40;
-                btnHint.Bounds = new Rectangle(18, hintY, sideInnerW, 40);
-                topOfControlsY = hintY;
             }
 
             int historyTop = 128;
