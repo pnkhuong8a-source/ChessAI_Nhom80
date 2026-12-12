@@ -83,8 +83,14 @@ namespace ChessGame.Core.Rules
                 }
 
                 // 3. Luật Nhập thành (Castling)
-                if (piece.Type == PieceType.King && !piece.HasMoved && !IsKingInCheck(board, color))
-                {
+                // Vua phải đứng đúng ô xuất phát: hàng cuối của mình, cột e (cột 4)
+                int homeRow = (color == PieceColor.White) ? 7 : 0;
+                if (piece.Type == PieceType.King && !piece.HasMoved &&
+                    piece.CurrentPosition.Row == homeRow &&
+                    piece.CurrentPosition.Col == 4 &&
+                    !IsKingInCheck(board, color))
+               
+                    {
                     int row = piece.CurrentPosition.Row;
                     // Nhập thành gần (cánh Vua: cột 4 -> 6, Xe ở cột 7)
                     var kingRook = board.GetPieceAt(new Position(row, 7));

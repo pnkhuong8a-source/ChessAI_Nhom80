@@ -164,12 +164,21 @@ namespace ChessGame.Tests
             Assert.True(player.CanPlayCasual());
         }
 
+
         [Fact]
         public void Test14_Matchmaking_PityBotTriggersAfterFiveConsecutiveLosses()
         {
             var player = new PlayerProfile { Elo = 1400, ConsecutiveLosses = 6 };
             int botLevel = MatchmakingAndRatingService.SelectBotLevelForRanked(player);
             Assert.Equal(1, botLevel);
+        }
+        [Fact]
+        public void Test25_Castling_NotAllowed_WhenKingNotOnEFile()
+        {
+            // Vua Trắng ở d1, Xe ở h1: không được nhập thành
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/3K3R");
+            var validMoves = board.GetAllValidMoves(PieceColor.White);
+            Assert.DoesNotContain(validMoves, m => m.IsCastling);
         }
     }
 }
