@@ -56,6 +56,17 @@ namespace ChessGame.Core.AI
             return bestMove;
         }
 
+        /// <summary>
+        /// Chấm điểm 1 nước đi cụ thể theo góc nhìn của aiColor (càng lớn càng tốt cho aiColor)
+        /// </summary>
+        public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2)
+        {
+            board.ApplyMove(move);
+            int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White);
+            board.UndoMove(move);
+            return aiColor == PieceColor.White ? score : -score;
+        }
+
         private int Minimax(BoardState board, int depth, int alpha, int beta, bool isMaximizing)
         {
             PieceColor currentTurn = isMaximizing ? PieceColor.White : PieceColor.Black;

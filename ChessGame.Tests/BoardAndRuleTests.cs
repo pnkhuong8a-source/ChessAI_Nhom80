@@ -175,5 +175,14 @@ namespace ChessGame.Tests
             var validMoves = board.GetAllValidMoves(PieceColor.White);
             Assert.DoesNotContain(validMoves, m => m.IsCastling);
         }
+
+        [Fact]
+        public void Test26_ValidMoves_NeverCaptureEnemyKing()
+        {
+            // Vua Trắng e1 đang bị Xe Đen e8 chiếu, nhưng vẫn đến lượt Đen (thẻ Lượt Đi Kép)
+            var board = PieceFactory.CreateBoardFromFen("4r1k1/5ppp/8/8/8/8/PPP2PPP/4K2R");
+            var blackMoves = board.GetAllValidMoves(PieceColor.Black);
+            Assert.DoesNotContain(blackMoves, m => board.GetPieceAt(m.To)?.Type == PieceType.King);
+        }
     }
 }

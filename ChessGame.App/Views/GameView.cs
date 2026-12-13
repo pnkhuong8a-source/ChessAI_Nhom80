@@ -1722,7 +1722,7 @@ namespace ChessGame.App.Views
             if (_moveSnapshots.Count < 6 && _gameStatus == GameStatus.Playing)
             {
                 var openingMove = PickVariedOpeningMove(validMoves, skillTier);
-                if (openingMove != null)
+                if (openingMove != null && (skillTier < 3 || IsOpeningMoveSafe(openingMove)))
                     return openingMove;
             }
 
@@ -1790,6 +1790,18 @@ namespace ChessGame.App.Views
             }
 
             return scoredMoves[0].Move;
+        }
+
+        private bool IsOpeningMoveSafe(MoveCommand bookMove)
+        {
+            var best = _aiSolver.FindBestMove(_board, _botColor, depth: 2);
+            if (best == null) return true;
+
+            int bookScore = _aiSolver.ScoreMove(_board, bookMove, _botColor, depth: 2);
+            int bestScore = _aiSolver.ScoreMove(_board, best, _botColor, depth: 2);
+
+            // Cho phép nước sổ kém nước tốt nhất tối đa 60 điểm (khoảng 0,6 Tốt)
+            return bestScore - bookScore <= 60;
         }
 
         private MoveCommand? PickVariedOpeningMove(List<MoveCommand> validMoves, int skillTier)

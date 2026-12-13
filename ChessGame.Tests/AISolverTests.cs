@@ -196,5 +196,22 @@ namespace ChessGame.Tests
 
             Assert.Equal(before, board.TrackedPositionCount);
         }
+        // Test 12: ScoreMove phải phạt nặng nước khai cuộc để bị chiếu hết 1 nước (Qxf7#)
+        [Fact]
+        public void Test12_ScoreMove_PunishesMoveThatAllowsScholarsMate()
+        {
+            // 1.e4 e5 2.Qh5 Nc6 3.Bc4, Đen đi
+            var board = ChessGame.Core.Patterns.PieceFactory.CreateBoardFromFen(
+                "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR");
+            var moves = board.GetAllValidMoves(PieceColor.Black);
+            var blunder = moves.First(m => m.From == new Position(0, 6) && m.To == new Position(2, 5)); // Nf6??
+            var defend = moves.First(m => m.From == new Position(1, 6) && m.To == new Position(2, 6)); // g6
+
+            int blunderScore = _solver.ScoreMove(board, blunder, PieceColor.Black, depth: 2);
+            int defendScore = _solver.ScoreMove(board, defend, PieceColor.Black, depth: 2);
+
+            Assert.True(defendScore - blunderScore > 10_000);
+        }
+
     }
 }

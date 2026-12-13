@@ -54,6 +54,11 @@ namespace ChessGame.Core.Rules
                 // 1. Các nước đi cơ bản & Phong cấp 4 quân
                 foreach (var targetPos in piece.GetPseudoLegalMoves(board))
                 {
+                    // Vua không bao giờ bị "ăn": bỏ mọi nước có ô đích là Vua đối phương
+                    var victim = board.GetPieceAt(targetPos);
+                    if (victim != null && victim.Type == PieceType.King)
+                        continue;
+
                     if (piece.Type == PieceType.Pawn && (targetPos.Row == 0 || targetPos.Row == 7))
                     {
                         PieceType[] promoOptions = { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight };
