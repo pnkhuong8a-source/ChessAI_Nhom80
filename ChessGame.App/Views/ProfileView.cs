@@ -12,23 +12,20 @@ namespace ChessGame.App.Views
             string Mode,
             string SubMode,
             string OpponentName,
-            string OpponentElo,
             bool IsBot,
             string Result,
-            string EloDelta,
             string TimeAgo
         );
 
         private readonly List<MatchHistoryItem> _recentMatches = new()
         {
-            new("Đấu Rank", "Rapid 10+0", "Alexander_RU", "1485 Elo", false, "Thắng", "+16", "15 phút trước"),
-            new("Đấu Rank", "Blitz 3+2", "Kavinsky_GM", "1510 Elo", false, "Thua", "-12", "2 giờ trước"),
-            new("Đấu với Bot", "Cấp độ 7", "Bot Master AI", "1900 Elo", true, "Thắng", "--", "Hôm qua"),
-            new("Đấu Thường", "Phòng 482910", "MinhTri_Chess", "1420 Elo", false, "Thắng", "--", "2 ngày trước"),
-            new("Đấu Rank", "Rapid 10+0", "VietAnh_Knight", "1440 Elo", false, "Thắng", "+14", "3 ngày trước")
+            new("Đấu Giải Trí", "Vào nhanh • 52 Thẻ", "Bot Chiến Thuật", true, "Thắng", "Gần đây"),
+            new("Đấu Luyện", "Cấp độ Trung bình", "Bot Luyện Tập", true, "Thắng", "Hôm qua"),
+            new("Đấu Thường", "1vs1 Cùng máy", "Người chơi 2", false, "Hòa", "2 ngày trước"),
+            new("Đấu Giải Trí", "Phòng 1vs1 • 52 Thẻ", "Người chơi 2", false, "Thắng", "3 ngày trước")
         };
 
-        private string _playerName = "Grandmaster_VN";
+        private string _playerName = "Kỳ Thủ ChessGo";
         private Image? _customAvatar;
 
         private Panel pnlHeader = null!;
@@ -40,12 +37,18 @@ namespace ChessGame.App.Views
 
         private PictureBox picAvatar = null!;
         private Label lblPlayerName = null!;
-        private Panel pnlProgressTrack = null!;
 
         public ProfileView()
         {
             InitializeComponent();
             this.DoubleBuffered = true;
+
+            var acc = LoginView.CurrentAccount;
+            if (acc != null && !string.IsNullOrWhiteSpace(acc.FullName))
+                _playerName = acc.FullName;
+            else if (acc != null && !string.IsNullOrWhiteSpace(acc.Username))
+                _playerName = acc.Username;
+
             BuildProfileUI();
 
             this.Resize += (s, e) => LayoutUI();
@@ -81,7 +84,7 @@ namespace ChessGame.App.Views
 
             var lblTitle = new Label
             {
-                Text = "HỒ SƠ TUYỂN THỦ   •   CHESS GO",
+                Text = "HỒ SƠ KỲ THỦ   •   CHESS GO",
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 Location = new Point(142, 12),
                 AutoSize = true
@@ -91,14 +94,14 @@ namespace ChessGame.App.Views
             var lblQuickMeta = new Label
             {
                 Name = "lblQuickMeta",
-                Text = "🟢 Máy chủ Việt Nam (18ms)     •     🪙 24,850 Vàng",
+                Text = "♟ CHƠI CỤC BỘ   •   3 CHẾ ĐỘ ĐẤU",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 AutoSize = true,
                 Tag = "primary"
             };
             pnlHeader.Controls.Add(lblQuickMeta);
 
-            // 2. CỘT TRÁI (35%): THẺ THÔNG TIN CÁ NHÂN
+            // 2. CỘT TRÁI (34%): THẺ THÔNG TIN CÁ NHÂN
             pnlLeftCard = new Panel
             {
                 Tag = "card"
@@ -108,7 +111,7 @@ namespace ChessGame.App.Views
 
             BuildLeftColumn();
 
-            // 3. CỘT PHẢI (65%): 4 THẺ THỐNG KÊ + LỊCH SỬ ĐẤU GẦN ĐÂY
+            // 3. CỘT PHẢI (66%): 4 THẺ THỐNG KÊ + LỊCH SỬ ĐẤU GẦN ĐÂY
             pnlRightArea = new Panel
             {
                 BackColor = Color.Transparent
@@ -134,6 +137,14 @@ namespace ChessGame.App.Views
 
         private void BuildLeftColumn()
         {
+            var acc = LoginView.CurrentAccount;
+            string usernameText = acc != null && !string.IsNullOrWhiteSpace(acc.Username)
+                ? $"@{acc.Username}"
+                : "@guest";
+            string nationText = acc != null && !string.IsNullOrWhiteSpace(acc.Nationality)
+                ? acc.Nationality
+                : "Việt Nam";
+
             // Khung Avatar tròn
             picAvatar = new PictureBox
             {
@@ -187,91 +198,28 @@ namespace ChessGame.App.Views
             var lblIdBadge = new Label
             {
                 Name = "lblIdBadge",
-                Text = "ID: #1024   •   ✔ Đã xác thực FIDE",
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
+                Text = $"{usernameText}   •   {nationText}",
+                Font = new Font("Consolas", 8.8f, FontStyle.Bold),
                 Height = 20,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = "primary"
             };
             pnlLeftCard.Controls.Add(lblIdBadge);
 
-            // Khối 1: Rank cao nhất đã đạt (Cao Thủ - 2150 Elo)
-            var pnlPeakRank = CreateInfoBlock("RANK CAO NHẤT ĐÃ ĐẠT", "🏆  Cao Thủ (2150 Elo)", "Kỷ lục mùa giải", 184, 58);
-            pnlPeakRank.Name = "pnlPeakRank";
-            pnlLeftCard.Controls.Add(pnlPeakRank);
+            // Khối 1: Thông tin tài khoản
+            var pnlAccountInfo = CreateInfoBlock("TÀI KHOẢN CỤC BỘ", $"👤  {usernameText}", "Đã lưu máy", 184, 62);
+            pnlAccountInfo.Name = "pnlAccountInfo";
+            pnlLeftCard.Controls.Add(pnlAccountInfo);
 
-            // Khối 2: Bậc Rank hiện tại (Vàng II - 1450 Elo + Progress Bar)
-            var pnlCurrentRank = new Panel
-            {
-                Name = "pnlCurrentRank",
-                Location = new Point(18, 252),
-                Height = 98,
-                Tag = "sidebar"
-            };
-            pnlCurrentRank.Paint += (s, e) => ApplyRoundedCorners(pnlCurrentRank, 14);
-            pnlLeftCard.Controls.Add(pnlCurrentRank);
+            // Khối 2: Khu vực / Quốc tịch
+            var pnlNation = CreateInfoBlock("QUỐC GIA / KHU VỰC", $"🌏  {nationText}", "Hồ sơ", 258, 62);
+            pnlNation.Name = "pnlNation";
+            pnlLeftCard.Controls.Add(pnlNation);
 
-            var lblCurCap = new Label
-            {
-                Text = "BẬC RANK HIỆN TẠI",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Location = new Point(14, 10),
-                AutoSize = true,
-                Tag = "muted"
-            };
-            pnlCurrentRank.Controls.Add(lblCurCap);
-
-            var lblCurVal = new Label
-            {
-                Text = "♞  Vàng II (1450 Elo)",
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                Location = new Point(14, 27),
-                AutoSize = true,
-                Tag = "primary"
-            };
-            pnlCurrentRank.Controls.Add(lblCurVal);
-
-            var lblWeeklyDelta = new Label
-            {
-                Name = "lblWeeklyDelta",
-                Text = "+24 tuần này",
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
-                Location = new Point(14, 52),
-                AutoSize = true,
-                Tag = "primary"
-            };
-            pnlCurrentRank.Controls.Add(lblWeeklyDelta);
-
-            var lblProgText = new Label
-            {
-                Name = "lblProgText",
-                Text = "Lên Vàng I: 1450/1500",
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                AutoSize = true,
-                Tag = "muted"
-            };
-            pnlCurrentRank.Controls.Add(lblProgText);
-
-            pnlProgressTrack = new Panel
-            {
-                Name = "pnlProgressTrack",
-                Location = new Point(14, 76),
-                Height = 8,
-                Tag = "card-high"
-            };
-            pnlProgressTrack.Paint += (s, e) =>
-            {
-                ApplyRoundedCorners(pnlProgressTrack, 4);
-                int fillW = (int)(pnlProgressTrack.Width * 0.70);
-                using var brush = new SolidBrush(ThemeManager.Primary);
-                e.Graphics.FillRectangle(brush, 0, 0, fillW, pnlProgressTrack.Height);
-            };
-            pnlCurrentRank.Controls.Add(pnlProgressTrack);
-
-            // Khối 3: Điểm Thể Thao - Uy tín 95/100
-            var pnlRep = CreateInfoBlock("ĐIỂM THỂ THAO", "🛡  Uy tín: 95/100", "Tuyệt hảo", 360, 58);
-            pnlRep.Name = "pnlRep";
-            pnlLeftCard.Controls.Add(pnlRep);
+            // Khối 3: Chế độ yêu thích
+            var pnlFavoriteMode = CreateInfoBlock("BỘ SƯU TẬP THẺ BÀI", "🎴  52 Thẻ Chiến Thuật", "4 Cấp độ", 332, 62);
+            pnlFavoriteMode.Name = "pnlFavoriteMode";
+            pnlLeftCard.Controls.Add(pnlFavoriteMode);
 
             // Nút chỉnh sửa hồ sơ ở đáy cột trái
             var btnEditProfile = new Button
@@ -279,7 +227,7 @@ namespace ChessGame.App.Views
                 Name = "btnEditProfile",
                 Text = "✎  Chỉnh sửa tên hiển thị",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Height = 34,
+                Height = 36,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
@@ -312,7 +260,7 @@ namespace ChessGame.App.Views
             {
                 Text = mainValue,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(14, 28),
+                Location = new Point(14, 29),
                 AutoSize = true,
                 Tag = "primary"
             };
@@ -345,7 +293,7 @@ namespace ChessGame.App.Views
             var lblHistSub = new Label
             {
                 Name = "lblHistSub",
-                Text = "Hiển thị 5 trận mới nhất",
+                Text = "Các ván đấu gần nhất",
                 Font = new Font("Segoe UI", 8.5f),
                 AutoSize = true,
                 Tag = "muted"
@@ -362,11 +310,10 @@ namespace ChessGame.App.Views
             pnlTableHead.Paint += (s, e) => ApplyRoundedCorners(pnlTableHead, 8);
             pnlHistoryCard.Controls.Add(pnlTableHead);
 
-            AddColLabel(pnlTableHead, "CHẾ ĐỘ", 14, 150, ContentAlignment.MiddleLeft);
-            AddColLabel(pnlTableHead, "ĐỐI THỦ", 175, 220, ContentAlignment.MiddleLeft);
-            AddColLabel(pnlTableHead, "KẾT QUẢ", 405, 110, ContentAlignment.MiddleCenter);
-            AddColLabel(pnlTableHead, "ĐIỂM ELO", 525, 100, ContentAlignment.MiddleRight);
-            AddColLabel(pnlTableHead, "THỜI GIAN", 635, 130, ContentAlignment.MiddleRight);
+            AddColLabel(pnlTableHead, "CHẾ ĐỘ", 14, 190, ContentAlignment.MiddleLeft);
+            AddColLabel(pnlTableHead, "ĐỐI THỦ", 220, 230, ContentAlignment.MiddleLeft);
+            AddColLabel(pnlTableHead, "KẾT QUẢ", 465, 110, ContentAlignment.MiddleCenter);
+            AddColLabel(pnlTableHead, "THỜI GIAN", 595, 160, ContentAlignment.MiddleRight);
 
             pnlHistoryRows = new Panel
             {
@@ -396,7 +343,7 @@ namespace ChessGame.App.Views
             int leftW = (int)(contentW * 0.34);
             int rightW = contentW - leftW - gap;
 
-            // Cột trái (35%)
+            // Cột trái (34%)
             pnlLeftCard.Location = new Point(marginX, bodyTop);
             pnlLeftCard.Size = new Size(leftW, bodyH);
 
@@ -416,33 +363,25 @@ namespace ChessGame.App.Views
             }
 
             int blockW = leftW - 36;
-            foreach (string name in new[] { "pnlPeakRank", "pnlCurrentRank", "pnlRep" })
+            foreach (string name in new[] { "pnlAccountInfo", "pnlNation", "pnlFavoriteMode" })
             {
                 if (pnlLeftCard.Controls[name] is Panel blk)
                 {
                     blk.Width = blockW;
                     var badge = blk.Controls["lblBlockBadge"];
                     if (badge != null)
-                        badge.Location = new Point(blockW - badge.Width - 14, 20);
+                        badge.Location = new Point(blockW - badge.Width - 14, 21);
                 }
-            }
-
-            if (pnlLeftCard.Controls["pnlCurrentRank"] is Panel curRank)
-            {
-                pnlProgressTrack.Width = blockW - 28;
-                var progText = curRank.Controls["lblProgText"];
-                if (progText != null)
-                    progText.Location = new Point(blockW - progText.Width - 14, 53);
             }
 
             var btnEdit = pnlLeftCard.Controls["btnEditProfile"];
             if (btnEdit != null)
             {
-                btnEdit.Location = new Point(18, bodyH - 46);
+                btnEdit.Location = new Point(18, bodyH - 48);
                 btnEdit.Width = blockW;
             }
 
-            // Cột phải (65%)
+            // Cột phải (66%)
             pnlRightArea.Location = new Point(marginX + leftW + gap, bodyTop);
             pnlRightArea.Size = new Size(rightW, bodyH);
 
@@ -471,12 +410,19 @@ namespace ChessGame.App.Views
             int gap = 12;
             int cardW = (totalW - gap * 3) / 4;
 
+            var acc = LoginView.CurrentAccount;
+            int wins = acc?.Wins ?? 0;
+            int losses = acc?.Losses ?? 0;
+            int draws = acc?.Draws ?? 0;
+            int total = wins + losses + draws;
+            double winRate = total == 0 ? 0.0 : Math.Round((double)wins / total * 100, 1);
+
             var stats = new (string Title, string Icon, string Value, string Sub, bool HighlightPrimary)[]
             {
-                ("Tổng trận", "♟", "428", "274 Thắng / 154 Thua", false),
-                ("Tỷ lệ thắng", "◔", "64.0%", "Top 15% người chơi", true),
-                ("Chuỗi thắng", "🔥", "8 trận", "Kỷ lục: 14 trận", true),
-                ("Bot đã thắng", "🤖", "Cấp 7/10", "Kiện tướng FIDE", false)
+                ("Tổng trận", "♟", total.ToString(), $"{wins} Thắng / {losses} Thua / {draws} Hòa", false),
+                ("Tỷ lệ thắng", "◔", $"{winRate:0.0}%", total > 0 ? "Thành tích cá nhân" : "Chưa có dữ liệu", true),
+                ("Trận thắng", "🏆", wins.ToString(), "Số ván giành chiến thắng", true),
+                ("Chế độ chơi", "🎴", "3 Chế độ", "Luyện • Thường • Giải trí", false)
             };
 
             for (int i = 0; i < 4; i++)
@@ -533,6 +479,7 @@ namespace ChessGame.App.Views
             foreach (var m in _recentMatches)
             {
                 bool isWin = m.Result == "Thắng";
+                bool isDraw = m.Result == "Hòa";
 
                 var row = new Panel
                 {
@@ -548,7 +495,7 @@ namespace ChessGame.App.Views
                     Text = m.Mode,
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                     Location = new Point(14, 8),
-                    Size = new Size(150, 20)
+                    Size = new Size(190, 20)
                 };
                 row.Controls.Add(lblMode);
 
@@ -557,7 +504,7 @@ namespace ChessGame.App.Views
                     Text = m.SubMode,
                     Font = new Font("Segoe UI", 8f),
                     Location = new Point(14, 28),
-                    Size = new Size(150, 18),
+                    Size = new Size(190, 18),
                     Tag = "muted"
                 };
                 row.Controls.Add(lblSubMode);
@@ -567,52 +514,40 @@ namespace ChessGame.App.Views
                 {
                     Text = (m.IsBot ? "🤖 " : "♚ ") + m.OpponentName,
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    Location = new Point(175, 8),
-                    Size = new Size(220, 20)
+                    Location = new Point(220, 8),
+                    Size = new Size(230, 20)
                 };
                 row.Controls.Add(lblOpp);
 
-                var lblOppElo = new Label
+                var lblOppType = new Label
                 {
-                    Text = m.OpponentElo,
-                    Font = new Font("Consolas", 8f),
-                    Location = new Point(175, 28),
-                    Size = new Size(220, 18),
+                    Text = m.IsBot ? "Đối thủ máy (AI)" : "Người chơi cùng máy",
+                    Font = new Font("Segoe UI", 8f),
+                    Location = new Point(220, 28),
+                    Size = new Size(230, 18),
                     Tag = "muted"
                 };
-                row.Controls.Add(lblOppElo);
+                row.Controls.Add(lblOppType);
 
                 // Cột 3: Kết quả
                 var lblResult = new Label
                 {
                     Text = m.Result,
                     Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                    Location = new Point(415, 14),
-                    Size = new Size(90, 26),
+                    Location = new Point(465, 14),
+                    Size = new Size(110, 26),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Tag = isWin ? "primary" : "danger"
+                    Tag = isWin ? "primary" : (isDraw ? "muted" : "danger")
                 };
                 row.Controls.Add(lblResult);
 
-                // Cột 4: Điểm Elo
-                var lblDelta = new Label
-                {
-                    Text = m.EloDelta,
-                    Font = new Font("Consolas", 10f, FontStyle.Bold),
-                    Location = new Point(525, 0),
-                    Size = new Size(100, rowH),
-                    TextAlign = ContentAlignment.MiddleRight,
-                    Tag = m.EloDelta.StartsWith("+") ? "primary" : (m.EloDelta.StartsWith("-") ? "danger" : "muted")
-                };
-                row.Controls.Add(lblDelta);
-
-                // Cột 5: Thời gian
+                // Cột 4: Thời gian
                 var lblTime = new Label
                 {
                     Text = m.TimeAgo,
                     Font = new Font("Segoe UI", 8.5f),
-                    Location = new Point(Math.Max(635, tableW - 150), 0),
-                    Size = new Size(134, rowH),
+                    Location = new Point(Math.Max(595, tableW - 175), 0),
+                    Size = new Size(155, rowH),
                     TextAlign = ContentAlignment.MiddleRight,
                     Tag = "muted"
                 };
@@ -627,7 +562,7 @@ namespace ChessGame.App.Views
         {
             using var ofd = new OpenFileDialog
             {
-                Title = "Chọn ảnh đại diện tuyển thủ",
+                Title = "Chọn ảnh đại diện kỳ thủ",
                 Filter = "Ảnh (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg"
             };
             if (ofd.ShowDialog() == DialogResult.OK)
@@ -673,6 +608,12 @@ namespace ChessGame.App.Views
                 {
                     _playerName = txtName.Text.Trim();
                     lblPlayerName.Text = _playerName;
+
+                    if (LoginView.CurrentAccount != null)
+                    {
+                        LoginView.CurrentAccount.FullName = _playerName;
+                        LocalAccountStorage.UpdateAccount(LoginView.CurrentAccount);
+                    }
                 }
                 dlg.Close();
             };
@@ -707,6 +648,11 @@ namespace ChessGame.App.Views
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
             ctrl.Region = new Region(path);
+        }
+
+        private void ProfileView_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }

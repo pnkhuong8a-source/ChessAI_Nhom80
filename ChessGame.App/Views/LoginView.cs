@@ -258,7 +258,7 @@ namespace ChessGame.App.Views
             };
             lnkForgot.LinkClicked += (s, e) =>
                 ChessMessageBox.Show(this,
-                    "Tính năng khôi phục mật khẩu qua email sẽ được cập nhật ở phiên bản trực tuyến.",
+                    "Vui lòng liên hệ quản trị viên hoặc đăng ký tài khoản mới nếu quên mật khẩu.",
                     "Khôi phục mật khẩu",
                     ChessMsgType.Info);
             pnlCard.Controls.Add(lnkForgot);
@@ -337,7 +337,6 @@ namespace ChessGame.App.Views
             }
 
             CurrentAccount = account;
-            int savedReputation = CasualRoomView.GetEffectiveReputation();
             LocalAccountStorage.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
             GoToLobby();
         }
@@ -408,8 +407,9 @@ namespace ChessGame.App.Views
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
         public string Nationality { get; set; } = "Việt Nam";
-        public int Elo { get; set; } = 1000;
-        public int Reputation { get; set; } = 100;
+        public int Wins { get; set; } = 0;
+        public int Losses { get; set; } = 0;
+        public int Draws { get; set; } = 0;
     }
 
     internal static class LocalAccountStorage
@@ -440,6 +440,22 @@ namespace ChessGame.App.Views
         {
             string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(AccountsFile, json);
+        }
+
+        public static void UpdateAccount(UserAccountRecord updated)
+        {
+            var accounts = LoadAll();
+            var match = accounts.FirstOrDefault(a =>
+                a.Username.Equals(updated.Username, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                match.FullName = updated.FullName;
+                match.Nationality = updated.Nationality;
+                match.Wins = updated.Wins;
+                match.Losses = updated.Losses;
+                match.Draws = updated.Draws;
+                SaveAll(accounts);
+            }
         }
 
         public static (bool Success, string Message) Register(string fullName, string username, string password, string nationality)
