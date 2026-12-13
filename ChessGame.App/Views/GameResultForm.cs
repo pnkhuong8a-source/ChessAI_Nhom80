@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace ChessGame.App.Views
@@ -35,7 +37,8 @@ namespace ChessGame.App.Views
         string RemainingTimeText,
         string EvalSummaryText,
         int TotalMoves,
-        bool IsLocalPvP = false
+        bool IsLocalPvP = false,
+        IReadOnlyList<double>? EvalHistory = null
     )
     {
         public static MatchResultSummary CreateSample(MatchResultType type, string reason = "") => type switch
@@ -46,7 +49,7 @@ namespace ChessGame.App.Views
                 string.IsNullOrWhiteSpace(reason) ? "Chiếu hết bằng quân Hậu tại nước thứ 38" : reason,
                 "Người chơi 1", "Cầm quân Trắng", 19, "89.4%",
                 "Bot Chiến Thuật", "Cầm quân Đen", 19, "76.2%",
-                "2 nước đi nổi bật",
+                "38 nước • Hơn 12 điểm",
                 "04:22",
                 "+12.4 (Chiếu hết)",
                 38,
@@ -58,7 +61,7 @@ namespace ChessGame.App.Views
                 string.IsNullOrWhiteSpace(reason) ? "Ván đấu kết thúc trước áp lực thế trận" : reason,
                 "Người chơi 1", "Cầm quân Trắng", 16, "74.8%",
                 "Bot Luyện Tập", "Cầm quân Đen", 15, "91.2%",
-                "0 nước đi nổi bật",
+                "31 nước • Kém 8 điểm",
                 "02:52",
                 "-8.6 (Ưu thế Đen)",
                 31,
@@ -70,7 +73,7 @@ namespace ChessGame.App.Views
                 string.IsNullOrWhiteSpace(reason) ? "Hai kỳ thủ hòa cờ trong thế cân bằng" : reason,
                 "Người chơi 1", "Cầm quân Trắng", 22, "84.5%",
                 "Người chơi 2", "Cầm quân Đen", 22, "84.1%",
-                "1 nước đi nổi bật",
+                "44 nước • Thế cân bằng",
                 "03:15",
                 "0.00 (Thế cân bằng)",
                 44,
@@ -94,7 +97,7 @@ namespace ChessGame.App.Views
 
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Size = new Size(880, 620);
+            this.Size = new Size(900, 652);
             this.DoubleBuffered = true;
             this.KeyPreview = true;
             this.KeyDown += (s, e) =>
@@ -168,13 +171,14 @@ namespace ChessGame.App.Views
             btnPeekBoard = new Button
             {
                 Text = "👁 Soi bàn cờ",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Size = new Size(118, 30),
-                Location = new Point(this.Width - 142, 16),
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
+                Size = new Size(138, 32),
+                Location = new Point(this.Width - 162, 16),
+                UseCompatibleTextRendering = true,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnPeekBoard.Paint += (s, e) => ApplyRoundedCorners(btnPeekBoard, 14);
+            ApplyRoundedCorners(btnPeekBoard, 15);
             btnPeekBoard.Click += (s, e) =>
             {
                 _isPeekingBoard = !_isPeekingBoard;
@@ -188,21 +192,22 @@ namespace ChessGame.App.Views
             {
                 Name = "lblTrophy",
                 Text = OutcomeBadgeIcon,
-                Font = new Font("Segoe UI Emoji", 22f),
+                Font = new Font("Segoe UI Emoji", 21f),
                 Size = new Size(54, 54),
                 Location = new Point((this.Width - 54) / 2, 14),
                 TextAlign = ContentAlignment.MiddleCenter
             };
-            lblTrophy.Paint += (s, e) => ApplyRoundedCorners(lblTrophy, 27);
+            ApplyRoundedCorners(lblTrophy, 27);
             pnlMainCard.Controls.Add(lblTrophy);
 
             var lblMode = new Label
             {
                 Text = _data.ModeTitle,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
                 Location = new Point(24, 72),
-                Size = new Size(this.Width - 48, 18),
+                Size = new Size(this.Width - 48, 22),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlMainCard.Controls.Add(lblMode);
@@ -211,28 +216,31 @@ namespace ChessGame.App.Views
             {
                 Name = "lblHeadline",
                 Text = OutcomeHeadline,
-                Font = new Font("Segoe UI", 22f, FontStyle.Bold),
-                Location = new Point(24, 90),
-                Size = new Size(this.Width - 48, 42),
-                TextAlign = ContentAlignment.MiddleCenter
+                Font = new Font("Segoe UI", 20f, FontStyle.Bold),
+                Location = new Point(24, 96),
+                Size = new Size(this.Width - 48, 48),
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true
             };
             pnlMainCard.Controls.Add(lblHeadline);
 
             var lblReason = new Label
             {
                 Text = _data.ReasonSubtitle,
-                Font = new Font("Segoe UI", 9.5f),
-                Location = new Point(24, 134),
-                Size = new Size(this.Width - 48, 20),
+                Font = new Font("Segoe UI", 9.6f),
+                Location = new Point(24, 146),
+                Size = new Size(this.Width - 48, 26),
                 TextAlign = ContentAlignment.MiddleCenter,
+                AutoEllipsis = true,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlMainCard.Controls.Add(lblReason);
 
             // 2. KHUNG SO SÁNH 2 KỲ THỦ CÂN XỨNG
-            int cardTop = 166;
-            int cardW = 396;
-            int cardH = 152;
+            int cardTop = 182;
+            int cardW = 408;
+            int cardH = 158;
             int leftX = 28;
             int rightX = this.Width - 28 - cardW;
 
@@ -273,15 +281,16 @@ namespace ChessGame.App.Views
                 Size = new Size(38, 38),
                 Location = new Point((this.Width - 38) / 2, cardTop + (cardH - 38) / 2),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = "card-high"
             };
-            lblVs.Paint += (s, e) => ApplyRoundedCorners(lblVs, 19);
+            ApplyRoundedCorners(lblVs, 19);
             pnlMainCard.Controls.Add(lblVs);
             lblVs.BringToFront();
 
             // 3. 2 KHUNG THỐNG KÊ PHỤ CÂN XỨNG 50 - 50
             int statTop = cardTop + cardH + 14;
-            int statH = 66;
+            int statH = 68;
 
             var pnlStat1 = BuildMiniStatCard(leftX, statTop, cardW, statH, "✨", "DIỄN BIẾN NỔI BẬT", _data.HighlightMovesText);
             var pnlStat2 = BuildMiniStatCard(rightX, statTop, cardW, statH, "⏱", "THỜI GIAN DƯ LẠI", _data.RemainingTimeText);
@@ -291,7 +300,7 @@ namespace ChessGame.App.Views
             // 4. BIỂU ĐỒ ĐÁNH GIÁ THẾ TRẬN
             int graphTop = statTop + statH + 14;
             int graphW = this.Width - 56;
-            int graphH = 82;
+            int graphH = 112;
 
             var pnlEvalPanel = new Panel
             {
@@ -299,15 +308,17 @@ namespace ChessGame.App.Views
                 Size = new Size(graphW, graphH),
                 Tag = "sidebar"
             };
-            pnlEvalPanel.Paint += (s, e) => ApplyRoundedCorners(pnlEvalPanel, 14);
+            ApplyRoundedCorners(pnlEvalPanel, 14);
             pnlMainCard.Controls.Add(pnlEvalPanel);
 
             var lblEvalTitle = new Label
             {
-                Text = "DIỄN BIẾN ƯU THẾ BÀN CỜ",
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                Location = new Point(14, 10),
-                AutoSize = true,
+                Text = "DIỄN BIẾN ƯU THẾ BÀN CỜ (THEO TỪNG NƯỚC ĐI)",
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Location = new Point(14, 9),
+                Size = new Size(360, 22),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlEvalPanel.Controls.Add(lblEvalTitle);
@@ -316,19 +327,21 @@ namespace ChessGame.App.Views
             {
                 Name = "lblEvalScore",
                 Text = _data.EvalSummaryText,
-                Font = new Font("Consolas", 9f, FontStyle.Bold),
-                Location = new Point(graphW - 240, 9),
-                Size = new Size(226, 18),
-                TextAlign = ContentAlignment.MiddleRight
+                Font = new Font("Consolas", 9.2f, FontStyle.Bold),
+                Location = new Point(graphW - 280, 9),
+                Size = new Size(266, 22),
+                TextAlign = ContentAlignment.MiddleRight,
+                UseCompatibleTextRendering = true
             };
             pnlEvalPanel.Controls.Add(lblEvalScore);
 
             var pnlChartCanvas = new Panel
             {
-                Location = new Point(14, 34),
-                Size = new Size(graphW - 28, 36),
+                Location = new Point(14, 36),
+                Size = new Size(graphW - 28, 64),
                 Tag = "card-high"
             };
+            ApplyRoundedCorners(pnlChartCanvas, 10);
             pnlChartCanvas.Paint += (s, e) => DrawEvaluationCurve(e.Graphics, pnlChartCanvas.Width, pnlChartCanvas.Height);
             pnlEvalPanel.Controls.Add(pnlChartCanvas);
 
@@ -336,7 +349,7 @@ namespace ChessGame.App.Views
             int btnTop = graphTop + graphH + 18;
             int btnGap = 14;
             int btnW = (graphW - btnGap * 2) / 3;
-            int btnH = 46;
+            int btnH = 48;
 
             var btnHome = new Button
             {
@@ -344,10 +357,11 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Location = new Point(leftX, btnTop),
                 Size = new Size(btnW, btnH),
+                UseCompatibleTextRendering = true,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnHome.Paint += (s, e) => ApplyRoundedCorners(btnHome, 14);
+            ApplyRoundedCorners(btnHome, 14);
             btnHome.Click += (s, e) =>
             {
                 SelectedAction = PostMatchAction.BackToLobby;
@@ -361,10 +375,11 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Location = new Point(leftX + btnW + btnGap, btnTop),
                 Size = new Size(btnW, btnH),
+                UseCompatibleTextRendering = true,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnAnalyze.Paint += (s, e) => ApplyRoundedCorners(btnAnalyze, 14);
+            ApplyRoundedCorners(btnAnalyze, 14);
             btnAnalyze.Click += (s, e) =>
             {
                 SelectedAction = PostMatchAction.AnalyzeMatch;
@@ -379,9 +394,10 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Location = new Point(leftX + (btnW + btnGap) * 2, btnTop),
                 Size = new Size(btnW, btnH),
+                UseCompatibleTextRendering = true,
                 Cursor = Cursors.Hand
             };
-            btnRematch.Paint += (s, e) => ApplyRoundedCorners(btnRematch, 14);
+            ApplyRoundedCorners(btnRematch, 14);
             btnRematch.Click += (s, e) =>
             {
                 SelectedAction = PostMatchAction.Rematch;
@@ -402,9 +418,9 @@ namespace ChessGame.App.Views
                 Size = new Size(w, h),
                 Tag = "sidebar"
             };
+            ApplyRoundedCorners(box, 16);
             box.Paint += (s, e) =>
             {
-                ApplyRoundedCorners(box, 16);
                 Color stripColor = isWinnerSide
                     ? OutcomeAccentColor
                     : (_data.Outcome == MatchResultType.Draw ? OutcomeAccentColor : Color.FromArgb(110, 115, 128));
@@ -421,24 +437,29 @@ namespace ChessGame.App.Views
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = showYouBadge ? "primary" : null
             };
-            lblAvatar.Paint += (s, e) => ApplyRoundedCorners(lblAvatar, 23);
+            ApplyRoundedCorners(lblAvatar, 23);
             box.Controls.Add(lblAvatar);
 
             var lblName = new Label
             {
-                Text = showYouBadge ? $"{name}  [BẠN]" : name,
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                Location = new Point(70, 14),
-                Size = new Size(215, 22)
+                Text = showYouBadge ? $"{name} [BẠN]" : name,
+                Font = new Font("Segoe UI", 10.2f, FontStyle.Bold),
+                Location = new Point(70, 12),
+                Size = new Size(w - 164, 28),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                UseCompatibleTextRendering = true
             };
             box.Controls.Add(lblName);
 
             var lblSide = new Label
             {
                 Text = sideText,
-                Font = new Font("Segoe UI", 8.5f),
-                Location = new Point(70, 38),
-                Size = new Size(180, 18),
+                Font = new Font("Segoe UI", 8.8f),
+                Location = new Point(70, 41),
+                Size = new Size(w - 164, 22),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             box.Controls.Add(lblSide);
@@ -446,32 +467,34 @@ namespace ChessGame.App.Views
             var lblStatusPill = new Label
             {
                 Text = statusBadge,
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                Size = new Size(74, 24),
-                Location = new Point(w - 88, 16),
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Size = new Size(74, 26),
+                Location = new Point(w - 88, 15),
                 TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
                 Tag = isWinnerSide ? "primary" : "muted"
             };
-            lblStatusPill.Paint += (s, e) => ApplyRoundedCorners(lblStatusPill, 12);
+            ApplyRoundedCorners(lblStatusPill, 13);
             box.Controls.Add(lblStatusPill);
 
             // 2 ô con phía dưới: Số nước đã đi & Độ chính xác
             int subW = (w - 36) / 2;
             var pnlMoves = new Panel
             {
-                Location = new Point(14, 72),
-                Size = new Size(subW, 66),
+                Location = new Point(14, 74),
+                Size = new Size(subW, 68),
                 Tag = "card-high"
             };
-            pnlMoves.Paint += (s, e) => ApplyRoundedCorners(pnlMoves, 12);
+            ApplyRoundedCorners(pnlMoves, 12);
             box.Controls.Add(pnlMoves);
 
             var lblMovesCap = new Label
             {
                 Text = "SỐ NƯỚC ĐÃ ĐI",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
                 Location = new Point(10, 8),
-                AutoSize = true,
+                Size = new Size(subW - 20, 18),
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlMoves.Controls.Add(lblMovesCap);
@@ -481,26 +504,29 @@ namespace ChessGame.App.Views
                 Text = $"{movesCount} nước",
                 Font = new Font("Consolas", 11.5f, FontStyle.Bold),
                 Location = new Point(10, 30),
-                Size = new Size(subW - 20, 24),
+                Size = new Size(subW - 20, 28),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = isWinnerSide ? "primary" : null
             };
             pnlMoves.Controls.Add(lblMovesVal);
 
             var pnlAcc = new Panel
             {
-                Location = new Point(14 + subW + 8, 72),
-                Size = new Size(subW, 66),
+                Location = new Point(14 + subW + 8, 74),
+                Size = new Size(subW, 68),
                 Tag = "card-high"
             };
-            pnlAcc.Paint += (s, e) => ApplyRoundedCorners(pnlAcc, 12);
+            ApplyRoundedCorners(pnlAcc, 12);
             box.Controls.Add(pnlAcc);
 
             var lblAccCap = new Label
             {
                 Text = "ĐỘ CHÍNH XÁC",
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
                 Location = new Point(10, 8),
-                AutoSize = true,
+                Size = new Size(subW - 20, 18),
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnlAcc.Controls.Add(lblAccCap);
@@ -510,7 +536,9 @@ namespace ChessGame.App.Views
                 Text = accuracy,
                 Font = new Font("Consolas", 11.5f, FontStyle.Bold),
                 Location = new Point(10, 30),
-                Size = new Size(subW - 20, 24)
+                Size = new Size(subW - 20, 28),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true
             };
             pnlAcc.Controls.Add(lblAccVal);
 
@@ -525,14 +553,14 @@ namespace ChessGame.App.Views
                 Size = new Size(w, h),
                 Tag = "sidebar"
             };
-            pnl.Paint += (s, e) => ApplyRoundedCorners(pnl, 14);
+            ApplyRoundedCorners(pnl, 14);
 
             var lblIco = new Label
             {
                 Text = icon,
                 Font = new Font("Segoe UI Emoji", 15f),
                 Size = new Size(42, 42),
-                Location = new Point(14, 12),
+                Location = new Point(14, 13),
                 TextAlign = ContentAlignment.MiddleCenter
             };
             pnl.Controls.Add(lblIco);
@@ -540,9 +568,11 @@ namespace ChessGame.App.Views
             var lblCap = new Label
             {
                 Text = caption,
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Location = new Point(62, 12),
-                AutoSize = true,
+                Font = new Font("Segoe UI", 7.6f, FontStyle.Bold),
+                Location = new Point(62, 10),
+                Size = new Size(w - 74, 20),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
             pnl.Controls.Add(lblCap);
@@ -550,9 +580,12 @@ namespace ChessGame.App.Views
             var lblVal = new Label
             {
                 Text = valueText,
-                Font = new Font("Consolas", 10f, FontStyle.Bold),
+                Font = new Font("Consolas", 9.6f, FontStyle.Bold),
                 Location = new Point(62, 32),
-                Size = new Size(w - 76, 22)
+                Size = new Size(w - 74, 26),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                UseCompatibleTextRendering = true
             };
             pnl.Controls.Add(lblVal);
 
@@ -564,44 +597,76 @@ namespace ChessGame.App.Views
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int midY = h / 2;
 
-            using var dashPen = new Pen(Color.FromArgb(90, 140, 145, 160), 1f) { DashStyle = DashStyle.Dash };
+            using var dashPen = new Pen(Color.FromArgb(95, 140, 145, 160), 1f) { DashStyle = DashStyle.Dash };
             g.DrawLine(dashPen, 0, midY, w, midY);
 
-            PointF[] pts = _data.Outcome switch
+            PointF[] pts;
+            if (_data.EvalHistory != null && _data.EvalHistory.Count >= 2)
             {
-                MatchResultType.Victory => new[]
+                int count = _data.EvalHistory.Count;
+                pts = new PointF[count];
+                double maxAbs = Math.Max(8.0, _data.EvalHistory.Max(v => Math.Abs(v)));
+
+                for (int i = 0; i < count; i++)
                 {
-                    new PointF(0, midY),
-                    new PointF(w * 0.2f, midY + 3),
-                    new PointF(w * 0.45f, midY - 4),
-                    new PointF(w * 0.7f, midY - 10),
-                    new PointF(w * 0.88f, 5),
-                    new PointF(w, 2)
-                },
-                MatchResultType.Defeat => new[]
-                {
-                    new PointF(0, midY),
-                    new PointF(w * 0.25f, midY - 2),
-                    new PointF(w * 0.5f, midY + 5),
-                    new PointF(w * 0.75f, midY + 11),
-                    new PointF(w, h - 3)
-                },
-                _ => new[]
-                {
-                    new PointF(0, midY),
-                    new PointF(w * 0.25f, midY - 3),
-                    new PointF(w * 0.5f, midY + 3),
-                    new PointF(w * 0.75f, midY - 2),
-                    new PointF(w, midY)
+                    float px = count == 1 ? 0f : (float)i / (count - 1) * (w - 4) + 2f;
+                    double clamped = Math.Clamp(_data.EvalHistory[i], -maxAbs, maxAbs);
+                    float norm = (float)(clamped / maxAbs);
+                    float py = midY - norm * (midY - 6f);
+                    pts[i] = new PointF(px, py);
                 }
-            };
 
-            using var linePen = new Pen(OutcomeAccentColor, 2.2f);
-            g.DrawCurve(linePen, pts, 0.35f);
+                // Tô màu vùng ưu thế nhạt dưới đường biểu đồ
+                var poly = new List<PointF>(count + 2) { new PointF(pts[0].X, midY) };
+                poly.AddRange(pts);
+                poly.Add(new PointF(pts[^1].X, midY));
+                using var areaBrush = new SolidBrush(Color.FromArgb(34, OutcomeAccentColor));
+                g.FillPolygon(areaBrush, poly.ToArray());
 
-            using var textFont = new Font("Consolas", 7.5f, FontStyle.Bold);
+                using var linePen = new Pen(OutcomeAccentColor, 2.2f);
+                g.DrawLines(linePen, pts);
+            }
+            else
+            {
+                pts = _data.Outcome switch
+                {
+                    MatchResultType.Victory => new[]
+                    {
+                        new PointF(0, midY),
+                        new PointF(w * 0.2f, midY + 4),
+                        new PointF(w * 0.45f, midY - 6),
+                        new PointF(w * 0.7f, midY - 16),
+                        new PointF(w * 0.88f, 8),
+                        new PointF(w, 4)
+                    },
+                    MatchResultType.Defeat => new[]
+                    {
+                        new PointF(0, midY),
+                        new PointF(w * 0.25f, midY - 3),
+                        new PointF(w * 0.5f, midY + 8),
+                        new PointF(w * 0.75f, midY + 18),
+                        new PointF(w, h - 5)
+                    },
+                    _ => new[]
+                    {
+                        new PointF(0, midY),
+                        new PointF(w * 0.25f, midY - 4),
+                        new PointF(w * 0.5f, midY + 4),
+                        new PointF(w * 0.75f, midY - 3),
+                        new PointF(w, midY)
+                    }
+                };
+
+                using var linePen = new Pen(OutcomeAccentColor, 2.2f);
+                g.DrawCurve(linePen, pts, 0.35f);
+            }
+
+            using var textFont = new Font("Consolas", 7.8f, FontStyle.Bold);
             using var textBrush = new SolidBrush(OutcomeAccentColor);
-            g.DrawString($"Nước {_data.TotalMoves}", textFont, textBrush, w - 68, 4);
+            using var mutedBrush = new SolidBrush(Color.FromArgb(145, 132, 114));
+            g.DrawString("Trắng +", textFont, mutedBrush, 6, 3);
+            g.DrawString("Đen -", textFont, mutedBrush, 6, h - 16);
+            g.DrawString($"Nước {_data.TotalMoves}", textFont, textBrush, w - 74, 4);
         }
 
         private void ApplyOutcomeAccents()
@@ -631,6 +696,7 @@ namespace ChessGame.App.Views
             path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
             path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
             path.CloseFigure();
+            ctrl.Region?.Dispose();
             ctrl.Region = new Region(path);
         }
 

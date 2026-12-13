@@ -154,7 +154,7 @@ namespace ChessGame.App.Views
 
             lblHeaderTitle = new Label
             {
-                Text = _isArcadeMode ? "♠  ĐẤU GIẢI TRÍ (52 THẺ BÀI)" : "⚔  ĐẤU THƯỜNG (1VS1 CÙNG MÁY)",
+                Text = _isArcadeMode ? "♠  ĐẤU GIẢI TRÍ (52 THẺ BÀI)" : "⚔  ĐẤU THƯỜNG",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 Size = new Size(520, 40),
                 TextAlign = ContentAlignment.MiddleCenter,

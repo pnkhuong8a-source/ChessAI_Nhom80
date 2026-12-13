@@ -43,6 +43,16 @@ namespace ChessGame.App.Views
             public string Notation { get; init; } = string.Empty;
         }
 
+        private sealed class AnalysisPlySnapshot
+        {
+            public BoardState Board { get; init; } = null!;
+            public MoveCommand? LastMove { get; init; }
+            public List<PieceType> CapturedByWhite { get; init; } = new();
+            public List<PieceType> CapturedByBlack { get; init; } = new();
+            public string Description { get; init; } = string.Empty;
+            public double EvalScore { get; init; }
+        }
+
         private enum BotPlaystylePersona
         {
             ClassicBalanced,
@@ -266,14 +276,22 @@ namespace ChessGame.App.Views
         private Position? _cardFirstTargetPos = null;
         private readonly List<Position> _cardHighlightSquares = new();
 
-        // Thống kê quân đã ăn & lịch sử nước đi theo phe
+        // Thống kê quân đã ăn, lịch sử nước đi & dữ liệu phân tích thế cờ
         private readonly List<PieceType> _capturedByWhite = new();
         private readonly List<PieceType> _capturedByBlack = new();
         private int _whiteMovesCount = 0;
         private int _blackMovesCount = 0;
         private readonly List<string> _moveNotations = new();
         private readonly List<MoveHistorySnapshot> _moveSnapshots = new();
+        private readonly List<double> _plyEvalHistory = new();
+        private readonly List<AnalysisPlySnapshot> _analysisTimeline = new();
+        private readonly List<int> _historyLineEndPly = new();
         private int _turnCounter = 0;
+
+        // Trạng thái chế độ Phân tích ván đấu sau trận
+        private bool _isAnalysisMode = false;
+        private int _analysisPlyIndex = 0;
+        private bool _suppressHistorySelectionEvent = false;
 
         // Đồng hồ ván đấu theo phe Trắng / Đen
         private System.Windows.Forms.Timer? _clockTimer;
@@ -316,6 +334,15 @@ namespace ChessGame.App.Views
         private Label lblTurnSub = null!;
         private Panel pnlHistoryBox = null!;
         private ListBox lstMoveHistory = null!;
+
+        // Khung công cụ Phân tích ván đấu sau trận
+        private Panel? pnlAnalysisBox;
+        private Label? lblAnalysisInfo;
+        private Button? btnAnaFirst;
+        private Button? btnAnaPrev;
+        private Button? btnAnaNext;
+        private Button? btnAnaLast;
+        private Button? btnAnaBestMove;
 
         // Khung hiển thị Thẻ bài đang giữ (Chế độ Giải trí 52 thẻ)
         private Panel? pnlHeldCardBox;
@@ -417,6 +444,7 @@ namespace ChessGame.App.Views
 
             LoadPieceImages();
             SetupInitialBoard();
+            ResetAnalysisTimeline();
             BuildMatchUI();
             StartMatchClock();
             CapNhatGiaoDienBanCo();
@@ -483,6 +511,40 @@ namespace ChessGame.App.Views
                 _whiteCardHidden = hidden;
             else
                 _blackCardHidden = hidden;
+        }
+
+        private void ResetAnalysisTimeline()
+        {
+            _plyEvalHistory.Clear();
+            _analysisTimeline.Clear();
+            _historyLineEndPly.Clear();
+
+            double initEval = EvaluateBoardPositionScore(_board);
+            _plyEvalHistory.Add(initEval);
+            _analysisTimeline.Add(new AnalysisPlySnapshot
+            {
+                Board = CloneBoardForSimulation(_board),
+                LastMove = null,
+                CapturedByWhite = new List<PieceType>(),
+                CapturedByBlack = new List<PieceType>(),
+                Description = "Thế cờ xuất phát",
+                EvalScore = initEval
+            });
+        }
+
+        private void RecordAnalysisPly(string description)
+        {
+            double evalNow = EvaluateBoardPositionScore(_board);
+            _plyEvalHistory.Add(evalNow);
+            _analysisTimeline.Add(new AnalysisPlySnapshot
+            {
+                Board = CloneBoardForSimulation(_board),
+                LastMove = _lastMove,
+                CapturedByWhite = new List<PieceType>(_capturedByWhite),
+                CapturedByBlack = new List<PieceType>(_capturedByBlack),
+                Description = description,
+                EvalScore = evalNow
+            });
         }
 
         private void Build52CardDeck()
@@ -996,9 +1058,73 @@ namespace ChessGame.App.Views
                 BackColor = Color.FromArgb(247, 242, 231),
                 ForeColor = Color.FromArgb(58, 48, 36),
                 IntegralHeight = false,
-                SelectionMode = SelectionMode.None
+                SelectionMode = SelectionMode.One,
+                Cursor = Cursors.Hand
+            };
+            lstMoveHistory.SelectedIndexChanged += (s, e) =>
+            {
+                if (!_isAnalysisMode || _suppressHistorySelectionEvent) return;
+                int idx = lstMoveHistory.SelectedIndex;
+                if (idx >= 0 && idx < _historyLineEndPly.Count)
+                {
+                    JumpToAnalysisPly(_historyLineEndPly[idx], syncHistorySelection: false);
+                }
             };
             pnlHistoryBox.Controls.Add(lstMoveHistory);
+
+            bool allowBestMoveAnalysis = !_isEntertainmentMode;
+
+            // Khung công cụ Phân tích ván đấu sau trận (ẩn trong lúc đang đấu)
+            pnlAnalysisBox = new Panel
+            {
+                Height = allowBestMoveAnalysis ? 114 : 76,
+                Visible = false,
+                Tag = "sidebar"
+            };
+            SetRoundedRegion(pnlAnalysisBox, 14);
+            pnlAnalysisBox.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(ThemeManager.Primary, 1.6f);
+                e.Graphics.DrawRectangle(pen, 1, 1, pnlAnalysisBox.Width - 3, pnlAnalysisBox.Height - 3);
+            };
+            pnlSideCard.Controls.Add(pnlAnalysisBox);
+
+            lblAnalysisInfo = new Label
+            {
+                Text = "Nước 0/0 • Thế cân bằng (0.0)",
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                Location = new Point(12, 8),
+                Size = new Size(340, 22),
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
+                Tag = "primary"
+            };
+            pnlAnalysisBox.Controls.Add(lblAnalysisInfo);
+
+            btnAnaFirst = CreateAnalysisNavButton("|<", () => JumpToAnalysisPly(0));
+            btnAnaPrev = CreateAnalysisNavButton("<", () => JumpToAnalysisPly(_analysisPlyIndex - 1));
+            btnAnaNext = CreateAnalysisNavButton(">", () => JumpToAnalysisPly(_analysisPlyIndex + 1));
+            btnAnaLast = CreateAnalysisNavButton(">|", () => JumpToAnalysisPly(_analysisTimeline.Count - 1));
+            pnlAnalysisBox.Controls.AddRange(new Control[] { btnAnaFirst, btnAnaPrev, btnAnaNext, btnAnaLast });
+
+            btnAnaBestMove = new Button
+            {
+                Text = "✦ Phân tích nước tốt nhất tại thế cờ này",
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                Height = 34,
+                Visible = allowBestMoveAnalysis,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.Primary,
+                ForeColor = Color.White,
+                UseVisualStyleBackColor = false,
+                UseCompatibleTextRendering = true,
+                Cursor = Cursors.Hand
+            };
+            btnAnaBestMove.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnAnaBestMove, 10);
+            btnAnaBestMove.Click += BtnAnaBestMove_Click;
+            pnlAnalysisBox.Controls.Add(btnAnaBestMove);
 
             // Khung THẺ BÀI ĐANG GIỮ (Chế độ Giải Trí 52 Thẻ)
             if (_isEntertainmentMode)
@@ -1200,7 +1326,8 @@ namespace ChessGame.App.Views
             strip.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                bool isTurnActive = (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
+                bool isTurnActive = !_isAnalysisMode &&
+                                    (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
                                     _board.CurrentTurn == stripColorSide;
                 Color borderColor = isTurnActive
                     ? ThemeManager.Primary
@@ -1269,7 +1396,8 @@ namespace ChessGame.App.Views
             SetRoundedRegion(clockLabel, 10);
             clockLabel.Paint += (s, e) =>
             {
-                bool isTurnActive = (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
+                bool isTurnActive = !_isAnalysisMode &&
+                                    (_gameStatus is GameStatus.Playing or GameStatus.Check) &&
                                     _board.CurrentTurn == stripColorSide;
                 using var pen = new Pen(isTurnActive ? ThemeManager.Primary : Color.FromArgb(55, ThemeManager.Primary), isTurnActive ? 2f : 1f);
                 e.Graphics.DrawRectangle(pen, 1, 1, clockLabel.Width - 3, clockLabel.Height - 3);
@@ -1454,7 +1582,7 @@ namespace ChessGame.App.Views
 
         private async void OnCellClick(object? sender, EventArgs e)
         {
-            if (_isAiThinking) return;
+            if (_isAnalysisMode || _isAiThinking) return;
             if (!_isLocalPvP && _board.CurrentTurn != _humanColor) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
             if (sender is not Button btn || btn.Tag is not Position clickedPos) return;
@@ -1609,6 +1737,7 @@ namespace ChessGame.App.Views
                         ? FindKingPosition(_board.CurrentTurn)
                         : null;
 
+                    RecordAnalysisPly($"{botName} dùng thẻ [{usedCard.Name}]");
                     CapNhatGiaoDienBanCo();
                     ShowCardActivationBroadcast(botName, usedCard, effectDesc);
                     UpdateTurnStatusPanel($"📢 {botName.ToUpper()} DÙNG: {usedCard.Name.ToUpper()}", effectDesc);
@@ -1797,7 +1926,6 @@ namespace ChessGame.App.Views
             int bookScore = _aiSolver.ScoreMove(_board, bookMove, _botColor, depth: 2);
             int bestScore = _aiSolver.ScoreMove(_board, best, _botColor, depth: 2);
 
-            // Cho phép nước sổ kém nước tốt nhất tối đa 60 điểm (khoảng 0,6 Tốt)
             return bestScore - bookScore <= 60;
         }
 
@@ -2111,7 +2239,7 @@ namespace ChessGame.App.Views
 
         private async void BtnHint_Click(object? sender, EventArgs e)
         {
-            if (_isAiThinking) return;
+            if (_isAnalysisMode || _isAiThinking) return;
             if (!_isLocalPvP && _board.CurrentTurn != _humanColor) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
@@ -2151,7 +2279,6 @@ namespace ChessGame.App.Views
 
             if (_isLocalPvP)
             {
-                // Phòng 1vs1 cùng máy: Úp bài chờ từng bên chủ động bấm lật thẻ (Trắng trước -> Đen sau)
                 var whiteOffers = DrawThreeDistinctCardsForTier(currentTier);
                 var pickedWhite = ShowThreeCardDraftDialog(
                     threeCards: whiteOffers,
@@ -2188,7 +2315,6 @@ namespace ChessGame.App.Views
             }
             else
             {
-                // Đấu với Bot: Lật thẳng 3 thẻ cho người chơi chọn, Bot tự động rút 1 trong 3 thẻ cùng cấp
                 var humanOffers = DrawThreeDistinctCardsForTier(currentTier);
                 string humanSideTag = _humanColor == PieceColor.White ? "♔ PHE TRẮNG" : "♚ PHE ĐEN";
                 var pickedHuman = ShowThreeCardDraftDialog(
@@ -2625,12 +2751,12 @@ namespace ChessGame.App.Views
 
         private void BtnUseHeldCard_Click(object? sender, EventArgs e)
         {
+            if (_isAnalysisMode) return;
             PieceColor casterSide = ActiveControlColor;
             var card = GetHeldCard(casterSide);
             if (card == null || _isAiThinking || _board.CurrentTurn != casterSide) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
-            // Nếu thẻ đang ẩn, mở thẻ ra trước để người chơi đọc rõ hiệu ứng rồi bấm kích hoạt
             if (IsCardHidden(casterSide))
             {
                 SetCardHidden(casterSide, false);
@@ -2981,16 +3107,18 @@ namespace ChessGame.App.Views
             UpdateHeldCardUI();
             UpdateTopCardBadgeUI();
 
+            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
+                ? FindKingPosition(_board.CurrentTurn)
+                : null;
+
+            RecordAnalysisPly($"{actorName} dùng thẻ [{usedName}]");
+
             if (activatedCard != null)
             {
                 ShowCardActivationBroadcast(actorName, activatedCard, statusNote);
             }
             AppendSystemLog($"[📢 {actorName} dùng: {usedName} (Cấp {usedTier})]");
-
-            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
-                ? FindKingPosition(_board.CurrentTurn)
-                : null;
 
             CapNhatGiaoDienBanCo();
             RefreshTurnBannerAfterMove();
@@ -3509,6 +3637,9 @@ namespace ChessGame.App.Views
 
         private void AppendSystemLog(string note)
         {
+            _moveNotations.Add(note);
+            _historyLineEndPly.Add(Math.Max(0, _analysisTimeline.Count - 1));
+
             lstMoveHistory.BeginUpdate();
             lstMoveHistory.Items.Add(note);
             if (lstMoveHistory.Items.Count > 0)
@@ -3521,7 +3652,7 @@ namespace ChessGame.App.Views
         // ==================== TÍNH NĂNG ĐI LẠI NHIỀU LẦN TRONG ĐẤU LUYỆN ====================
         private bool CanUndoMove()
         {
-            if (!_isPracticeMode || _isAiThinking) return false;
+            if (_isAnalysisMode || !_isPracticeMode || _isAiThinking) return false;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return false;
             return _moveSnapshots.Any(s => s.MoverColor == _humanColor);
         }
@@ -3572,6 +3703,9 @@ namespace ChessGame.App.Views
             _whiteMovesCount = 0;
             _blackMovesCount = 0;
             _totalPliesCount = 0;
+            _lastMove = null;
+
+            ResetAnalysisTimeline();
 
             lstMoveHistory.BeginUpdate();
             lstMoveHistory.Items.Clear();
@@ -3587,6 +3721,7 @@ namespace ChessGame.App.Views
                     ?? snap.Command;
 
                 _board.ApplyMove(matchingMove);
+                _lastMove = matchingMove;
                 _totalPliesCount++;
                 if (snap.MoverColor == PieceColor.White)
                     _whiteMovesCount++;
@@ -3601,10 +3736,10 @@ namespace ChessGame.App.Views
                         _capturedByBlack.Add(snap.CapturedType.Value);
                 }
 
+                RecordAnalysisPly($"Sau nước {_totalPliesCount}: {snap.Notation}");
                 AppendMoveNotation(snap.MoverColor, snap.Notation);
             }
 
-            _lastMove = _moveSnapshots.Count > 0 ? _moveSnapshots[^1].Command : null;
             _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
             _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
                 ? FindKingPosition(_board.CurrentTurn)
@@ -3671,6 +3806,7 @@ namespace ChessGame.App.Views
                 Notation = notation
             });
 
+            RecordAnalysisPly($"Sau nước {_totalPliesCount}: {notation}");
             AppendMoveNotation(moverColor, notation);
             UpdateCapturedDisplays();
             UpdateUndoButtonState();
@@ -3778,19 +3914,25 @@ namespace ChessGame.App.Views
 
         private void AppendMoveNotation(PieceColor moverColor, string notation)
         {
+            int plyIndex = Math.Max(0, _analysisTimeline.Count - 1);
+
             if (moverColor == PieceColor.White)
             {
                 _turnCounter++;
                 _moveNotations.Add($"{_turnCounter,2}. {notation,-9}");
+                _historyLineEndPly.Add(plyIndex);
             }
             else if (_moveNotations.Count > 0 && !_moveNotations[^1].StartsWith("["))
             {
                 _moveNotations[^1] = $"{_moveNotations[^1]} {notation}";
+                if (_historyLineEndPly.Count > 0)
+                    _historyLineEndPly[^1] = plyIndex;
             }
             else
             {
                 _turnCounter++;
                 _moveNotations.Add($"{_turnCounter,2}. ...       {notation}");
+                _historyLineEndPly.Add(plyIndex);
             }
 
             lstMoveHistory.BeginUpdate();
@@ -3898,7 +4040,7 @@ namespace ChessGame.App.Views
             lblTurnStatus.Text = title;
             lblTurnSub.Text = sub;
 
-            if (_gameStatus is GameStatus.Check or GameStatus.Checkmate)
+            if (!_isAnalysisMode && (_gameStatus is GameStatus.Check or GameStatus.Checkmate))
             {
                 lblTurnStatus.ForeColor = Color.FromArgb(195, 50, 50);
             }
@@ -3911,7 +4053,7 @@ namespace ChessGame.App.Views
 
         private void HandleResign()
         {
-            if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
+            if (_isAnalysisMode || _gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
             PieceColor resigningSide = _isLocalPvP ? _board.CurrentTurn : _humanColor;
             PieceColor winnerSide = resigningSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
@@ -3942,7 +4084,7 @@ namespace ChessGame.App.Views
 
         private void ConfirmAndLeaveMatch()
         {
-            if (_gameStatus is GameStatus.Playing or GameStatus.Check)
+            if (!_isAnalysisMode && (_gameStatus is GameStatus.Playing or GameStatus.Check))
             {
                 bool confirmed = ShowGameDialog(
                     title: "Rời khỏi trận đấu",
@@ -3994,9 +4136,10 @@ namespace ChessGame.App.Views
                 : $"{FormatClock(_whiteSeconds)} (Trắng) / {FormatClock(_blackSeconds)} (Đen)";
 
             int matDiff = _capturedByWhite.Sum(GetPiecePoint) - _capturedByBlack.Sum(GetPiecePoint);
-            string evalText = isDraw
-                ? "0.00 (Thế cân bằng)"
-                : (matDiff >= 0 ? $"+{matDiff}.0 (Ưu thế Trắng)" : $"{matDiff}.0 (Ưu thế Đen)");
+            double finalEval = _plyEvalHistory.Count > 0 ? _plyEvalHistory[^1] : matDiff;
+            string evalText = isDraw || Math.Abs(finalEval) < 0.05
+                ? "0.0 (Thế cân bằng)"
+                : (finalEval > 0 ? $"+{finalEval:0.0} (Ưu thế Trắng)" : $"{finalEval:0.0} (Ưu thế Đen)");
 
             var summary = new MatchResultSummary(
                 Outcome: outcome,
@@ -4010,11 +4153,12 @@ namespace ChessGame.App.Views
                 OpponentSideSubtitle: $"Cầm {GetSideVietnamese(rightSide)}",
                 OpponentMovesCount: rightMoves,
                 OpponentAccuracy: rightAcc,
-                HighlightMovesText: $"{_totalPliesCount} nước tổng • Hơn {Math.Abs(matDiff)} điểm quân",
+                HighlightMovesText: $"{_totalPliesCount} nước • Hơn {Math.Abs(matDiff)} điểm",
                 RemainingTimeText: remainingTimeText,
                 EvalSummaryText: evalText,
                 TotalMoves: _turnCounter,
-                IsLocalPvP: _isLocalPvP
+                IsLocalPvP: _isLocalPvP,
+                EvalHistory: _plyEvalHistory.ToList()
             );
 
             using var resultForm = new GameResultForm(summary);
@@ -4036,14 +4180,197 @@ namespace ChessGame.App.Views
                     break;
 
                 case PostMatchAction.AnalyzeMatch:
-                    // Giữ nguyên bàn cờ cuối trận để hai bên xem lại thế cờ; bấm "Rời trận đấu" khi xong
-                    UpdateTurnStatusPanel("🔍 CHẾ ĐỘ XEM LẠI THẾ CỜ", "Bấm 'Rời trận đấu' ở góc dưới khi hoàn tất.");
+                    EnterPostMatchAnalysisMode();
                     break;
 
                 default:
                     ExitRoomToPreviousView();
                     break;
             }
+        }
+
+        // ==================== CHẾ ĐỘ PHÂN TÍCH VÁN ĐẤU SAU TRẬN ====================
+        private static double EvaluateBoardPositionScore(BoardState board)
+        {
+            double score = 0.0;
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    var p = board.GetPieceAt(new Position(r, c));
+                    if (p == null) continue;
+
+                    double val = p.Type switch
+                    {
+                        PieceType.Queen => 9.0,
+                        PieceType.Rook => 5.0,
+                        PieceType.Bishop => 3.2,
+                        PieceType.Knight => 3.0,
+                        PieceType.Pawn => 1.0,
+                        _ => 0.0
+                    };
+
+                    if ((r is 3 or 4) && (c is 3 or 4))
+                        val += 0.25;
+
+                    score += p.Color == PieceColor.White ? val : -val;
+                }
+            }
+            return Math.Round(score, 1);
+        }
+
+        private Button CreateAnalysisNavButton(string text, Action onClick)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Font = new Font("Consolas", 10f, FontStyle.Bold),
+                Height = 32,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(236, 228, 212),
+                ForeColor = Color.FromArgb(48, 38, 28),
+                UseVisualStyleBackColor = false,
+                UseCompatibleTextRendering = true,
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderColor = Color.FromArgb(185, 170, 145);
+            btn.FlatAppearance.BorderSize = 1;
+            SetRoundedRegion(btn, 8);
+            btn.Click += (s, e) => onClick();
+            return btn;
+        }
+
+        private void EnterPostMatchAnalysisMode()
+        {
+            _isAnalysisMode = true;
+            _selectedPos = null;
+            _currentValidMoves.Clear();
+            _hintMove = null;
+            _isTargetingCard = false;
+            _cardHighlightSquares.Clear();
+
+            if (pnlHeldCardBox != null) pnlHeldCardBox.Visible = false;
+            if (btnUndoMove != null) btnUndoMove.Visible = false;
+            btnHint.Visible = false;
+            btnResign.Enabled = false;
+
+            if (pnlAnalysisBox != null) pnlAnalysisBox.Visible = true;
+            if (btnAnaBestMove != null) btnAnaBestMove.Visible = !_isEntertainmentMode;
+
+            pnlBottomPlayerCard.Invalidate();
+            pnlTopPlayerCard.Invalidate();
+            lblBottomPlayerClock.Invalidate();
+            lblTopPlayerClock.Invalidate();
+
+            LayoutMatchUI();
+            JumpToAnalysisPly(_analysisTimeline.Count - 1);
+        }
+
+        private void JumpToAnalysisPly(int targetPly, bool syncHistorySelection = true)
+        {
+            if (!_isAnalysisMode || _analysisTimeline.Count == 0) return;
+
+            _analysisPlyIndex = Math.Clamp(targetPly, 0, _analysisTimeline.Count - 1);
+            _hintMove = null;
+
+            var snap = _analysisTimeline[_analysisPlyIndex];
+            _board = CloneBoardForSimulation(snap.Board);
+            _lastMove = snap.LastMove;
+
+            _capturedByWhite.Clear();
+            _capturedByWhite.AddRange(snap.CapturedByWhite);
+            _capturedByBlack.Clear();
+            _capturedByBlack.AddRange(snap.CapturedByBlack);
+
+            var evalStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+            _checkedKingPos = (evalStatus == GameStatus.Check || evalStatus == GameStatus.Checkmate)
+                ? FindKingPosition(_board.CurrentTurn)
+                : null;
+
+            double evalScore = snap.EvalScore;
+            string evalStr = Math.Abs(evalScore) < 0.05
+                ? "0.0 (Cân bằng)"
+                : (evalScore > 0 ? $"+{evalScore:0.0} Trắng ưu" : $"{evalScore:0.0} Đen ưu");
+
+            int maxPly = _analysisTimeline.Count - 1;
+            if (lblAnalysisInfo != null)
+                lblAnalysisInfo.Text = $"Bước {_analysisPlyIndex}/{maxPly}  •  {evalStr}";
+
+            if (btnAnaFirst != null) btnAnaFirst.Enabled = _analysisPlyIndex > 0;
+            if (btnAnaPrev != null) btnAnaPrev.Enabled = _analysisPlyIndex > 0;
+            if (btnAnaNext != null) btnAnaNext.Enabled = _analysisPlyIndex < maxPly;
+            if (btnAnaLast != null) btnAnaLast.Enabled = _analysisPlyIndex < maxPly;
+
+            if (syncHistorySelection && lstMoveHistory != null && _historyLineEndPly.Count > 0)
+            {
+                _suppressHistorySelectionEvent = true;
+                try
+                {
+                    if (_analysisPlyIndex == 0)
+                    {
+                        lstMoveHistory.ClearSelected();
+                    }
+                    else
+                    {
+                        int matchLine = -1;
+                        for (int i = 0; i < _historyLineEndPly.Count; i++)
+                        {
+                            if (_historyLineEndPly[i] >= _analysisPlyIndex)
+                            {
+                                matchLine = i;
+                                break;
+                            }
+                        }
+                        if (matchLine >= 0 && matchLine < lstMoveHistory.Items.Count)
+                        {
+                            lstMoveHistory.SelectedIndex = matchLine;
+                        }
+                    }
+                }
+                finally
+                {
+                    _suppressHistorySelectionEvent = false;
+                }
+            }
+
+            UpdateCapturedDisplays();
+            CapNhatGiaoDienBanCo();
+            UpdateTurnStatusPanel($"🔍 PHÂN TÍCH: {snap.Description.ToUpper()}", "Dùng < > hoặc bấm vào biên bản để xem từng nước.");
+        }
+
+        private async void BtnAnaBestMove_Click(object? sender, EventArgs e)
+        {
+            if (!_isAnalysisMode || _isEntertainmentMode || _isAiThinking || btnAnaBestMove == null) return;
+
+            PieceColor sideToMove = _board.CurrentTurn;
+            _isAiThinking = true;
+            btnAnaBestMove.Enabled = false;
+            btnAnaBestMove.Text = "⏳ Đang tính nước tối ưu...";
+
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMove(_board, sideToMove, depth: 3));
+
+            _isAiThinking = false;
+            if (!btnAnaBestMove.IsDisposed)
+            {
+                btnAnaBestMove.Enabled = true;
+                btnAnaBestMove.Text = "✦ Phân tích nước tốt nhất tại thế cờ này";
+            }
+
+            if (_hintMove != null)
+            {
+                var piece = _board.GetPieceAt(_hintMove.From);
+                string bestNote = BuildMoveNotation(piece, _hintMove, _board.GetPieceAt(_hintMove.To) != null);
+                UpdateTurnStatusPanel(
+                    $"✦ GỢI Ý CHO {GetSideVietnamese(sideToMove).ToUpper()}: {bestNote}",
+                    "Ô màu xanh dương trên bàn cờ là nước đi tối ưu của AI."
+                );
+            }
+            else
+            {
+                UpdateTurnStatusPanel("✦ KHÔNG CÒN NƯỚC ĐI HỢP LỆ", "Thế cờ tại thời điểm này đã kết thúc.");
+            }
+
+            CapNhatGiaoDienBanCo();
         }
 
         private void ExitRoomToPreviousView()
@@ -4379,7 +4706,7 @@ namespace ChessGame.App.Views
             btnSound.Bounds = new Rectangle(18 + halfBtnW + btnGap, row1Y, sideInnerW - halfBtnW - btnGap, 38);
 
             int topOfControlsY = row1Y;
-            if (btnUndoMove != null)
+            if (btnUndoMove != null && btnUndoMove.Visible)
             {
                 int undoY = topOfControlsY - btnGap - 38;
                 btnUndoMove.Bounds = new Rectangle(18, undoY, sideInnerW, 38);
@@ -4393,7 +4720,32 @@ namespace ChessGame.App.Views
                 topOfControlsY = hintY;
             }
 
-            if (pnlHeldCardBox != null)
+            if (pnlAnalysisBox != null && pnlAnalysisBox.Visible)
+            {
+                bool showBestMoveBtn = btnAnaBestMove != null && !_isEntertainmentMode;
+                int anaBoxH = showBestMoveBtn ? 114 : 76;
+                int anaY = topOfControlsY - btnGap - anaBoxH;
+                pnlAnalysisBox.Bounds = new Rectangle(18, anaY, sideInnerW, anaBoxH);
+                if (lblAnalysisInfo != null)
+                    lblAnalysisInfo.Width = sideInnerW - 24;
+
+                int navGap = 8;
+                int navW = (sideInnerW - 24 - navGap * 3) / 4;
+                if (btnAnaFirst != null) btnAnaFirst.Bounds = new Rectangle(12, 34, navW, 32);
+                if (btnAnaPrev != null) btnAnaPrev.Bounds = new Rectangle(12 + (navW + navGap), 34, navW, 32);
+                if (btnAnaNext != null) btnAnaNext.Bounds = new Rectangle(12 + (navW + navGap) * 2, 34, navW, 32);
+                if (btnAnaLast != null) btnAnaLast.Bounds = new Rectangle(12 + (navW + navGap) * 3, 34, sideInnerW - 24 - (navW + navGap) * 3, 32);
+                if (btnAnaBestMove != null)
+                {
+                    btnAnaBestMove.Visible = showBestMoveBtn;
+                    if (showBestMoveBtn)
+                        btnAnaBestMove.Bounds = new Rectangle(12, 72, sideInnerW - 24, 34);
+                }
+
+                topOfControlsY = anaY;
+            }
+
+            if (pnlHeldCardBox != null && pnlHeldCardBox.Visible)
             {
                 int cardBoxY = topOfControlsY - btnGap - 104;
                 pnlHeldCardBox.Bounds = new Rectangle(18, cardBoxY, sideInnerW, 104);
