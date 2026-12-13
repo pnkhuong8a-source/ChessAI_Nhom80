@@ -1558,9 +1558,8 @@ namespace ChessGame.App.Views
 
             PieceColor enemySide = moverSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
             var sim = CloneBoardForSimulation(_board);
-            var simMove = sim.GetAllValidMoves(moverSide)
-                .FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType)
-                ?? move;
+            var simMove = sim.GetAllValidMoves(moverSide).FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType);
+            if (simMove == null) return false;
             sim.ApplyMove(simMove);
 
             return IsSquareDefendedByColor(sim, move.To, enemySide) && (moverVal - targetVal >= 3);
@@ -1680,10 +1679,8 @@ namespace ChessGame.App.Views
             int thinkDelayMs = ComputeBotThinkDelayMs(isOpeningFirstMove);
 
             var thinkDelayTask = Task.Delay(thinkDelayMs);
-            var computeMoveTask = Task.Run(() => SelectBotMoveByDifficulty());
-
-            await Task.WhenAll(thinkDelayTask, computeMoveTask);
-            var aiMove = computeMoveTask.Result;
+            var aiMove = SelectBotMoveByDifficulty();
+            await thinkDelayTask;
 
             if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                 return;
@@ -1966,9 +1963,8 @@ namespace ChessGame.App.Views
             if (skillTier >= 3)
             {
                 var sim = CloneBoardForSimulation(_board);
-                var simMove = sim.GetAllValidMoves(_botColor)
-                    .FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType)
-                    ?? move;
+                var simMove = sim.GetAllValidMoves(_botColor).FirstOrDefault(m => m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType);
+                if (simMove == null) return score;
                 sim.ApplyMove(simMove);
 
                 var statusAfter = RuleEngine.EvaluateGameStatus(sim, _humanColor);
@@ -2125,7 +2121,8 @@ namespace ChessGame.App.Views
             btnHint.Enabled = false;
             btnHint.Text = "⏳ Đang phân tích...";
 
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMove(_board, targetSide, depth: 3));
+            await Task.Delay(50);
+            _hintMove = _aiSolver.FindBestMove(_board, targetSide, depth: 3);
 
             _isAiThinking = false;
             UpdateUndoButtonState();
