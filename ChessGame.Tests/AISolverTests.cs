@@ -183,5 +183,18 @@ namespace ChessGame.Tests
             Assert.NotNull(hintMove);
             Assert.Contains(allValidMoves, m => m.From == hintMove!.From && m.To == hintMove.To);
         }
+
+        // Test 11: Tìm kiếm của AI không được để lại thế cờ "rác" trong bảng đếm lặp
+        [Fact]
+        public void Test11_Search_DoesNotLeakRepetitionEntries()
+        {
+            var board = ChessGame.Core.Patterns.PieceFactory.CreateBoardFromFen(
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
+            int before = board.TrackedPositionCount;
+
+            _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.Equal(before, board.TrackedPositionCount);
+        }
     }
 }

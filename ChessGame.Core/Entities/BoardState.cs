@@ -116,8 +116,13 @@ namespace ChessGame.Core.Entities
                 _moveHistory.Pop();
 
             string currentFen = ToFenString();
-            if (_fenRepetitionCount.ContainsKey(currentFen))
-                _fenRepetitionCount[currentFen] = Math.Max(0, _fenRepetitionCount[currentFen] - 1);
+            if (_fenRepetitionCount.TryGetValue(currentFen, out int count))
+            {
+                if (count <= 1)
+                    _fenRepetitionCount.Remove(currentFen);
+                else
+                    _fenRepetitionCount[currentFen] = count - 1;
+            }
 
             // Hoàn tác quân chính (trả lại quân Tốt gốc nếu đã phong cấp)
             SetPieceAt(move.From, move.MovedPiece);
@@ -156,6 +161,8 @@ namespace ChessGame.Core.Entities
 
             CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
         }
+
+        public int TrackedPositionCount => _fenRepetitionCount.Count;
 
         public bool IsThreefoldRepetition() => _fenRepetitionCount.GetValueOrDefault(ToFenString(), 0) >= 3;
 
