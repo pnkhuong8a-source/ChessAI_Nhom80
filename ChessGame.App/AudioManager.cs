@@ -1,66 +1,132 @@
-﻿using System.Media;
+﻿using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ChessGame.App
 {
     public static class AudioManager
     {
-        private static readonly string SoundsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Sounds");
+        private static readonly string SoundsFolder =
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Sounds");
 
-        private static readonly SoundPlayer _movePlayer = new SoundPlayer(Path.Combine(SoundsFolder, "move.wav"));
-        private static readonly SoundPlayer _capturePlayer = new SoundPlayer(Path.Combine(SoundsFolder, "capture.wav"));
-        private static readonly SoundPlayer _checkPlayer = new SoundPlayer(Path.Combine(SoundsFolder, "check.wav"));
-        private static readonly SoundPlayer _gameOverPlayer = new SoundPlayer(Path.Combine(SoundsFolder, "gameover.wav"));
+        private static readonly IntPtr _movePtr = LoadWavToPinnedMemory("move.wav");
+        private static readonly IntPtr _capturePtr = LoadWavToPinnedMemory("capture.wav");
+        private static readonly IntPtr _checkPtr = LoadWavToPinnedMemory("check.wav");
+        private static readonly IntPtr _gameOverPtr = LoadWavToPinnedMemory("gameover.wav");
 
-        /// <summary>
-        /// Trạng thái bật/tắt âm thanh (gắn với nút Loa trên giao diện Cài đặt)
-        /// </summary>
+        private const uint SND_ASYNC = 0x0001;
+        private const uint SND_NODEFAULT = 0x0002;
+        private const uint SND_MEMORY = 0x0004;
+
+        [DllImport("winmm.dll", SetLastError = true)]
+        private static extern bool PlaySound(IntPtr pszSound, IntPtr hmod, uint fdwSound);
+
         public static bool IsMuted { get; set; } = false;
 
-        /// <summary>
-        /// Nạp trước âm thanh vào RAM để khi đi quân không bị trễ tiếng
-        /// </summary>
-        public static void PreloadAll()
-        {
-            TryLoad(_movePlayer);
-            TryLoad(_capturePlayer);
-            TryLoad(_checkPlayer);
-            TryLoad(_gameOverPlayer);
-        }
+        // Giữ lại hàm này để tương thích nếu nơi khác đang gọi
+        public static void PreloadAll() { }
 
-        private static void TryLoad(SoundPlayer player)
+        private static IntPtr LoadWavToPinnedMemory(string fileName)
         {
             try
             {
-                if (File.Exists(player.SoundLocation))
-                    player.LoadAsync();
+                string path = Path.Combine(SoundsFolder, fileName);
+                if (!File.Exists(path)) return IntPtr.Zero;
+
+                byte[] rawBytes = File.ReadAllBytes(path);
+                byte[] trimmedBytes = TrimLeadingSilence(rawBytes);
+
+                // Ghim vùng nhớ cố định trong RAM để phát tức thì không qua ổ cứng
+                GCHandle handle = GCHandle.Alloc(trimmedBytes, GCHandleType.Pinned);
+                return handle.AddrOfPinnedObject();
             }
             catch
             {
-                // Bỏ qua nếu file đang bận hoặc chưa tồn tại
+                return IntPtr.Zero;
             }
         }
 
-        private static void PlaySound(SoundPlayer player)
+        /// <summary>
+        /// Tự động cắt bỏ đoạn im lặng ở đầu file WAV 16-bit PCM để tiếng vang lên ngay lập tức
+        /// </summary>
+        private static byte[] TrimLeadingSilence(byte[] wav)
         {
-            if (IsMuted) return;
+            if (wav.Length < 44) return wav;
+            if (Encoding.ASCII.GetString(wav, 0, 4) != "RIFF" ||
+                Encoding.ASCII.GetString(wav, 8, 4) != "WAVE")
+                return wav;
 
-            try
+            short audioFormat = 0;
+            short blockAlign = 0;
+            short bitsPerSample = 0;
+            int dataHeaderPos = -1;
+            int dataStart = -1;
+            int dataSize = 0;
+
+            int pos = 12;
+            while (pos + 8 <= wav.Length)
             {
-                if (File.Exists(player.SoundLocation))
+                string chunkId = Encoding.ASCII.GetString(wav, pos, 4);
+                int chunkSize = BitConverter.ToInt32(wav, pos + 4);
+                if (chunkSize < 0 || pos + 8 + chunkSize > wav.Length) break;
+
+                if (chunkId == "fmt " && chunkSize >= 16)
                 {
-                    player.Stop();
-                    player.Play(); // Phát bất đồng bộ, không làm khựng giao diện bàn cờ
+                    audioFormat = BitConverter.ToInt16(wav, pos + 8);
+                    blockAlign = BitConverter.ToInt16(wav, pos + 20);
+                    bitsPerSample = BitConverter.ToInt16(wav, pos + 22);
+                }
+                else if (chunkId == "data")
+                {
+                    dataHeaderPos = pos;
+                    dataStart = pos + 8;
+                    dataSize = chunkSize;
+                    break;
+                }
+
+                pos += 8 + chunkSize + (chunkSize % 2);
+            }
+
+            if (audioFormat != 1 || bitsPerSample != 16 || dataStart < 0 || blockAlign <= 0)
+                return wav;
+
+            int firstAudibleByte = dataStart + dataSize;
+            for (int i = dataStart; i + 1 < dataStart + dataSize; i += 2)
+            {
+                short sample = BitConverter.ToInt16(wav, i);
+                if (Math.Abs((int)sample) > 350)
+                {
+                    firstAudibleByte = i;
+                    break;
                 }
             }
-            catch
-            {
-                // Tránh crash ứng dụng nếu máy tính không có thiết bị phát âm thanh
-            }
+
+            int trimBytes = ((firstAudibleByte - dataStart) / blockAlign) * blockAlign;
+            if (trimBytes <= 0) return wav;
+
+            byte[] result = new byte[wav.Length - trimBytes];
+            Buffer.BlockCopy(wav, 0, result, 0, dataStart);
+            Buffer.BlockCopy(wav, dataStart + trimBytes, result, dataStart, wav.Length - (dataStart + trimBytes));
+
+            BitConverter.GetBytes(result.Length - 8).CopyTo(result, 4);
+            BitConverter.GetBytes(dataSize - trimBytes).CopyTo(result, dataHeaderPos + 4);
+            return result;
         }
 
-        public static void PlayMove() => PlaySound(_movePlayer);
-        public static void PlayCapture() => PlaySound(_capturePlayer);
-        public static void PlayCheck() => PlaySound(_checkPlayer);
-        public static void PlayGameOver() => PlaySound(_gameOverPlayer);
+        private static void PlayPtr(IntPtr soundPtr)
+        {
+            if (IsMuted || soundPtr == IntPtr.Zero) return;
+            try
+            {
+                PlaySound(soundPtr, IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+            }
+            catch { }
+        }
+
+        public static void PlayMove() => PlayPtr(_movePtr);
+        public static void PlayCapture() => PlayPtr(_capturePtr != IntPtr.Zero ? _capturePtr : _movePtr);
+        public static void PlayCheck() => PlayPtr(_checkPtr != IntPtr.Zero ? _checkPtr : _movePtr);
+        public static void PlayGameOver() => PlayPtr(_gameOverPtr != IntPtr.Zero ? _gameOverPtr : _movePtr);
     }
 }

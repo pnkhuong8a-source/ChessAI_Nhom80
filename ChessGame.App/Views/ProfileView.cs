@@ -2,657 +2,1186 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace ChessGame.App.Views
 {
     public partial class ProfileView : UserControl
     {
-        private record MatchHistoryItem(
-            string Mode,
-            string SubMode,
-            string OpponentName,
-            bool IsBot,
-            string Result,
-            string TimeAgo
-        );
-
-        private readonly List<MatchHistoryItem> _recentMatches = new()
+        public sealed class RecordedMatchItem
         {
-            new("Đấu Giải Trí", "Vào nhanh • 52 Thẻ", "Bot Chiến Thuật", true, "Thắng", "Gần đây"),
-            new("Đấu Luyện", "Cấp độ Trung bình", "Bot Luyện Tập", true, "Thắng", "Hôm qua"),
-            new("Đấu Thường", "1vs1 Cùng máy", "Người chơi 2", false, "Hòa", "2 ngày trước"),
-            new("Đấu Giải Trí", "Phòng 1vs1 • 52 Thẻ", "Người chơi 2", false, "Thắng", "3 ngày trước")
-        };
+            public string Username { get; set; } = string.Empty;
+            public string ModeTitle { get; set; } = string.Empty;
+            public string ModeSub { get; set; } = string.Empty;
+            public string OpponentName { get; set; } = string.Empty;
+            public string OpponentSub { get; set; } = string.Empty;
+            /// <summary>"Win", "Loss", hoặc "Draw"</summary>
+            public string Outcome { get; set; } = "Draw";
+            public DateTime PlayedAtUtc { get; set; } = DateTime.UtcNow;
+        }
 
-        private string _playerName = "Kỳ Thủ ChessGo";
-        private Image? _customAvatar;
+        private static readonly string HistoryFilePath = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory,
+            "Data",
+            "match_history.json");
 
-        private Panel pnlHeader = null!;
+        private Image? _bgImage;
+        private Bitmap? _cachedBgBitmap;
+        private Size _cachedBgSize = Size.Empty;
+
+        // Top bar
+        private Panel pnlTopBar = null!;
+        private Button btnBack = null!;
+        private Label lblPageTitle = null!;
+        private Label lblTopRightTag = null!;
+
+        // Main shell
+        private Panel pnlContent = null!;
+
+        // Left profile card
         private Panel pnlLeftCard = null!;
-        private Panel pnlRightArea = null!;
-        private Panel pnlStatsGrid = null!;
-        private Panel pnlHistoryCard = null!;
-        private Panel pnlHistoryRows = null!;
+        private Panel pnlAvatarCircle = null!;
+        private Label lblDisplayName = null!;
+        private Label lblSubMeta = null!;
+        private Panel pnlLeftDivider = null!;
+        private Panel pnlRowAccount = null!;
+        private Label lblAccountValue = null!;
+        private Panel pnlRowCountry = null!;
+        private Label lblCountryValue = null!;
+        private Panel pnlRowDeck = null!;
+        private Panel pnlRankSummaryCard = null!;
+        private Label lblRankTitle = null!;
+        private Label lblRankDetail = null!;
+        private Button btnEditName = null!;
 
-        private PictureBox picAvatar = null!;
-        private Label lblPlayerName = null!;
+        // Right KPI cards
+        private Panel pnlKpiGrid = null!;
+        private Panel cardTotalMatches = null!;
+        private Label lblTotalMatchesVal = null!;
+        private Label lblTotalMatchesSub = null!;
+
+        private Panel cardWinRate = null!;
+        private Label lblWinRateVal = null!;
+        private Label lblWinRateSub = null!;
+
+        private Panel cardWins = null!;
+        private Label lblWinsVal = null!;
+        private Label lblWinsSub = null!;
+
+        private Panel cardModes = null!;
+        private Label lblModesVal = null!;
+        private Label lblModesSub = null!;
+
+        // Right match history card
+        private Panel pnlHistoryCard = null!;
+        private Label lblHistoryHeader = null!;
+        private Label lblHistorySub = null!;
+        private Panel pnlTableColHeader = null!;
+        private Label lblColMode = null!;
+        private Label lblColOpponent = null!;
+        private Label lblColResult = null!;
+        private Label lblColTime = null!;
+        private Panel pnlTableDivider = null!;
+        private Panel pnlHistoryRowsHost = null!;
+
+        private List<RecordedMatchItem> _userMatches = new();
 
         public ProfileView()
         {
             InitializeComponent();
             this.DoubleBuffered = true;
-
-            var acc = LoginView.CurrentAccount;
-            if (acc != null && !string.IsNullOrWhiteSpace(acc.FullName))
-                _playerName = acc.FullName;
-            else if (acc != null && !string.IsNullOrWhiteSpace(acc.Username))
-                _playerName = acc.Username;
+            _bgImage = LoginView.LoadBackgroundImage();
 
             BuildProfileUI();
+            ReloadProfileData();
 
-            this.Resize += (s, e) => LayoutUI();
-            LayoutUI();
+            this.Disposed += (s, e) =>
+            {
+                _cachedBgBitmap?.Dispose();
+                _bgImage?.Dispose();
+            };
+
+            this.Resize += (s, e) =>
+            {
+                if (this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
+                {
+                    LayoutProfileUI();
+                    this.Invalidate();
+                }
+            };
         }
 
+        // ==================== LƯU & TÍNH TOÁN LỊCH SỬ / TỶ LỆ THẮNG ====================
+        public static void RecordMatchResult(
+            string modeTitle,
+            string modeSub,
+            string opponentName,
+            string opponentSub,
+            string outcome)
+        {
+            try
+            {
+                var user = LoginView.CurrentAccount;
+                string username = !string.IsNullOrWhiteSpace(user?.Username)
+                    ? user.Username.Trim()
+                    : "guest";
+
+                var allMatches = LoadAllMatches();
+                allMatches.Insert(0, new RecordedMatchItem
+                {
+                    Username = username,
+                    ModeTitle = modeTitle,
+                    ModeSub = modeSub,
+                    OpponentName = opponentName,
+                    OpponentSub = opponentSub,
+                    Outcome = outcome,
+                    PlayedAtUtc = DateTime.UtcNow
+                });
+
+                // Giữ tối đa 100 ván gần nhất
+                if (allMatches.Count > 100)
+                {
+                    allMatches = allMatches.Take(100).ToList();
+                }
+
+                SaveAllMatches(allMatches);
+                SyncUserAccountStatsIfPresent(user, allMatches.Where(m =>
+                    string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase)).ToList());
+            }
+            catch
+            {
+                // Bỏ qua lỗi I/O ngoại lệ để không ảnh hưởng luồng kết thúc trận
+            }
+        }
+
+        private static List<RecordedMatchItem> LoadAllMatches()
+        {
+            try
+            {
+                if (!File.Exists(HistoryFilePath))
+                    return new List<RecordedMatchItem>();
+
+                string json = File.ReadAllText(HistoryFilePath);
+                return JsonSerializer.Deserialize<List<RecordedMatchItem>>(json) ?? new List<RecordedMatchItem>();
+            }
+            catch
+            {
+                return new List<RecordedMatchItem>();
+            }
+        }
+
+        private static void SaveAllMatches(List<RecordedMatchItem> items)
+        {
+            string? dir = Path.GetDirectoryName(HistoryFilePath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string json = JsonSerializer.Serialize(items, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(HistoryFilePath, json);
+        }
+
+        private static void SyncUserAccountStatsIfPresent(object? account, List<RecordedMatchItem> userMatches)
+        {
+            if (account == null) return;
+
+            int total = userMatches.Count;
+            int wins = userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
+            int losses = userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
+            int draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
+
+            var type = account.GetType();
+            TrySetIntProperty(type, account, "TotalMatches", total);
+            TrySetIntProperty(type, account, "MatchesPlayed", total);
+            TrySetIntProperty(type, account, "Wins", wins);
+            TrySetIntProperty(type, account, "Losses", losses);
+            TrySetIntProperty(type, account, "Draws", draws);
+        }
+
+        private static void TrySetIntProperty(Type type, object target, string propName, int value)
+        {
+            var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance);
+            if (prop != null && prop.CanWrite && prop.PropertyType == typeof(int))
+            {
+                prop.SetValue(target, value);
+            }
+        }
+
+        private static string GetAccountCountry()
+        {
+            var user = LoginView.CurrentAccount;
+            if (user == null) return "Việt Nam";
+
+            var prop = user.GetType().GetProperty("Country", BindingFlags.Public | BindingFlags.Instance);
+            if (prop != null && prop.PropertyType == typeof(string))
+            {
+                string? val = prop.GetValue(user) as string;
+                if (!string.IsNullOrWhiteSpace(val))
+                    return val.Trim();
+            }
+            return "Việt Nam";
+        }
+
+        // ==================== VẼ NỀN ====================
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
+            {
+                EnsureCachedBackground();
+                if (_cachedBgBitmap != null)
+                {
+                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
+                    return;
+                }
+            }
+            base.OnPaintBackground(e);
+        }
+
+        private void EnsureCachedBackground()
+        {
+            if (_bgImage == null) return;
+            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
+
+            _cachedBgBitmap?.Dispose();
+            _cachedBgSize = this.ClientSize;
+            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
+
+            using var g = Graphics.FromImage(_cachedBgBitmap);
+            LoginView.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
+            using var veilBrush = new SolidBrush(Color.FromArgb(168, 248, 244, 236));
+            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
+        }
+
+        // ==================== KHỞI TẠO GIAO DIỆN ====================
         private void BuildProfileUI()
         {
-            // 1. HEADER BAR
-            pnlHeader = new Panel
+            this.SuspendLayout();
+
+            // 1. Thanh điều hướng trên cùng
+            pnlTopBar = new Panel
             {
-                Height = 56,
+                Height = 44,
                 BackColor = Color.Transparent
             };
-            this.Controls.Add(pnlHeader);
+            this.Controls.Add(pnlTopBar);
 
-            var btnBack = new Button
+            btnBack = new Button
             {
                 Text = "← QUAY LẠI",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Size = new Size(125, 38),
-                Location = new Point(0, 9),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
+                Size = new Size(124, 36),
+                Location = new Point(0, 4),
+                UseCompatibleTextRendering = true,
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnBack.Paint += (s, e) => ApplyRoundedCorners(btnBack, 12);
+            SetRoundedRegion(btnBack, 10);
             btnBack.Click += (s, e) =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new LobbyView());
             };
-            pnlHeader.Controls.Add(btnBack);
+            pnlTopBar.Controls.Add(btnBack);
 
-            var lblTitle = new Label
+            lblPageTitle = new Label
             {
-                Text = "HỒ SƠ KỲ THỦ   •   CHESS GO",
+                Text = "HỒ SƠ KỲ THỦ  •  CHESS GO",
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
-                Location = new Point(142, 12),
-                AutoSize = true
-            };
-            pnlHeader.Controls.Add(lblTitle);
-
-            var lblQuickMeta = new Label
-            {
-                Name = "lblQuickMeta",
-                Text = "♟ CHƠI CỤC BỘ   •   3 CHẾ ĐỘ ĐẤU",
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                AutoSize = true,
+                Size = new Size(460, 36),
+                Location = new Point(140, 4),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
-            pnlHeader.Controls.Add(lblQuickMeta);
+            pnlTopBar.Controls.Add(lblPageTitle);
 
-            // 2. CỘT TRÁI (34%): THẺ THÔNG TIN CÁ NHÂN
+            lblTopRightTag = new Label
+            {
+                Text = "♟ CHƠI CỤC BỘ   •   3 CHẾ ĐỘ ĐẤU",
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
+                Size = new Size(340, 36),
+                TextAlign = ContentAlignment.MiddleRight,
+                UseCompatibleTextRendering = true,
+                Tag = "primary"
+            };
+            pnlTopBar.Controls.Add(lblTopRightTag);
+
+            // 2. Khung nội dung chính
+            pnlContent = new Panel
+            {
+                BackColor = Color.Transparent
+            };
+            this.Controls.Add(pnlContent);
+
+            // 3. Thẻ Hồ Sơ Bên Trái (Không có nút/icon chỉnh avatar)
             pnlLeftCard = new Panel
             {
                 Tag = "card"
             };
-            pnlLeftCard.Paint += (s, e) => ApplyRoundedCorners(pnlLeftCard, 18);
-            this.Controls.Add(pnlLeftCard);
-
-            BuildLeftColumn();
-
-            // 3. CỘT PHẢI (66%): 4 THẺ THỐNG KÊ + LỊCH SỬ ĐẤU GẦN ĐÂY
-            pnlRightArea = new Panel
+            SetRoundedRegion(pnlLeftCard, 18);
+            pnlLeftCard.Paint += (s, e) =>
             {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(Color.FromArgb(75, ThemeManager.Primary), 1.5f);
+                e.Graphics.DrawRectangle(pen, 0, 0, pnlLeftCard.Width - 1, pnlLeftCard.Height - 1);
+            };
+            pnlContent.Controls.Add(pnlLeftCard);
+
+            pnlAvatarCircle = new Panel
+            {
+                Size = new Size(92, 92),
                 BackColor = Color.Transparent
             };
-            this.Controls.Add(pnlRightArea);
-
-            pnlStatsGrid = new Panel
+            pnlAvatarCircle.Paint += (s, e) =>
             {
-                Height = 104,
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var outerFill = new SolidBrush(Color.FromArgb(26, ThemeManager.Primary));
+                using var outerPen = new Pen(ThemeManager.Primary, 2.2f);
+                e.Graphics.FillEllipse(outerFill, 2, 2, 87, 87);
+                e.Graphics.DrawEllipse(outerPen, 2, 2, 87, 87);
+
+                using var innerPen = new Pen(Color.FromArgb(90, ThemeManager.Primary), 1.2f);
+                e.Graphics.DrawEllipse(innerPen, 9, 9, 73, 73);
+
+                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                using var brush = new SolidBrush(ThemeManager.Primary);
+                using var font = new Font("Segoe UI Symbol", 34f, FontStyle.Bold);
+                e.Graphics.DrawString("♚", font, brush, new RectangleF(0, 2, 92, 90), sf);
+            };
+            pnlLeftCard.Controls.Add(pnlAvatarCircle);
+
+            lblDisplayName = new Label
+            {
+                Text = "Kỳ thủ",
+                Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
+                Height = 36,
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true
+            };
+            pnlLeftCard.Controls.Add(lblDisplayName);
+
+            lblSubMeta = new Label
+            {
+                Text = "@user  •  Việt Nam",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Height = 24,
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseCompatibleTextRendering = true,
+                Tag = "primary"
+            };
+            pnlLeftCard.Controls.Add(lblSubMeta);
+
+            pnlLeftDivider = new Panel
+            {
+                Height = 1,
+                BackColor = Color.FromArgb(65, ThemeManager.Primary)
+            };
+            pnlLeftCard.Controls.Add(pnlLeftDivider);
+
+            pnlRowAccount = CreateLeftInfoRow("TÀI KHOẢN CỤC BỘ", "👤 @user", "Đã lưu máy", out lblAccountValue);
+            pnlRowCountry = CreateLeftInfoRow("QUỐC GIA / KHU VỰC", "🌐 Việt Nam", "Hồ sơ", out lblCountryValue);
+            pnlRowDeck = CreateLeftInfoRow("BỘ SƯU TẬP THẺ BÀI", "🃏 52 Thẻ Chiến Thuật", "4 Cấp độ", out _);
+
+            pnlLeftCard.Controls.Add(pnlRowAccount);
+            pnlLeftCard.Controls.Add(pnlRowCountry);
+            pnlLeftCard.Controls.Add(pnlRowDeck);
+
+            // Thẻ tóm tắt danh hiệu & phong độ ở cột trái
+            pnlRankSummaryCard = new Panel
+            {
+                Height = 96,
+                Tag = "sidebar"
+            };
+            SetRoundedRegion(pnlRankSummaryCard, 14);
+            pnlRankSummaryCard.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(Color.FromArgb(75, ThemeManager.Primary), 1.2f);
+                e.Graphics.DrawRectangle(pen, 0, 0, pnlRankSummaryCard.Width - 1, pnlRankSummaryCard.Height - 1);
+            };
+            pnlLeftCard.Controls.Add(pnlRankSummaryCard);
+
+            var lblRankCap = new Label
+            {
+                Text = "DANH HIỆU & PHONG ĐỘ",
+                Font = new Font("Consolas", 8.4f, FontStyle.Bold),
+                Location = new Point(16, 12),
+                Size = new Size(300, 18),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
+                Tag = "muted"
+            };
+            pnlRankSummaryCard.Controls.Add(lblRankCap);
+
+            lblRankTitle = new Label
+            {
+                Text = "♟ Tân Kỳ Thủ",
+                Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
+                Location = new Point(16, 33),
+                Size = new Size(320, 26),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
+                Tag = "primary"
+            };
+            pnlRankSummaryCard.Controls.Add(lblRankTitle);
+
+            lblRankDetail = new Label
+            {
+                Text = "Chưa có ván đấu nào được ghi nhận",
+                Font = new Font("Segoe UI", 8.8f),
+                Location = new Point(16, 62),
+                Size = new Size(320, 22),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
+                Tag = "muted"
+            };
+            pnlRankSummaryCard.Controls.Add(lblRankDetail);
+
+            btnEditName = new Button
+            {
+                Text = "✎  Chỉnh sửa tên hiển thị",
+                Font = new Font("Segoe UI", 9.6f, FontStyle.Bold),
+                Height = 42,
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnEditName, 12);
+            btnEditName.Click += BtnEditName_Click;
+            pnlLeftCard.Controls.Add(btnEditName);
+
+            // 4. Hàng 4 Thẻ Thống Kê KPI Bên Phải Trên
+            pnlKpiGrid = new Panel
+            {
+                Height = 114,
                 BackColor = Color.Transparent
             };
-            pnlRightArea.Controls.Add(pnlStatsGrid);
+            pnlContent.Controls.Add(pnlKpiGrid);
 
+            cardTotalMatches = CreateKpiCard("Tổng trận", "♟", ThemeManager.Primary, "0", "0 Thắng / 0 Thua / 0 Hòa", out lblTotalMatchesVal, out lblTotalMatchesSub);
+            cardWinRate = CreateKpiCard("Tỷ lệ thắng", "◎", Color.FromArgb(46, 125, 82), "0.0%", "Chưa có dữ liệu", out lblWinRateVal, out lblWinRateSub);
+            cardWins = CreateKpiCard("Trận thắng", "🏆", Color.FromArgb(182, 118, 34), "0", "Số ván giành chiến thắng", out lblWinsVal, out lblWinsSub);
+            cardModes = CreateKpiCard("Chế độ chơi", "▣", Color.FromArgb(62, 108, 168), "3 Chế độ", "Luyện • Thường • Giải trí", out lblModesVal, out lblModesSub);
+
+            pnlKpiGrid.Controls.Add(cardTotalMatches);
+            pnlKpiGrid.Controls.Add(cardWinRate);
+            pnlKpiGrid.Controls.Add(cardWins);
+            pnlKpiGrid.Controls.Add(cardModes);
+
+            // 5. Bảng Lịch Sử Đấu Gần Đây
             pnlHistoryCard = new Panel
             {
                 Tag = "card"
             };
-            pnlHistoryCard.Paint += (s, e) => ApplyRoundedCorners(pnlHistoryCard, 18);
-            pnlRightArea.Controls.Add(pnlHistoryCard);
-
-            BuildHistoryHeader();
-        }
-
-        private void BuildLeftColumn()
-        {
-            var acc = LoginView.CurrentAccount;
-            string usernameText = acc != null && !string.IsNullOrWhiteSpace(acc.Username)
-                ? $"@{acc.Username}"
-                : "@guest";
-            string nationText = acc != null && !string.IsNullOrWhiteSpace(acc.Nationality)
-                ? acc.Nationality
-                : "Việt Nam";
-
-            // Khung Avatar tròn
-            picAvatar = new PictureBox
+            SetRoundedRegion(pnlHistoryCard, 18);
+            pnlHistoryCard.Paint += (s, e) =>
             {
-                Name = "picAvatar",
-                Size = new Size(92, 92),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                Tag = "card-high",
-                Cursor = Cursors.Hand
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(Color.FromArgb(75, ThemeManager.Primary), 1.5f);
+                e.Graphics.DrawRectangle(pen, 0, 0, pnlHistoryCard.Width - 1, pnlHistoryCard.Height - 1);
             };
-            picAvatar.Paint += (s, e) =>
-            {
-                ApplyRoundedCorners(picAvatar, 46);
-                if (_customAvatar == null)
-                {
-                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    using var brush = new SolidBrush(ThemeManager.Primary);
-                    using var font = new Font("Segoe UI Symbol", 34f, FontStyle.Bold);
-                    e.Graphics.DrawString("♚", font, brush, new RectangleF(0, 0, picAvatar.Width, picAvatar.Height), sf);
-                }
-                using var pen = new Pen(ThemeManager.Primary, 3f);
-                e.Graphics.DrawEllipse(pen, 1, 1, picAvatar.Width - 3, picAvatar.Height - 3);
-            };
-            picAvatar.Click += (s, e) => ChangeAvatarImage();
-            pnlLeftCard.Controls.Add(picAvatar);
+            pnlContent.Controls.Add(pnlHistoryCard);
 
-            // Nút đổi ảnh tròn nhỏ góc dưới avatar
-            var btnCam = new Button
+            lblHistoryHeader = new Label
             {
-                Name = "btnCam",
-                Text = "📷",
-                Font = new Font("Segoe UI Emoji", 9f),
-                Size = new Size(30, 30),
-                Cursor = Cursors.Hand
+                Text = "🕒  LỊCH SỬ ĐẤU GẦN ĐÂY",
+                Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
+                Location = new Point(22, 16),
+                Size = new Size(360, 28),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true
             };
-            btnCam.Paint += (s, e) => ApplyRoundedCorners(btnCam, 15);
-            btnCam.Click += (s, e) => ChangeAvatarImage();
-            pnlLeftCard.Controls.Add(btnCam);
-            btnCam.BringToFront();
+            pnlHistoryCard.Controls.Add(lblHistoryHeader);
 
-            lblPlayerName = new Label
+            lblHistorySub = new Label
             {
-                Name = "lblPlayerName",
-                Text = _playerName,
-                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+                Text = "Các ván đấu gần nhất",
+                Font = new Font("Segoe UI", 9f),
+                Size = new Size(240, 28),
+                TextAlign = ContentAlignment.MiddleRight,
+                UseCompatibleTextRendering = true,
+                Tag = "muted"
+            };
+            pnlHistoryCard.Controls.Add(lblHistorySub);
+
+            pnlTableColHeader = new Panel
+            {
                 Height = 28,
-                TextAlign = ContentAlignment.MiddleCenter
+                BackColor = Color.Transparent
             };
-            pnlLeftCard.Controls.Add(lblPlayerName);
+            pnlHistoryCard.Controls.Add(pnlTableColHeader);
 
-            var lblIdBadge = new Label
+            lblColMode = CreateTableHeaderLabel("CHẾ ĐỘ", ContentAlignment.MiddleLeft);
+            lblColOpponent = CreateTableHeaderLabel("ĐỐI THỦ", ContentAlignment.MiddleLeft);
+            lblColResult = CreateTableHeaderLabel("KẾT QUẢ", ContentAlignment.MiddleCenter);
+            lblColTime = CreateTableHeaderLabel("THỜI GIAN", ContentAlignment.MiddleRight);
+
+            pnlTableColHeader.Controls.AddRange(new Control[] { lblColMode, lblColOpponent, lblColResult, lblColTime });
+
+            pnlTableDivider = new Panel
             {
-                Name = "lblIdBadge",
-                Text = $"{usernameText}   •   {nationText}",
-                Font = new Font("Consolas", 8.8f, FontStyle.Bold),
-                Height = 20,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Tag = "primary"
+                Height = 1,
+                BackColor = Color.FromArgb(65, ThemeManager.Primary)
             };
-            pnlLeftCard.Controls.Add(lblIdBadge);
+            pnlHistoryCard.Controls.Add(pnlTableDivider);
 
-            // Khối 1: Thông tin tài khoản
-            var pnlAccountInfo = CreateInfoBlock("TÀI KHOẢN CỤC BỘ", $"👤  {usernameText}", "Đã lưu máy", 184, 62);
-            pnlAccountInfo.Name = "pnlAccountInfo";
-            pnlLeftCard.Controls.Add(pnlAccountInfo);
-
-            // Khối 2: Khu vực / Quốc tịch
-            var pnlNation = CreateInfoBlock("QUỐC GIA / KHU VỰC", $"🌏  {nationText}", "Hồ sơ", 258, 62);
-            pnlNation.Name = "pnlNation";
-            pnlLeftCard.Controls.Add(pnlNation);
-
-            // Khối 3: Chế độ yêu thích
-            var pnlFavoriteMode = CreateInfoBlock("BỘ SƯU TẬP THẺ BÀI", "🎴  52 Thẻ Chiến Thuật", "4 Cấp độ", 332, 62);
-            pnlFavoriteMode.Name = "pnlFavoriteMode";
-            pnlLeftCard.Controls.Add(pnlFavoriteMode);
-
-            // Nút chỉnh sửa hồ sơ ở đáy cột trái
-            var btnEditProfile = new Button
+            pnlHistoryRowsHost = new Panel
             {
-                Name = "btnEditProfile",
-                Text = "✎  Chỉnh sửa tên hiển thị",
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Height = 36,
-                Tag = "nav",
-                Cursor = Cursors.Hand
+                BackColor = Color.Transparent,
+                AutoScroll = true
             };
-            btnEditProfile.Paint += (s, e) => ApplyRoundedCorners(btnEditProfile, 10);
-            btnEditProfile.Click += (s, e) => EditDisplayName();
-            pnlLeftCard.Controls.Add(btnEditProfile);
+            pnlHistoryCard.Controls.Add(pnlHistoryRowsHost);
+
+            this.ResumeLayout(false);
         }
 
-        private Panel CreateInfoBlock(string caption, string mainValue, string badgeText, int top, int height)
+        private Panel CreateLeftInfoRow(string caption, string mainValue, string rightTag, out Label valueLabelOut)
         {
-            var pnl = new Panel
+            var box = new Panel
             {
-                Location = new Point(18, top),
-                Height = height,
+                Height = 64,
                 Tag = "sidebar"
             };
-            pnl.Paint += (s, e) => ApplyRoundedCorners(pnl, 14);
+            SetRoundedRegion(box, 14);
+            box.Paint += (s, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(55, ThemeManager.Primary), 1.1f);
+                e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1);
+            };
 
             var lblCap = new Label
             {
                 Text = caption,
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                Location = new Point(14, 10),
-                AutoSize = true,
+                Font = new Font("Consolas", 8.2f, FontStyle.Bold),
+                Location = new Point(16, 10),
+                Size = new Size(220, 18),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            pnl.Controls.Add(lblCap);
+            box.Controls.Add(lblCap);
 
-            var lblVal = new Label
+            valueLabelOut = new Label
             {
                 Text = mainValue,
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(14, 29),
-                AutoSize = true,
+                Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
+                Location = new Point(16, 30),
+                Size = new Size(240, 24),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "primary"
             };
-            pnl.Controls.Add(lblVal);
+            box.Controls.Add(valueLabelOut);
 
             var lblTag = new Label
             {
-                Name = "lblBlockBadge",
-                Text = badgeText,
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                AutoSize = true,
+                Text = rightTag,
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
+                Size = new Size(100, 44),
+                TextAlign = ContentAlignment.MiddleRight,
+                UseCompatibleTextRendering = true,
+                Tag = "muted",
+                Name = "lblRightTag"
+            };
+            box.Controls.Add(lblTag);
+
+            box.Resize += (s, e) =>
+            {
+                lblTag.Location = new Point(box.Width - lblTag.Width - 16, 10);
+            };
+
+            return box;
+        }
+
+        private Panel CreateKpiCard(
+            string title,
+            string iconSymbol,
+            Color accentColor,
+            string defaultVal,
+            string defaultSub,
+            out Label valLabelOut,
+            out Label subLabelOut)
+        {
+            var card = new Panel
+            {
+                Height = 114,
+                Tag = "card"
+            };
+            SetRoundedRegion(card, 16);
+            card.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(Color.FromArgb(70, ThemeManager.Primary), 1.3f);
+                e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+            };
+
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
+                Location = new Point(16, 12),
+                Size = new Size(160, 22),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            pnl.Controls.Add(lblTag);
+            card.Controls.Add(lblTitle);
 
-            return pnl;
-        }
-
-        private void BuildHistoryHeader()
-        {
-            var lblHistTitle = new Label
+            var lblIcon = new Label
             {
-                Text = "🕒   LỊCH SỬ ĐẤU GẦN ĐÂY",
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                Location = new Point(20, 14),
-                AutoSize = true
+                Text = iconSymbol,
+                Font = new Font("Segoe UI Symbol", 11.5f, FontStyle.Bold),
+                Size = new Size(28, 24),
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = accentColor,
+                UseCompatibleTextRendering = true,
+                Name = "lblKpiIcon"
             };
-            pnlHistoryCard.Controls.Add(lblHistTitle);
+            card.Controls.Add(lblIcon);
 
-            var lblHistSub = new Label
+            valLabelOut = new Label
             {
-                Name = "lblHistSub",
-                Text = "Các ván đấu gần nhất",
-                Font = new Font("Segoe UI", 8.5f),
-                AutoSize = true,
+                Text = defaultVal,
+                Font = new Font("Segoe UI", 18.5f, FontStyle.Bold),
+                Location = new Point(16, 38),
+                Size = new Size(220, 40),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true
+            };
+            card.Controls.Add(valLabelOut);
+
+            subLabelOut = new Label
+            {
+                Text = defaultSub,
+                Font = new Font("Segoe UI", 8.6f),
+                Location = new Point(16, 82),
+                Size = new Size(230, 22),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true,
                 Tag = "muted"
             };
-            pnlHistoryCard.Controls.Add(lblHistSub);
+            card.Controls.Add(subLabelOut);
 
-            var pnlTableHead = new Panel
+            var capturedVal = valLabelOut;
+            var capturedSub = subLabelOut;
+            card.Resize += (s, e) =>
             {
-                Name = "pnlTableHead",
-                Location = new Point(16, 48),
-                Height = 32,
-                Tag = "sidebar"
+                lblIcon.Location = new Point(card.Width - lblIcon.Width - 14, 11);
+                lblTitle.Width = card.Width - 52;
+                capturedVal.Width = card.Width - 32;
+                capturedSub.Width = card.Width - 32;
             };
-            pnlTableHead.Paint += (s, e) => ApplyRoundedCorners(pnlTableHead, 8);
-            pnlHistoryCard.Controls.Add(pnlTableHead);
 
-            AddColLabel(pnlTableHead, "CHẾ ĐỘ", 14, 190, ContentAlignment.MiddleLeft);
-            AddColLabel(pnlTableHead, "ĐỐI THỦ", 220, 230, ContentAlignment.MiddleLeft);
-            AddColLabel(pnlTableHead, "KẾT QUẢ", 465, 110, ContentAlignment.MiddleCenter);
-            AddColLabel(pnlTableHead, "THỜI GIAN", 595, 160, ContentAlignment.MiddleRight);
-
-            pnlHistoryRows = new Panel
-            {
-                Location = new Point(16, 86),
-                AutoScroll = true,
-                BackColor = Color.Transparent
-            };
-            pnlHistoryCard.Controls.Add(pnlHistoryRows);
+            return card;
         }
 
-        private void LayoutUI()
+        private static Label CreateTableHeaderLabel(string text, ContentAlignment align)
         {
-            if (pnlHeader == null || pnlLeftCard == null || pnlRightArea == null) return;
-
-            int marginX = 24;
-            int contentW = Math.Max(960, this.ClientSize.Width - marginX * 2);
-
-            pnlHeader.Location = new Point(marginX, 10);
-            pnlHeader.Width = contentW;
-            var lblMeta = pnlHeader.Controls["lblQuickMeta"];
-            if (lblMeta != null)
-                lblMeta.Location = new Point(contentW - lblMeta.Width, 18);
-
-            int bodyTop = pnlHeader.Bottom + 12;
-            int bodyH = Math.Max(520, this.ClientSize.Height - bodyTop - 18);
-            int gap = 18;
-            int leftW = (int)(contentW * 0.34);
-            int rightW = contentW - leftW - gap;
-
-            // Cột trái (34%)
-            pnlLeftCard.Location = new Point(marginX, bodyTop);
-            pnlLeftCard.Size = new Size(leftW, bodyH);
-
-            picAvatar.Location = new Point((leftW - picAvatar.Width) / 2, 18);
-            var btnCam = pnlLeftCard.Controls["btnCam"];
-            if (btnCam != null)
-                btnCam.Location = new Point(picAvatar.Right - 24, picAvatar.Bottom - 26);
-
-            lblPlayerName.Location = new Point(12, picAvatar.Bottom + 8);
-            lblPlayerName.Width = leftW - 24;
-
-            var lblId = pnlLeftCard.Controls["lblIdBadge"];
-            if (lblId != null)
+            return new Label
             {
-                lblId.Location = new Point(12, lblPlayerName.Bottom + 2);
-                lblId.Width = leftW - 24;
-            }
-
-            int blockW = leftW - 36;
-            foreach (string name in new[] { "pnlAccountInfo", "pnlNation", "pnlFavoriteMode" })
-            {
-                if (pnlLeftCard.Controls[name] is Panel blk)
-                {
-                    blk.Width = blockW;
-                    var badge = blk.Controls["lblBlockBadge"];
-                    if (badge != null)
-                        badge.Location = new Point(blockW - badge.Width - 14, 21);
-                }
-            }
-
-            var btnEdit = pnlLeftCard.Controls["btnEditProfile"];
-            if (btnEdit != null)
-            {
-                btnEdit.Location = new Point(18, bodyH - 48);
-                btnEdit.Width = blockW;
-            }
-
-            // Cột phải (66%)
-            pnlRightArea.Location = new Point(marginX + leftW + gap, bodyTop);
-            pnlRightArea.Size = new Size(rightW, bodyH);
-
-            pnlStatsGrid.Location = new Point(0, 0);
-            pnlStatsGrid.Width = rightW;
-            RebuildStatCards(rightW);
-
-            pnlHistoryCard.Location = new Point(0, pnlStatsGrid.Bottom + 14);
-            pnlHistoryCard.Size = new Size(rightW, bodyH - pnlStatsGrid.Height - 14);
-
-            var lblHistSub = pnlHistoryCard.Controls["lblHistSub"];
-            if (lblHistSub != null)
-                lblHistSub.Location = new Point(rightW - lblHistSub.Width - 20, 17);
-
-            var tblHead = pnlHistoryCard.Controls["pnlTableHead"];
-            if (tblHead != null)
-                tblHead.Width = rightW - 32;
-
-            pnlHistoryRows.Size = new Size(rightW - 32, pnlHistoryCard.Height - 98);
-            PopulateHistoryRows(rightW - 32);
+                Text = text,
+                Font = new Font("Consolas", 8.8f, FontStyle.Bold),
+                Height = 24,
+                TextAlign = align,
+                UseCompatibleTextRendering = true,
+                Tag = "muted"
+            };
         }
 
-        private void RebuildStatCards(int totalW)
+        // ==================== NẠP DỮ LIỆU & TÍNH TỶ LỆ THẮNG ====================
+        private void ReloadProfileData()
         {
-            pnlStatsGrid.Controls.Clear();
-            int gap = 12;
-            int cardW = (totalW - gap * 3) / 4;
+            var user = LoginView.CurrentAccount;
+            string username = !string.IsNullOrWhiteSpace(user?.Username) ? user.Username.Trim() : "hiu";
+            string fullName = !string.IsNullOrWhiteSpace(user?.FullName) ? user.FullName.Trim() : username;
+            string country = GetAccountCountry();
 
-            var acc = LoginView.CurrentAccount;
-            int wins = acc?.Wins ?? 0;
-            int losses = acc?.Losses ?? 0;
-            int draws = acc?.Draws ?? 0;
-            int total = wins + losses + draws;
-            double winRate = total == 0 ? 0.0 : Math.Round((double)wins / total * 100, 1);
+            lblDisplayName.Text = fullName;
+            lblSubMeta.Text = $"@{username}  •  {country}";
+            lblAccountValue.Text = $"👤 @{username}";
+            lblCountryValue.Text = $"🌐 {country}";
 
-            var stats = new (string Title, string Icon, string Value, string Sub, bool HighlightPrimary)[]
+            var allMatches = LoadAllMatches();
+            _userMatches = allMatches
+                .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(m => m.PlayedAtUtc)
+                .ToList();
+
+            int totalMatches = _userMatches.Count;
+            int wins = _userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
+            int losses = _userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
+            int draws = _userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
+
+            // Tính tỷ lệ thắng chính xác theo tổng số ván đã đấu
+            double winRate = totalMatches > 0 ? (wins * 100.0 / totalMatches) : 0.0;
+
+            lblTotalMatchesVal.Text = totalMatches.ToString();
+            lblTotalMatchesSub.Text = $"{wins} Thắng / {losses} Thua / {draws} Hòa";
+
+            lblWinRateVal.Text = $"{winRate:0.0}%";
+            lblWinRateSub.Text = totalMatches > 0
+                ? $"Thắng {wins}/{totalMatches} ván đã đấu"
+                : "Chưa có dữ liệu trận đấu";
+
+            lblWinsVal.Text = wins.ToString();
+            lblWinsSub.Text = wins > 0
+                ? $"Đạt {winRate:0.0}% tổng số ván"
+                : "Số ván giành chiến thắng";
+
+            // Cập nhật danh hiệu bên thẻ trái
+            if (totalMatches == 0)
             {
-                ("Tổng trận", "♟", total.ToString(), $"{wins} Thắng / {losses} Thua / {draws} Hòa", false),
-                ("Tỷ lệ thắng", "◔", $"{winRate:0.0}%", total > 0 ? "Thành tích cá nhân" : "Chưa có dữ liệu", true),
-                ("Trận thắng", "🏆", wins.ToString(), "Số ván giành chiến thắng", true),
-                ("Chế độ chơi", "🎴", "3 Chế độ", "Luyện • Thường • Giải trí", false)
-            };
-
-            for (int i = 0; i < 4; i++)
+                lblRankTitle.Text = "♟ Tân Kỳ Thủ";
+                lblRankDetail.Text = "Chưa có trận đấu nào được ghi nhận";
+            }
+            else if (winRate >= 70.0 && wins >= 5)
             {
-                var st = stats[i];
-                var card = new Panel
-                {
-                    Location = new Point(i * (cardW + gap), 0),
-                    Size = new Size(cardW, pnlStatsGrid.Height),
-                    Tag = "card"
-                };
-                card.Paint += (s, e) => ApplyRoundedCorners(card, 14);
+                lblRankTitle.Text = "👑 Đại Kiện Tướng";
+                lblRankDetail.Text = $"Tỷ lệ thắng ấn tượng {winRate:0.0}% ({wins} thắng)";
+            }
+            else if (winRate >= 50.0)
+            {
+                lblRankTitle.Text = "♞ Chiến Thuật Gia";
+                lblRankDetail.Text = $"Phong độ ổn định • Tỷ lệ thắng {winRate:0.0}%";
+            }
+            else
+            {
+                lblRankTitle.Text = "♜ Kỳ Thủ Triển Vọng";
+                lblRankDetail.Text = $"Đã hoàn thành {totalMatches} ván • {winRate:0.0}% thắng";
+            }
 
-                var lblCap = new Label
+            lblHistorySub.Text = totalMatches > 0
+                ? $"Hiển thị {Math.Min(15, totalMatches)}/{totalMatches} ván gần nhất"
+                : "Chưa có ván đấu nào";
+
+            RenderMatchHistoryRows();
+            LayoutProfileUI();
+        }
+
+        private void RenderMatchHistoryRows()
+        {
+            if (pnlHistoryRowsHost == null) return;
+
+            pnlHistoryRowsHost.SuspendLayout();
+            pnlHistoryRowsHost.Controls.Clear();
+
+            if (_userMatches.Count == 0)
+            {
+                var lblEmpty = new Label
                 {
-                    Text = $"{st.Title}   {st.Icon}",
-                    Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                    Location = new Point(14, 12),
-                    Size = new Size(cardW - 28, 20),
+                    Text = "Chưa có trận đấu nào được ghi nhận.\nHãy hoàn thành một ván cờ để xem lịch sử và tỷ lệ thắng tại đây!",
+                    Font = new Font("Segoe UI", 9.8f),
+                    Size = new Size(Math.Max(320, pnlHistoryRowsHost.Width - 24), 120),
+                    Location = new Point(12, 36),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    UseCompatibleTextRendering = true,
                     Tag = "muted"
                 };
-                card.Controls.Add(lblCap);
-
-                var lblVal = new Label
-                {
-                    Text = st.Value,
-                    Font = new Font("Segoe UI", 16f, FontStyle.Bold),
-                    Location = new Point(14, 36),
-                    Size = new Size(cardW - 28, 32),
-                    Tag = st.HighlightPrimary ? "primary" : null
-                };
-                card.Controls.Add(lblVal);
-
-                var lblSub = new Label
-                {
-                    Text = st.Sub,
-                    Font = new Font("Segoe UI", 8f),
-                    Location = new Point(14, 72),
-                    Size = new Size(cardW - 28, 18),
-                    Tag = "muted"
-                };
-                card.Controls.Add(lblSub);
-
-                pnlStatsGrid.Controls.Add(card);
+                pnlHistoryRowsHost.Controls.Add(lblEmpty);
+                pnlHistoryRowsHost.ResumeLayout(true);
+                return;
             }
-        }
 
-        private void PopulateHistoryRows(int tableW)
-        {
-            pnlHistoryRows.Controls.Clear();
-            int y = 0;
-            int rowH = 54;
+            int rowW = Math.Max(460, pnlHistoryRowsHost.ClientSize.Width - 6);
+            int y = 4;
 
-            foreach (var m in _recentMatches)
+            foreach (var item in _userMatches.Take(15))
             {
-                bool isWin = m.Result == "Thắng";
-                bool isDraw = m.Result == "Hòa";
-
                 var row = new Panel
                 {
                     Location = new Point(0, y),
-                    Size = new Size(tableW - 6, rowH),
-                    Tag = "sidebar"
+                    Size = new Size(rowW, 56),
+                    BackColor = Color.Transparent
                 };
-                row.Paint += (s, e) => ApplyRoundedCorners(row, 10);
+
+                row.Paint += (s, e) =>
+                {
+                    using var linePen = new Pen(Color.FromArgb(35, ThemeManager.Primary), 1f);
+                    e.Graphics.DrawLine(linePen, 16, row.Height - 1, row.Width - 16, row.Height - 1);
+                };
 
                 // Cột 1: Chế độ
-                var lblMode = new Label
+                var lblModeMain = new Label
                 {
-                    Text = m.Mode,
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    Location = new Point(14, 8),
-                    Size = new Size(190, 20)
+                    Text = item.ModeTitle,
+                    Font = new Font("Segoe UI", 9.6f, FontStyle.Bold),
+                    Location = new Point(16, 7),
+                    Height = 22,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    UseCompatibleTextRendering = true
                 };
-                row.Controls.Add(lblMode);
-
-                var lblSubMode = new Label
+                var lblModeSub = new Label
                 {
-                    Text = m.SubMode,
-                    Font = new Font("Segoe UI", 8f),
-                    Location = new Point(14, 28),
-                    Size = new Size(190, 18),
+                    Text = item.ModeSub,
+                    Font = new Font("Segoe UI", 8.4f),
+                    Location = new Point(16, 29),
+                    Height = 20,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    UseCompatibleTextRendering = true,
                     Tag = "muted"
                 };
-                row.Controls.Add(lblSubMode);
 
                 // Cột 2: Đối thủ
-                var lblOpp = new Label
+                var lblOppMain = new Label
                 {
-                    Text = (m.IsBot ? "🤖 " : "♚ ") + m.OpponentName,
+                    Text = $"♚ {item.OpponentName}",
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    Location = new Point(220, 8),
-                    Size = new Size(230, 20)
+                    Location = new Point(180, 7),
+                    Height = 22,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    UseCompatibleTextRendering = true
                 };
-                row.Controls.Add(lblOpp);
-
-                var lblOppType = new Label
+                var lblOppSub = new Label
                 {
-                    Text = m.IsBot ? "Đối thủ máy (AI)" : "Người chơi cùng máy",
-                    Font = new Font("Segoe UI", 8f),
-                    Location = new Point(220, 28),
-                    Size = new Size(230, 18),
+                    Text = item.OpponentSub,
+                    Font = new Font("Segoe UI", 8.4f),
+                    Location = new Point(180, 29),
+                    Height = 20,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    UseCompatibleTextRendering = true,
                     Tag = "muted"
                 };
-                row.Controls.Add(lblOppType);
 
                 // Cột 3: Kết quả
+                string outcomeCode = item.Outcome.ToLowerInvariant();
+                string resText = outcomeCode switch
+                {
+                    "win" => "Thắng",
+                    "loss" => "Thua",
+                    _ => "Hòa"
+                };
+                Color resColor = outcomeCode switch
+                {
+                    "win" => Color.FromArgb(42, 134, 78),
+                    "loss" => Color.FromArgb(192, 56, 56),
+                    _ => Color.FromArgb(145, 112, 46)
+                };
+
                 var lblResult = new Label
                 {
-                    Text = m.Result,
-                    Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                    Location = new Point(465, 14),
-                    Size = new Size(110, 26),
+                    Text = resText,
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    Location = new Point(360, 14),
+                    Size = new Size(92, 28),
                     TextAlign = ContentAlignment.MiddleCenter,
-                    Tag = isWin ? "primary" : (isDraw ? "muted" : "danger")
+                    ForeColor = resColor,
+                    BackColor = Color.FromArgb(24, resColor),
+                    UseCompatibleTextRendering = true
                 };
-                row.Controls.Add(lblResult);
+                SetRoundedRegion(lblResult, 8);
 
-                // Cột 4: Thời gian
+                // Cột 4: Thời gian (căn phải khớp với tiêu đề THỜI GIAN)
                 var lblTime = new Label
                 {
-                    Text = m.TimeAgo,
-                    Font = new Font("Segoe UI", 8.5f),
-                    Location = new Point(Math.Max(595, tableW - 175), 0),
-                    Size = new Size(155, rowH),
+                    Text = FormatRelativeTime(item.PlayedAtUtc),
+                    Font = new Font("Segoe UI", 9f),
+                    Location = new Point(460, 14),
+                    Size = new Size(120, 28),
                     TextAlign = ContentAlignment.MiddleRight,
+                    UseCompatibleTextRendering = true,
                     Tag = "muted"
                 };
-                row.Controls.Add(lblTime);
 
-                pnlHistoryRows.Controls.Add(row);
-                y += rowH + 6;
+                row.Controls.AddRange(new Control[]
+                {
+                    lblModeMain, lblModeSub,
+                    lblOppMain, lblOppSub,
+                    lblResult, lblTime
+                });
+
+                void ArrangeRowColumns()
+                {
+                    int w = row.Width;
+                    int c1X = 16;
+                    int c1W = Math.Max(140, (int)(w * 0.31));
+                    int c2X = c1X + c1W + 12;
+                    int c2W = Math.Max(140, (int)(w * 0.30));
+                    int c3X = c2X + c2W + 10;
+                    int c3W = Math.Max(88, (int)(w * 0.16));
+                    int c4X = c3X + c3W + 10;
+                    int c4W = Math.Max(90, w - c4X - 16);
+
+                    lblModeMain.Bounds = new Rectangle(c1X, 7, c1W, 22);
+                    lblModeSub.Bounds = new Rectangle(c1X, 29, c1W, 20);
+
+                    lblOppMain.Bounds = new Rectangle(c2X, 7, c2W, 22);
+                    lblOppSub.Bounds = new Rectangle(c2X, 29, c2W, 20);
+
+                    int badgeW = Math.Min(92, c3W);
+                    lblResult.Bounds = new Rectangle(c3X + (c3W - badgeW) / 2, 14, badgeW, 28);
+
+                    lblTime.Bounds = new Rectangle(c4X, 14, c4W, 28);
+                }
+
+                ArrangeRowColumns();
+                row.Resize += (s, e) => ArrangeRowColumns();
+
+                pnlHistoryRowsHost.Controls.Add(row);
+                y += 58;
             }
+
+            pnlHistoryRowsHost.ResumeLayout(true);
         }
 
-        private void ChangeAvatarImage()
+        private static string FormatRelativeTime(DateTime utcTime)
         {
-            using var ofd = new OpenFileDialog
-            {
-                Title = "Chọn ảnh đại diện kỳ thủ",
-                Filter = "Ảnh (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg"
-            };
-            if (ofd.ShowDialog() == DialogResult.OK)
-            {
-                _customAvatar = Image.FromFile(ofd.FileName);
-                picAvatar.Image = _customAvatar;
-                picAvatar.Invalidate();
-            }
+            var span = DateTime.UtcNow - utcTime;
+            if (span.TotalMinutes < 2) return "Vừa xong";
+            if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} phút trước";
+            if (span.TotalHours < 24) return $"{(int)span.TotalHours} giờ trước";
+            if (span.TotalDays < 2) return "Hôm qua";
+            if (span.TotalDays < 30) return $"{(int)span.TotalDays} ngày trước";
+            return utcTime.ToLocalTime().ToString("dd/MM/yyyy");
         }
 
-        private void EditDisplayName()
+        // ==================== CHỈNH SỬA TÊN HIỂN THỊ ====================
+        private void BtnEditName_Click(object? sender, EventArgs e)
         {
+            var user = LoginView.CurrentAccount;
+            if (user == null) return;
+
+            string currentName = !string.IsNullOrWhiteSpace(user.FullName) ? user.FullName.Trim() : user.Username;
+
             using var dlg = new Form
             {
-                Text = "Đổi tên hiển thị - CHESS GO",
-                Size = new Size(360, 175),
+                FormBorderStyle = FormBorderStyle.None,
                 StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false
+                ShowInTaskbar = false,
+                Size = new Size(440, 224),
+                BackColor = Color.FromArgb(251, 247, 239),
+                KeyPreview = true
             };
+            SetRoundedRegion(dlg, 18);
+
+            dlg.Paint += (s, ev) =>
+            {
+                ev.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using var pen = new Pen(ThemeManager.Primary, 2.2f);
+                ev.Graphics.DrawRectangle(pen, 1, 1, dlg.Width - 3, dlg.Height - 3);
+            };
+
+            var lblTitle = new Label
+            {
+                Text = "✎  CHỈNH SỬA TÊN HIỂN THỊ",
+                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
+                Location = new Point(22, 18),
+                Size = new Size(396, 28),
+                ForeColor = ThemeManager.Primary,
+                UseCompatibleTextRendering = true
+            };
+            dlg.Controls.Add(lblTitle);
+
+            var lblHint = new Label
+            {
+                Text = "Nhập tên kỳ thủ mới của bạn (2 – 24 ký tự):",
+                Font = new Font("Segoe UI", 9.2f),
+                Location = new Point(22, 54),
+                Size = new Size(396, 22),
+                ForeColor = Color.FromArgb(78, 66, 50),
+                UseCompatibleTextRendering = true
+            };
+            dlg.Controls.Add(lblHint);
 
             var txtName = new TextBox
             {
-                Text = _playerName,
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                Location = new Point(22, 24),
-                Width = 300
+                Text = currentName,
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                Location = new Point(22, 84),
+                Size = new Size(396, 32),
+                MaxLength = 24
             };
             dlg.Controls.Add(txtName);
 
-            var btnOk = new Button
+            var btnSave = new Button
             {
-                Text = "Lưu tên mới",
+                Text = "Lưu thay đổi",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Size = new Size(120, 34),
-                Location = new Point(202, 74),
-                Cursor = Cursors.Hand
+                Size = new Size(136, 40),
+                Location = new Point(282, 156),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = ThemeManager.Primary,
+                ForeColor = Color.White,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.OK
             };
-            btnOk.Click += (s, e) =>
+            btnSave.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnSave, 10);
+            dlg.Controls.Add(btnSave);
+
+            var btnCancel = new Button
             {
-                if (!string.IsNullOrWhiteSpace(txtName.Text))
+                Text = "Hủy",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Size = new Size(104, 40),
+                Location = new Point(168, 156),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(236, 228, 212),
+                ForeColor = Color.FromArgb(52, 42, 32),
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.Cancel
+            };
+            btnCancel.FlatAppearance.BorderSize = 0;
+            SetRoundedRegion(btnCancel, 10);
+            dlg.Controls.Add(btnCancel);
+
+            dlg.AcceptButton = btnSave;
+            dlg.CancelButton = btnCancel;
+
+            var owner = this.FindForm();
+            if ((owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog()) == DialogResult.OK)
+            {
+                string newName = txtName.Text.Trim();
+                if (newName.Length >= 2)
                 {
-                    _playerName = txtName.Text.Trim();
-                    lblPlayerName.Text = _playerName;
-
-                    if (LoginView.CurrentAccount != null)
-                    {
-                        LoginView.CurrentAccount.FullName = _playerName;
-                        LocalAccountStorage.UpdateAccount(LoginView.CurrentAccount);
-                    }
+                    user.FullName = newName;
+                    ReloadProfileData();
                 }
-                dlg.Close();
-            };
-            dlg.Controls.Add(btnOk);
-
-            ThemeManager.ApplyTheme(dlg);
-            dlg.ShowDialog(this);
+            }
         }
 
-        private static void AddColLabel(Panel parent, string text, int x, int w, ContentAlignment align)
+        // ==================== CĂN CHỈNH BỐ CỤC ====================
+        private void LayoutProfileUI()
         {
-            var lbl = new Label
+            if (pnlTopBar == null || pnlContent == null || pnlLeftCard == null || pnlKpiGrid == null || pnlHistoryCard == null)
+                return;
+            if (this.ClientSize.Width < 500 || this.ClientSize.Height < 420)
+                return;
+
+            this.SuspendLayout();
+
+            int marginX = 24;
+            int shellW = Math.Min(1640, Math.Max(920, this.ClientSize.Width - marginX * 2));
+            int shellX = (this.ClientSize.Width - shellW) / 2;
+
+            // 1. Top bar
+            pnlTopBar.Bounds = new Rectangle(shellX, 12, shellW, 44);
+            lblTopRightTag.Location = new Point(shellW - lblTopRightTag.Width, 4);
+
+            // 2. Content area
+            int contentTop = pnlTopBar.Bottom + 10;
+            int contentH = Math.Max(520, this.ClientSize.Height - contentTop - 20);
+            pnlContent.Bounds = new Rectangle(shellX, contentTop, shellW, contentH);
+
+            // 3. Cột trái (Profile card)
+            int leftW = Math.Clamp((int)(shellW * 0.29), 330, 420);
+            int colGap = 20;
+            pnlLeftCard.Bounds = new Rectangle(0, 0, leftW, contentH);
+
+            int leftInnerW = leftW - 40;
+            pnlAvatarCircle.Location = new Point((leftW - pnlAvatarCircle.Width) / 2, 28);
+
+            // Đặt tên hiển thị cách rõ ràng dưới vòng tròn Avatar (không bao giờ bị đè chữ)
+            lblDisplayName.Bounds = new Rectangle(20, pnlAvatarCircle.Bottom + 14, leftInnerW, 36);
+            lblSubMeta.Bounds = new Rectangle(20, lblDisplayName.Bottom + 4, leftInnerW, 24);
+
+            pnlLeftDivider.Bounds = new Rectangle(20, lblSubMeta.Bottom + 16, leftInnerW, 1);
+
+            int rowStartY = pnlLeftDivider.Bottom + 18;
+            int rowGap = 12;
+            pnlRowAccount.Bounds = new Rectangle(20, rowStartY, leftInnerW, 64);
+            pnlRowCountry.Bounds = new Rectangle(20, pnlRowAccount.Bottom + rowGap, leftInnerW, 64);
+            pnlRowDeck.Bounds = new Rectangle(20, pnlRowCountry.Bottom + rowGap, leftInnerW, 64);
+
+            // Nút chỉnh sửa tên ở đáy thẻ trái
+            btnEditName.Bounds = new Rectangle(20, contentH - 22 - 42, leftInnerW, 42);
+
+            // Thẻ danh hiệu & phong độ nằm cân đối giữa cụm thông tin và nút dưới đáy
+            int rankTop = pnlRowDeck.Bottom + 14;
+            int availForRank = btnEditName.Top - 14 - rankTop;
+            if (availForRank >= 84)
             {
-                Text = text,
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                Location = new Point(x, 0),
-                Size = new Size(w, parent.Height),
-                TextAlign = align,
-                Tag = "muted"
-            };
-            parent.Controls.Add(lbl);
+                pnlRankSummaryCard.Visible = true;
+                pnlRankSummaryCard.Bounds = new Rectangle(20, rankTop, leftInnerW, Math.Min(108, availForRank));
+                lblRankTitle.Width = leftInnerW - 32;
+                lblRankDetail.Width = leftInnerW - 32;
+            }
+            else
+            {
+                pnlRankSummaryCard.Visible = false;
+            }
+
+            // 4. Cột phải: 4 thẻ KPI
+            int rightX = leftW + colGap;
+            int rightW = shellW - rightX;
+            pnlKpiGrid.Bounds = new Rectangle(rightX, 0, rightW, 114);
+
+            int kpiGap = 14;
+            int kpiW = (rightW - kpiGap * 3) / 4;
+            cardTotalMatches.Bounds = new Rectangle(0, 0, kpiW, 114);
+            cardWinRate.Bounds = new Rectangle(kpiW + kpiGap, 0, kpiW, 114);
+            cardWins.Bounds = new Rectangle((kpiW + kpiGap) * 2, 0, kpiW, 114);
+            cardModes.Bounds = new Rectangle((kpiW + kpiGap) * 3, 0, rightW - (kpiW + kpiGap) * 3, 114);
+
+            // 5. Cột phải dưới: Bảng Lịch sử đấu gần đây
+            int historyTop = pnlKpiGrid.Bottom + 18;
+            int historyH = Math.Max(260, contentH - historyTop);
+            pnlHistoryCard.Bounds = new Rectangle(rightX, historyTop, rightW, historyH);
+
+            lblHistorySub.Location = new Point(rightW - lblHistorySub.Width - 22, 16);
+
+            int tableX = 20;
+            int tableW = rightW - 40;
+            pnlTableColHeader.Bounds = new Rectangle(tableX, 54, tableW, 26);
+
+            // Căn thẳng 4 tiêu đề cột khớp 100% với 4 cột dữ liệu bên dưới
+            int c1X = 16;
+            int c1W = Math.Max(140, (int)(tableW * 0.31));
+            int c2X = c1X + c1W + 12;
+            int c2W = Math.Max(140, (int)(tableW * 0.30));
+            int c3X = c2X + c2W + 10;
+            int c3W = Math.Max(88, (int)(tableW * 0.16));
+            int c4X = c3X + c3W + 10;
+            int c4W = Math.Max(90, tableW - c4X - 16);
+
+            lblColMode.Bounds = new Rectangle(c1X, 0, c1W, 24);
+            lblColOpponent.Bounds = new Rectangle(c2X, 0, c2W, 24);
+            lblColResult.Bounds = new Rectangle(c3X, 0, c3W, 24);
+            lblColTime.Bounds = new Rectangle(c4X, 0, c4W, 24);
+
+            pnlTableDivider.Bounds = new Rectangle(tableX, pnlTableColHeader.Bottom + 4, tableW, 1);
+
+            int hostTop = pnlTableDivider.Bottom + 6;
+            int hostH = Math.Max(120, historyH - hostTop - 16);
+            pnlHistoryRowsHost.Bounds = new Rectangle(tableX, hostTop, tableW, hostH);
+
+            foreach (Control ctrl in pnlHistoryRowsHost.Controls)
+            {
+                if (ctrl is Panel rowPanel)
+                    rowPanel.Width = Math.Max(460, pnlHistoryRowsHost.ClientSize.Width - 6);
+                else if (ctrl is Label emptyLbl)
+                    emptyLbl.Width = Math.Max(320, pnlHistoryRowsHost.ClientSize.Width - 24);
+            }
+
+            this.ResumeLayout(true);
         }
 
-        private static void ApplyRoundedCorners(Control ctrl, int radius)
+        private static void SetRoundedRegion(Control ctrl, int radius)
         {
-            if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
-            using var path = new GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
-            path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
-            path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
-            path.CloseFigure();
-            ctrl.Region = new Region(path);
+            void UpdateRegion()
+            {
+                if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
+                using var path = new GraphicsPath();
+                int d = radius * 2;
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
+                path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
+                path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                ctrl.Region?.Dispose();
+                ctrl.Region = new Region(path);
+            }
+
+            UpdateRegion();
+            ctrl.Resize += (s, e) => UpdateRegion();
         }
 
         private void ProfileView_Load(object sender, EventArgs e)
         {
-
         }
     }
 }

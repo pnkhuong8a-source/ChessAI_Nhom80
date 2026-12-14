@@ -171,7 +171,7 @@ namespace ChessGame.App.Views
             };
             pnlSidebar.Controls.Add(lblSideSub);
 
-            // Menu điều hướng bên trái (đã loại bỏ Rank & Bảng xếp hạng)
+            // Menu điều hướng bên trái
             AddNavButton(pnlSidebar, "⊞  Sảnh Chính", 90, isActive: true, () => { });
             AddNavButton(pnlSidebar, "♜  Đấu Luyện", 140, isActive: false, () =>
             {
@@ -192,11 +192,6 @@ namespace ChessGame.App.Views
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new ProfileView());
-            });
-            AddNavButton(pnlSidebar, "⚙  Cài Đặt", 340, isActive: false, () =>
-            {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new SettingsView(this));
             });
 
             lblClientVerLeft = new Label

@@ -369,6 +369,7 @@ namespace ChessGame.App.Views
         public GameView(MatchConfig config)
         {
             _config = config ?? new MatchConfig();
+            AudioManager.PreloadAll();
 
             _isLocalPvP = _config.Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
             _isPracticeMode = _config.Mode == GameMode.PracticeVsBot;
@@ -1729,7 +1730,6 @@ namespace ChessGame.App.Views
                 if (TryActivateBotHeldCard(out TacticalCard? usedCard, out string effectDesc) && usedCard != null)
                 {
                     UpdateTopCardBadgeUI();
-                    AudioManager.PlayCapture();
                     UpdateCapturedDisplays();
 
                     _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
@@ -1737,11 +1737,14 @@ namespace ChessGame.App.Views
                         ? FindKingPosition(_board.CurrentTurn)
                         : null;
 
-                    RecordAnalysisPly($"{botName} dùng thẻ [{usedCard.Name}]");
                     CapNhatGiaoDienBanCo();
+                    pnlBoardGrid.Update();
+                    AudioManager.PlayCapture();
+
+                    RecordAnalysisPly($"{botName} dùng thẻ [{usedCard.Name}]");
                     ShowCardActivationBroadcast(botName, usedCard, effectDesc);
                     UpdateTurnStatusPanel($"📢 {botName.ToUpper()} DÙNG: {usedCard.Name.ToUpper()}", effectDesc);
-                    AppendSystemLog($"[📢 {botName} dùng: {usedCard.Name} (Cấp {usedCard.Tier})]");
+                    AppendSystemLog($"[🃏 Bot dùng: {usedCard.Name} (C{usedCard.Tier})]");
 
                     if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
                     {
@@ -2311,7 +2314,7 @@ namespace ChessGame.App.Views
                     SetCardHidden(PieceColor.Black, true);
                 }
 
-                AppendSystemLog($"[🎴 Mốc {_totalPliesCount} nước: Trắng & Đen đã rút thẻ Cấp {currentTier}]");
+                AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
             }
             else
             {
@@ -2346,7 +2349,7 @@ namespace ChessGame.App.Views
                     _pendingBotDrawNotice = $"🎴 {GetPlayerName(_botColor)} vừa rút 1 Thẻ Chiến Thuật Cấp {botPicked.Tier}!";
                 }
 
-                AppendSystemLog($"[🎴 Mốc {_totalPliesCount} nước: Hai bên rút thẻ Cấp {currentTier}]");
+                AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
             }
 
             if (wasClockRunning && !_isUnlimitedTime && _gameStatus is GameStatus.Playing or GameStatus.Check)
@@ -3095,6 +3098,7 @@ namespace ChessGame.App.Views
             string usedName = activatedCard?.Name ?? "Thẻ chiến thuật";
             int usedTier = activatedCard?.Tier ?? 1;
             string actorName = GetPlayerName(casterColor);
+            string shortActor = (!_isLocalPvP && casterColor == _botColor) ? "Bot" : actorName;
 
             SetHeldCard(casterColor, null);
             SetCardHidden(casterColor, true);
@@ -3102,15 +3106,18 @@ namespace ChessGame.App.Views
             _cardFirstTargetPos = null;
             _cardHighlightSquares.Clear();
 
-            AudioManager.PlayCapture();
-            UpdateCapturedDisplays();
-            UpdateHeldCardUI();
-            UpdateTopCardBadgeUI();
-
             _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
             _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
                 ? FindKingPosition(_board.CurrentTurn)
                 : null;
+
+            CapNhatGiaoDienBanCo();
+            pnlBoardGrid.Update();
+            AudioManager.PlayCapture();
+
+            UpdateCapturedDisplays();
+            UpdateHeldCardUI();
+            UpdateTopCardBadgeUI();
 
             RecordAnalysisPly($"{actorName} dùng thẻ [{usedName}]");
 
@@ -3118,9 +3125,8 @@ namespace ChessGame.App.Views
             {
                 ShowCardActivationBroadcast(actorName, activatedCard, statusNote);
             }
-            AppendSystemLog($"[📢 {actorName} dùng: {usedName} (Cấp {usedTier})]");
+            AppendSystemLog($"[🃏 {shortActor} dùng: {usedName} (C{usedTier})]");
 
-            CapNhatGiaoDienBanCo();
             RefreshTurnBannerAfterMove();
             UpdateTurnStatusPanel($"📢 {actorName.ToUpper()} DÙNG: {usedName.ToUpper()}", statusNote);
         }
@@ -3637,11 +3643,31 @@ namespace ChessGame.App.Views
 
         private void AppendSystemLog(string note)
         {
-            _moveNotations.Add(note);
-            _historyLineEndPly.Add(Math.Max(0, _analysisTimeline.Count - 1));
+            int plyIndex = Math.Max(0, _analysisTimeline.Count - 1);
+            const int maxLineChars = 34;
+
+            var wrappedLines = new List<string>();
+            if (note.Length <= maxLineChars)
+            {
+                wrappedLines.Add(note);
+            }
+            else
+            {
+                int splitIdx = note.LastIndexOf(' ', maxLineChars);
+                if (splitIdx <= 6) splitIdx = maxLineChars;
+                wrappedLines.Add(note[..splitIdx].TrimEnd());
+                string rest = note[splitIdx..].TrimStart();
+                if (!string.IsNullOrEmpty(rest))
+                    wrappedLines.Add($"   └ {rest}");
+            }
 
             lstMoveHistory.BeginUpdate();
-            lstMoveHistory.Items.Add(note);
+            foreach (var line in wrappedLines)
+            {
+                _moveNotations.Add(line);
+                _historyLineEndPly.Add(plyIndex);
+                lstMoveHistory.Items.Add(line);
+            }
             if (lstMoveHistory.Items.Count > 0)
             {
                 lstMoveHistory.TopIndex = lstMoveHistory.Items.Count - 1;
@@ -3798,21 +3824,15 @@ namespace ChessGame.App.Views
             else if (_gameStatus == GameStatus.Check)
                 notation += "+";
 
-            _moveSnapshots.Add(new MoveHistorySnapshot
-            {
-                Command = move,
-                MoverColor = moverColor,
-                CapturedType = capturedType,
-                Notation = notation
-            });
+            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
+                ? FindKingPosition(_board.CurrentTurn)
+                : null;
 
-            RecordAnalysisPly($"Sau nước {_totalPliesCount}: {notation}");
-            AppendMoveNotation(moverColor, notation);
-            UpdateCapturedDisplays();
-            UpdateUndoButtonState();
-            UpdateHeldCardUI();
-            UpdateTopCardBadgeUI();
+            // 1. Vẽ lại quân cờ lên bàn cờ NGAY LẬP TỨC trước khi phát âm thanh
+            CapNhatGiaoDienBanCo();
+            pnlBoardGrid.Update();
 
+            // 2. Phát âm thanh đồng thời ngay khoảnh khắc quân cờ đặt xuống ô mới
             if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
             {
                 _clockTimer?.Stop();
@@ -3831,11 +3851,21 @@ namespace ChessGame.App.Views
                 AudioManager.PlayMove();
             }
 
-            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
-                ? FindKingPosition(_board.CurrentTurn)
-                : null;
+            // 3. Cập nhật biên bản, thống kê quân ăn và thanh trạng thái
+            _moveSnapshots.Add(new MoveHistorySnapshot
+            {
+                Command = move,
+                MoverColor = moverColor,
+                CapturedType = capturedType,
+                Notation = notation
+            });
 
-            CapNhatGiaoDienBanCo();
+            RecordAnalysisPly($"Sau nước {_totalPliesCount}: {notation}");
+            AppendMoveNotation(moverColor, notation);
+            UpdateCapturedDisplays();
+            UpdateUndoButtonState();
+            UpdateHeldCardUI();
+            UpdateTopCardBadgeUI();
             RefreshTurnBannerAfterMove();
 
             if (_gameStatus == GameStatus.Checkmate)
@@ -3922,7 +3952,7 @@ namespace ChessGame.App.Views
                 _moveNotations.Add($"{_turnCounter,2}. {notation,-9}");
                 _historyLineEndPly.Add(plyIndex);
             }
-            else if (_moveNotations.Count > 0 && !_moveNotations[^1].StartsWith("["))
+            else if (_moveNotations.Count > 0 && !_moveNotations[^1].StartsWith("[") && !_moveNotations[^1].StartsWith("   └"))
             {
                 _moveNotations[^1] = $"{_moveNotations[^1]} {notation}";
                 if (_historyLineEndPly.Count > 0)
@@ -3930,7 +3960,8 @@ namespace ChessGame.App.Views
             }
             else
             {
-                _turnCounter++;
+                // Giữ nguyên số lượt hiện tại nếu có log thẻ bài chen ngang sau nước đi của Trắng
+                if (_turnCounter == 0) _turnCounter = 1;
                 _moveNotations.Add($"{_turnCounter,2}. ...       {notation}");
                 _historyLineEndPly.Add(plyIndex);
             }

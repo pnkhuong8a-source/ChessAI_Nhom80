@@ -7,17 +7,6 @@ namespace ChessGame.App
 {
     public partial class Form1 : Form
     {
-        // Bật Double Buffering cho toàn bộ control con bên trong Form, loại bỏ khung trắng khi chuyển cảnh
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                CreateParams cp = base.CreateParams;
-                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
-                return cp;
-            }
-        }
-
         public Form1()
         {
             InitializeComponent();
@@ -38,9 +27,15 @@ namespace ChessGame.App
 
         public void NavigateTo(UserControl nextView)
         {
+            if (nextView.IsDisposed)
+            {
+                nextView = new LobbyView();
+            }
+
             pnlMainContent.SuspendLayout();
 
             nextView.Dock = DockStyle.Fill;
+            nextView.Visible = true;
             ThemeManager.ApplyTheme(nextView);
 
             Control? oldView = pnlMainContent.Controls.Count > 0 ? pnlMainContent.Controls[0] : null;
@@ -48,7 +43,15 @@ namespace ChessGame.App
             pnlMainContent.Controls.Add(nextView);
 
             pnlMainContent.ResumeLayout(true);
-            oldView?.Dispose();
+            pnlMainContent.PerformLayout();
+            nextView.Invalidate(true);
+            nextView.Update();
+
+            // Giải phóng màn hình cũ khi chuyển sang màn hình mới
+            if (oldView != null && !ReferenceEquals(oldView, nextView))
+            {
+                oldView.Dispose();
+            }
         }
 
         private void btnToggleTheme_Click(object sender, EventArgs e)
