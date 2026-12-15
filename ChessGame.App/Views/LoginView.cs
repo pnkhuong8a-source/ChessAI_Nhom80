@@ -401,6 +401,21 @@ namespace ChessGame.App.Views
         WrongPassword
     }
 
+    public class MatchHistoryRecord
+    {
+        public DateTime PlayedAt { get; set; } = DateTime.Now;
+        public string ModeTitle { get; set; } = string.Empty;
+        public string OpponentName { get; set; } = string.Empty;
+        public string PlayerSide { get; set; } = string.Empty;
+        public string Result { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+        public int TotalMoves { get; set; } = 0;
+        public int TotalPlies { get; set; } = 0;
+        public int DurationSeconds { get; set; } = 0;
+        public string Accuracy { get; set; } = string.Empty;
+        public string MovesNotation { get; set; } = string.Empty;
+    }
+
     public class UserAccountRecord
     {
         public string FullName { get; set; } = string.Empty;
@@ -410,6 +425,7 @@ namespace ChessGame.App.Views
         public int Wins { get; set; } = 0;
         public int Losses { get; set; } = 0;
         public int Draws { get; set; } = 0;
+        public List<MatchHistoryRecord> MatchHistory { get; set; } = new();
     }
 
     internal static class LocalAccountStorage
@@ -428,7 +444,12 @@ namespace ChessGame.App.Views
             try
             {
                 string json = File.ReadAllText(AccountsFile);
-                return JsonSerializer.Deserialize<List<UserAccountRecord>>(json) ?? new List<UserAccountRecord>();
+                var list = JsonSerializer.Deserialize<List<UserAccountRecord>>(json) ?? new List<UserAccountRecord>();
+                foreach (var acc in list)
+                {
+                    acc.MatchHistory ??= new List<MatchHistoryRecord>();
+                }
+                return list;
             }
             catch
             {
@@ -454,6 +475,7 @@ namespace ChessGame.App.Views
                 match.Wins = updated.Wins;
                 match.Losses = updated.Losses;
                 match.Draws = updated.Draws;
+                match.MatchHistory = updated.MatchHistory ?? new List<MatchHistoryRecord>();
                 SaveAll(accounts);
             }
         }
@@ -471,7 +493,8 @@ namespace ChessGame.App.Views
                 FullName = fullName,
                 Username = username,
                 Password = password,
-                Nationality = nationality
+                Nationality = nationality,
+                MatchHistory = new List<MatchHistoryRecord>()
             });
             SaveAll(accounts);
             return (true, $"Chào mừng {fullName} ({nationality})!\nĐăng ký thành công, bạn có thể đăng nhập ngay bây giờ.");
@@ -494,6 +517,7 @@ namespace ChessGame.App.Views
                     "Nhập sai mật khẩu! Vui lòng kiểm tra lại.", null);
             }
 
+            user.MatchHistory ??= new List<MatchHistoryRecord>();
             return (AuthStatus.Success, "Đăng nhập thành công!", user);
         }
 

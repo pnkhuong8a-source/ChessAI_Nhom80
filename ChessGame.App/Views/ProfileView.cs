@@ -4,7 +4,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -99,6 +98,22 @@ namespace ChessGame.App.Views
             BuildProfileUI();
             ReloadProfileData();
 
+            this.VisibleChanged += (s, e) =>
+            {
+                if (this.Visible && !this.IsDisposed)
+                {
+                    ReloadProfileData();
+                }
+            };
+
+            this.ParentChanged += (s, e) =>
+            {
+                if (this.Parent != null && !this.IsDisposed)
+                {
+                    ReloadProfileData();
+                }
+            };
+
             this.Disposed += (s, e) =>
             {
                 _cachedBgBitmap?.Dispose();
@@ -115,6 +130,14 @@ namespace ChessGame.App.Views
             };
         }
 
+        private static string GetCurrentUsername()
+        {
+            var user = LoginView.CurrentAccount;
+            return !string.IsNullOrWhiteSpace(user?.Username)
+                ? user.Username.Trim()
+                : "guest";
+        }
+
         // ==================== LƯU & TÍNH TOÁN LỊCH SỬ / TỶ LỆ THẮNG ====================
         public static void RecordMatchResult(
             string modeTitle,
@@ -126,9 +149,7 @@ namespace ChessGame.App.Views
             try
             {
                 var user = LoginView.CurrentAccount;
-                string username = !string.IsNullOrWhiteSpace(user?.Username)
-                    ? user.Username.Trim()
-                    : "guest";
+                string username = GetCurrentUsername();
 
                 var allMatches = LoadAllMatches();
                 allMatches.Insert(0, new RecordedMatchItem
@@ -142,15 +163,24 @@ namespace ChessGame.App.Views
                     PlayedAtUtc = DateTime.UtcNow
                 });
 
-                // Giữ tối đa 100 ván gần nhất
-                if (allMatches.Count > 100)
+                if (allMatches.Count > 200)
                 {
-                    allMatches = allMatches.Take(100).ToList();
+                    allMatches = allMatches.Take(200).ToList();
                 }
 
                 SaveAllMatches(allMatches);
-                SyncUserAccountStatsIfPresent(user, allMatches.Where(m =>
-                    string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase)).ToList());
+
+                if (user != null)
+                {
+                    var userMatches = allMatches
+                        .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    user.Wins = userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
+                    user.Losses = userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
+                    user.Draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
+                    LocalAccountStorage.UpdateAccount(user);
+                }
             }
             catch
             {
@@ -186,44 +216,14 @@ namespace ChessGame.App.Views
             File.WriteAllText(HistoryFilePath, json);
         }
 
-        private static void SyncUserAccountStatsIfPresent(object? account, List<RecordedMatchItem> userMatches)
-        {
-            if (account == null) return;
-
-            int total = userMatches.Count;
-            int wins = userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
-            int losses = userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
-            int draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
-
-            var type = account.GetType();
-            TrySetIntProperty(type, account, "TotalMatches", total);
-            TrySetIntProperty(type, account, "MatchesPlayed", total);
-            TrySetIntProperty(type, account, "Wins", wins);
-            TrySetIntProperty(type, account, "Losses", losses);
-            TrySetIntProperty(type, account, "Draws", draws);
-        }
-
-        private static void TrySetIntProperty(Type type, object target, string propName, int value)
-        {
-            var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance);
-            if (prop != null && prop.CanWrite && prop.PropertyType == typeof(int))
-            {
-                prop.SetValue(target, value);
-            }
-        }
-
         private static string GetAccountCountry()
         {
             var user = LoginView.CurrentAccount;
             if (user == null) return "Việt Nam";
 
-            var prop = user.GetType().GetProperty("Country", BindingFlags.Public | BindingFlags.Instance);
-            if (prop != null && prop.PropertyType == typeof(string))
-            {
-                string? val = prop.GetValue(user) as string;
-                if (!string.IsNullOrWhiteSpace(val))
-                    return val.Trim();
-            }
+            if (!string.IsNullOrWhiteSpace(user.Nationality))
+                return user.Nationality.Trim();
+
             return "Việt Nam";
         }
 
@@ -318,7 +318,7 @@ namespace ChessGame.App.Views
             };
             this.Controls.Add(pnlContent);
 
-            // 3. Thẻ Hồ Sơ Bên Trái (Không có nút/icon chỉnh avatar)
+            // 3. Thẻ Hồ Sơ Bên Trái
             pnlLeftCard = new Panel
             {
                 Tag = "card"
@@ -367,7 +367,7 @@ namespace ChessGame.App.Views
 
             lblSubMeta = new Label
             {
-                Text = "@user  •  Việt Nam",
+                Text = "@guest  •  Việt Nam",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Height = 24,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -383,7 +383,7 @@ namespace ChessGame.App.Views
             };
             pnlLeftCard.Controls.Add(pnlLeftDivider);
 
-            pnlRowAccount = CreateLeftInfoRow("TÀI KHOẢN CỤC BỘ", "👤 @user", "Đã lưu máy", out lblAccountValue);
+            pnlRowAccount = CreateLeftInfoRow("TÀI KHOẢN CỤC BỘ", "👤 @guest", "Đã lưu máy", out lblAccountValue);
             pnlRowCountry = CreateLeftInfoRow("QUỐC GIA / KHU VỰC", "🌐 Việt Nam", "Hồ sơ", out lblCountryValue);
             pnlRowDeck = CreateLeftInfoRow("BỘ SƯU TẬP THẺ BÀI", "🃏 52 Thẻ Chiến Thuật", "4 Cấp độ", out _);
 
@@ -391,7 +391,6 @@ namespace ChessGame.App.Views
             pnlLeftCard.Controls.Add(pnlRowCountry);
             pnlLeftCard.Controls.Add(pnlRowDeck);
 
-            // Thẻ tóm tắt danh hiệu & phong độ ở cột trái
             pnlRankSummaryCard = new Panel
             {
                 Height = 96,
@@ -697,7 +696,7 @@ namespace ChessGame.App.Views
         private void ReloadProfileData()
         {
             var user = LoginView.CurrentAccount;
-            string username = !string.IsNullOrWhiteSpace(user?.Username) ? user.Username.Trim() : "hiu";
+            string username = GetCurrentUsername();
             string fullName = !string.IsNullOrWhiteSpace(user?.FullName) ? user.FullName.Trim() : username;
             string country = GetAccountCountry();
 
@@ -712,12 +711,47 @@ namespace ChessGame.App.Views
                 .OrderByDescending(m => m.PlayedAtUtc)
                 .ToList();
 
+            // Đồng bộ dự phòng nếu dữ liệu nằm trong CurrentAccount.MatchHistory
+            if (_userMatches.Count == 0 && user?.MatchHistory != null && user.MatchHistory.Count > 0)
+            {
+                foreach (var h in user.MatchHistory)
+                {
+                    string outcomeCode = h.Result switch
+                    {
+                        "Thắng" => "Win",
+                        "Thua" => "Loss",
+                        _ => "Draw"
+                    };
+
+                    var item = new RecordedMatchItem
+                    {
+                        Username = username,
+                        ModeTitle = h.ModeTitle,
+                        ModeSub = $"{h.PlayerSide} • {h.TotalMoves} nước",
+                        OpponentName = h.OpponentName,
+                        OpponentSub = h.Reason,
+                        Outcome = outcomeCode,
+                        PlayedAtUtc = h.PlayedAt.Kind == DateTimeKind.Utc ? h.PlayedAt : h.PlayedAt.ToUniversalTime()
+                    };
+                    _userMatches.Add(item);
+                    allMatches.Add(item);
+                }
+                SaveAllMatches(allMatches);
+            }
+
             int totalMatches = _userMatches.Count;
             int wins = _userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
             int losses = _userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
             int draws = _userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
 
-            // Tính tỷ lệ thắng chính xác theo tổng số ván đã đấu
+            if (user != null && (user.Wins != wins || user.Losses != losses || user.Draws != draws))
+            {
+                user.Wins = wins;
+                user.Losses = losses;
+                user.Draws = draws;
+                LocalAccountStorage.UpdateAccount(user);
+            }
+
             double winRate = totalMatches > 0 ? (wins * 100.0 / totalMatches) : 0.0;
 
             lblTotalMatchesVal.Text = totalMatches.ToString();
@@ -733,7 +767,6 @@ namespace ChessGame.App.Views
                 ? $"Đạt {winRate:0.0}% tổng số ván"
                 : "Số ván giành chiến thắng";
 
-            // Cập nhật danh hiệu bên thẻ trái
             if (totalMatches == 0)
             {
                 lblRankTitle.Text = "♟ Tân Kỳ Thủ";
@@ -805,7 +838,6 @@ namespace ChessGame.App.Views
                     e.Graphics.DrawLine(linePen, 16, row.Height - 1, row.Width - 16, row.Height - 1);
                 };
 
-                // Cột 1: Chế độ
                 var lblModeMain = new Label
                 {
                     Text = item.ModeTitle,
@@ -826,7 +858,6 @@ namespace ChessGame.App.Views
                     Tag = "muted"
                 };
 
-                // Cột 2: Đối thủ
                 var lblOppMain = new Label
                 {
                     Text = $"♚ {item.OpponentName}",
@@ -847,7 +878,6 @@ namespace ChessGame.App.Views
                     Tag = "muted"
                 };
 
-                // Cột 3: Kết quả
                 string outcomeCode = item.Outcome.ToLowerInvariant();
                 string resText = outcomeCode switch
                 {
@@ -875,7 +905,6 @@ namespace ChessGame.App.Views
                 };
                 SetRoundedRegion(lblResult, 8);
 
-                // Cột 4: Thời gian (căn phải khớp với tiêu đề THỜI GIAN)
                 var lblTime = new Label
                 {
                     Text = FormatRelativeTime(item.PlayedAtUtc),
@@ -1039,6 +1068,7 @@ namespace ChessGame.App.Views
                 if (newName.Length >= 2)
                 {
                     user.FullName = newName;
+                    LocalAccountStorage.UpdateAccount(user);
                     ReloadProfileData();
                 }
             }
@@ -1058,16 +1088,13 @@ namespace ChessGame.App.Views
             int shellW = Math.Min(1640, Math.Max(920, this.ClientSize.Width - marginX * 2));
             int shellX = (this.ClientSize.Width - shellW) / 2;
 
-            // 1. Top bar
             pnlTopBar.Bounds = new Rectangle(shellX, 12, shellW, 44);
             lblTopRightTag.Location = new Point(shellW - lblTopRightTag.Width, 4);
 
-            // 2. Content area
             int contentTop = pnlTopBar.Bottom + 10;
             int contentH = Math.Max(520, this.ClientSize.Height - contentTop - 20);
             pnlContent.Bounds = new Rectangle(shellX, contentTop, shellW, contentH);
 
-            // 3. Cột trái (Profile card)
             int leftW = Math.Clamp((int)(shellW * 0.29), 330, 420);
             int colGap = 20;
             pnlLeftCard.Bounds = new Rectangle(0, 0, leftW, contentH);
@@ -1075,7 +1102,6 @@ namespace ChessGame.App.Views
             int leftInnerW = leftW - 40;
             pnlAvatarCircle.Location = new Point((leftW - pnlAvatarCircle.Width) / 2, 28);
 
-            // Đặt tên hiển thị cách rõ ràng dưới vòng tròn Avatar (không bao giờ bị đè chữ)
             lblDisplayName.Bounds = new Rectangle(20, pnlAvatarCircle.Bottom + 14, leftInnerW, 36);
             lblSubMeta.Bounds = new Rectangle(20, lblDisplayName.Bottom + 4, leftInnerW, 24);
 
@@ -1087,10 +1113,8 @@ namespace ChessGame.App.Views
             pnlRowCountry.Bounds = new Rectangle(20, pnlRowAccount.Bottom + rowGap, leftInnerW, 64);
             pnlRowDeck.Bounds = new Rectangle(20, pnlRowCountry.Bottom + rowGap, leftInnerW, 64);
 
-            // Nút chỉnh sửa tên ở đáy thẻ trái
             btnEditName.Bounds = new Rectangle(20, contentH - 22 - 42, leftInnerW, 42);
 
-            // Thẻ danh hiệu & phong độ nằm cân đối giữa cụm thông tin và nút dưới đáy
             int rankTop = pnlRowDeck.Bottom + 14;
             int availForRank = btnEditName.Top - 14 - rankTop;
             if (availForRank >= 84)
@@ -1105,7 +1129,6 @@ namespace ChessGame.App.Views
                 pnlRankSummaryCard.Visible = false;
             }
 
-            // 4. Cột phải: 4 thẻ KPI
             int rightX = leftW + colGap;
             int rightW = shellW - rightX;
             pnlKpiGrid.Bounds = new Rectangle(rightX, 0, rightW, 114);
@@ -1117,7 +1140,6 @@ namespace ChessGame.App.Views
             cardWins.Bounds = new Rectangle((kpiW + kpiGap) * 2, 0, kpiW, 114);
             cardModes.Bounds = new Rectangle((kpiW + kpiGap) * 3, 0, rightW - (kpiW + kpiGap) * 3, 114);
 
-            // 5. Cột phải dưới: Bảng Lịch sử đấu gần đây
             int historyTop = pnlKpiGrid.Bottom + 18;
             int historyH = Math.Max(260, contentH - historyTop);
             pnlHistoryCard.Bounds = new Rectangle(rightX, historyTop, rightW, historyH);
@@ -1128,7 +1150,6 @@ namespace ChessGame.App.Views
             int tableW = rightW - 40;
             pnlTableColHeader.Bounds = new Rectangle(tableX, 54, tableW, 26);
 
-            // Căn thẳng 4 tiêu đề cột khớp 100% với 4 cột dữ liệu bên dưới
             int c1X = 16;
             int c1W = Math.Max(140, (int)(tableW * 0.31));
             int c2X = c1X + c1W + 12;

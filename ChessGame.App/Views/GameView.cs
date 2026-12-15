@@ -222,6 +222,9 @@ namespace ChessGame.App.Views
             "Siêu AI Vô Địch"
         };
 
+        public MatchResultSummary? LastCompletedMatchSummary { get; private set; }
+        public event Action<MatchResultSummary>? MatchRecorded;
+
         private BoardState _board = new BoardState();
         private readonly AISolver _aiSolver = new AISolver();
         private readonly BoardSquareButton[,] _cells = new BoardSquareButton[8, 8];
@@ -244,6 +247,7 @@ namespace ChessGame.App.Views
         private readonly bool _isUnlimitedTime;
         private readonly int _practiceLevel;
         private readonly BotPlaystylePersona _botPersona;
+        private readonly DateTime _matchStartedAt = DateTime.Now;
 
         private Position? _selectedPos = null;
         private List<MoveCommand> _currentValidMoves = new();
@@ -254,6 +258,7 @@ namespace ChessGame.App.Views
         private bool _isAiThinking = false;
         private bool _isBoardFlipped = false;
         private bool _openingStarted = false;
+        private bool _matchConcluded = false;
         private int _undoUsedCount = 0;
 
         // Bộ bài 52 lá & trạng thái thẻ theo từng phe (Trắng / Đen)
@@ -555,7 +560,6 @@ namespace ChessGame.App.Views
             for (int tier = 1; tier <= 4; tier++)
             {
                 var templates = CardTemplates.Where(t => t.Tier == tier).ToArray();
-                // 4 mẫu thẻ mỗi cấp: 3 mẫu x 3 bản + 1 mẫu x 4 bản = 13 lá/cấp => 4 cấp x 13 = 52 lá bài
                 for (int i = 0; i < templates.Length; i++)
                 {
                     int copies = (i == 0) ? 4 : 3;
@@ -583,7 +587,6 @@ namespace ChessGame.App.Views
             var availableInTier = _arcadeDeck.Where(c => c.Tier == tier).ToList();
             if (availableInTier.Select(c => c.Effect).Distinct().Count() < 3)
             {
-                // Nạp lại bộ bài cấp này nếu đã rút gần hết
                 int nextId = _arcadeDeck.Count + 1;
                 foreach (var tpl in CardTemplates.Where(t => t.Tier == tier))
                 {
@@ -654,7 +657,6 @@ namespace ChessGame.App.Views
                 }
             }));
 
-            // Nếu đấu với Bot và Bot cầm quân Trắng, Bot đi trước
             if (!_isLocalPvP && !_openingStarted && _humanColor == PieceColor.Black && _board.CurrentTurn == PieceColor.White)
             {
                 _openingStarted = true;
@@ -817,7 +819,6 @@ namespace ChessGame.App.Views
             );
             pnlArena.Controls.Add(pnlTopPlayerCard);
 
-            // Huy hiệu trạng thái thẻ bài của bên trên (ẩn tên thẻ cho đến khi kích hoạt)
             if (_isEntertainmentMode)
             {
                 lblTopPlayerCardBadge = new Label
@@ -1594,6 +1595,10 @@ namespace ChessGame.App.Views
             if (_isTargetingCard && GetHeldCard(_targetingCasterColor) != null)
             {
                 HandleCardTargetSquareClick(clickedPos);
+                if (!_isLocalPvP && _gameStatus is GameStatus.Playing or GameStatus.Check && _board.CurrentTurn == _botColor)
+                {
+                    await ChoDoiThuDi();
+                }
                 return;
             }
 
@@ -1732,10 +1737,34 @@ namespace ChessGame.App.Views
                     UpdateTopCardBadgeUI();
                     UpdateCapturedDisplays();
 
-                    _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-                    _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
-                        ? FindKingPosition(_board.CurrentTurn)
-                        : null;
+                    var humanStatusAfterCard = RuleEngine.EvaluateGameStatus(_board, _humanColor);
+                    var botStatusAfterCard = RuleEngine.EvaluateGameStatus(_board, _botColor);
+
+                    if (humanStatusAfterCard is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
+                    {
+                        _gameStatus = humanStatusAfterCard;
+                        _checkedKingPos = humanStatusAfterCard == GameStatus.Checkmate ? FindKingPosition(_humanColor) : null;
+                    }
+                    else if (botStatusAfterCard is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
+                    {
+                        _gameStatus = botStatusAfterCard;
+                        _checkedKingPos = botStatusAfterCard == GameStatus.Checkmate ? FindKingPosition(_botColor) : null;
+                    }
+                    else if (humanStatusAfterCard == GameStatus.Check)
+                    {
+                        _gameStatus = GameStatus.Playing;
+                        _checkedKingPos = FindKingPosition(_humanColor);
+                    }
+                    else if (botStatusAfterCard == GameStatus.Check)
+                    {
+                        _gameStatus = GameStatus.Check;
+                        _checkedKingPos = FindKingPosition(_botColor);
+                    }
+                    else
+                    {
+                        _gameStatus = GameStatus.Playing;
+                        _checkedKingPos = null;
+                    }
 
                     CapNhatGiaoDienBanCo();
                     pnlBoardGrid.Update();
@@ -1754,7 +1783,8 @@ namespace ChessGame.App.Views
                         RefreshTurnBannerAfterMove();
                         if (_gameStatus == GameStatus.Checkmate)
                         {
-                            ConcludeMatch(_botColor, $"Chiếu bí! {botName} đã giành chiến thắng.", isDraw: false);
+                            PieceColor winnerSide = humanStatusAfterCard == GameStatus.Checkmate ? _botColor : _humanColor;
+                            ConcludeMatch(winnerSide, $"Chiếu bí! {GetPlayerName(winnerSide)} đã giành chiến thắng.", isDraw: false);
                         }
                         else
                         {
@@ -3099,6 +3129,7 @@ namespace ChessGame.App.Views
             int usedTier = activatedCard?.Tier ?? 1;
             string actorName = GetPlayerName(casterColor);
             string shortActor = (!_isLocalPvP && casterColor == _botColor) ? "Bot" : actorName;
+            PieceColor enemyColor = casterColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
             SetHeldCard(casterColor, null);
             SetCardHidden(casterColor, true);
@@ -3106,14 +3137,47 @@ namespace ChessGame.App.Views
             _cardFirstTargetPos = null;
             _cardHighlightSquares.Clear();
 
-            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-            _checkedKingPos = (_gameStatus == GameStatus.Check || _gameStatus == GameStatus.Checkmate)
-                ? FindKingPosition(_board.CurrentTurn)
-                : null;
+            var enemyStatus = RuleEngine.EvaluateGameStatus(_board, enemyColor);
+            var casterStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+
+            if (enemyStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
+            {
+                _gameStatus = enemyStatus;
+                _checkedKingPos = enemyStatus == GameStatus.Checkmate ? FindKingPosition(enemyColor) : null;
+            }
+            else if (casterStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
+            {
+                _gameStatus = casterStatus;
+                _checkedKingPos = casterStatus == GameStatus.Checkmate ? FindKingPosition(_board.CurrentTurn) : null;
+            }
+            else if (enemyStatus == GameStatus.Check)
+            {
+                _gameStatus = GameStatus.Playing;
+                _checkedKingPos = FindKingPosition(enemyColor);
+            }
+            else if (casterStatus == GameStatus.Check)
+            {
+                _gameStatus = GameStatus.Check;
+                _checkedKingPos = FindKingPosition(_board.CurrentTurn);
+            }
+            else
+            {
+                _gameStatus = GameStatus.Playing;
+                _checkedKingPos = null;
+            }
 
             CapNhatGiaoDienBanCo();
             pnlBoardGrid.Update();
-            AudioManager.PlayCapture();
+
+            if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
+            {
+                _clockTimer?.Stop();
+                AudioManager.PlayGameOver();
+            }
+            else
+            {
+                AudioManager.PlayCapture();
+            }
 
             UpdateCapturedDisplays();
             UpdateHeldCardUI();
@@ -3129,6 +3193,23 @@ namespace ChessGame.App.Views
 
             RefreshTurnBannerAfterMove();
             UpdateTurnStatusPanel($"📢 {actorName.ToUpper()} DÙNG: {usedName.ToUpper()}", statusNote);
+
+            if (_gameStatus == GameStatus.Checkmate)
+            {
+                PieceColor winnerSide = enemyStatus == GameStatus.Checkmate ? casterColor : enemyColor;
+                string winnerName = GetPlayerName(winnerSide);
+                ConcludeMatch(
+                    winnerSide: winnerSide,
+                    reason: $"Chiếu bí! {winnerName} ({GetSideVietnamese(winnerSide)}) giành chiến thắng.",
+                    isDraw: false);
+            }
+            else if (_gameStatus is GameStatus.Stalemate or GameStatus.Draw)
+            {
+                ConcludeMatch(
+                    winnerSide: null,
+                    reason: "Trận đấu kết thúc với tỷ số hòa!",
+                    isDraw: true);
+            }
         }
 
         // ==================== AI SỬ DỤNG THẺ BÀI TRONG ĐẤU GIẢI TRÍ VS BOT ====================
@@ -3828,11 +3909,9 @@ namespace ChessGame.App.Views
                 ? FindKingPosition(_board.CurrentTurn)
                 : null;
 
-            // 1. Vẽ lại quân cờ lên bàn cờ NGAY LẬP TỨC trước khi phát âm thanh
             CapNhatGiaoDienBanCo();
             pnlBoardGrid.Update();
 
-            // 2. Phát âm thanh đồng thời ngay khoảnh khắc quân cờ đặt xuống ô mới
             if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
             {
                 _clockTimer?.Stop();
@@ -3851,7 +3930,6 @@ namespace ChessGame.App.Views
                 AudioManager.PlayMove();
             }
 
-            // 3. Cập nhật biên bản, thống kê quân ăn và thanh trạng thái
             _moveSnapshots.Add(new MoveHistorySnapshot
             {
                 Command = move,
@@ -3960,7 +4038,6 @@ namespace ChessGame.App.Views
             }
             else
             {
-                // Giữ nguyên số lượt hiện tại nếu có log thẻ bài chen ngang sau nước đi của Trắng
                 if (_turnCounter == 0) _turnCounter = 1;
                 _moveNotations.Add($"{_turnCounter,2}. ...       {notation}");
                 _historyLineEndPly.Add(plyIndex);
@@ -4134,13 +4211,10 @@ namespace ChessGame.App.Views
 
         private void ConcludeMatch(PieceColor? winnerSide, string reason, bool isDraw)
         {
-            _clockTimer?.Stop();
+            if (_matchConcluded) return;
+            _matchConcluded = true;
 
-            if (_isPracticeMode && _practiceLevel > 0)
-            {
-                bool playerWon = !isDraw && winnerSide == _humanColor;
-                BotSelectionView.RecordPracticeMatchResult(_practiceLevel, playerWon, _undoUsedCount);
-            }
+            _clockTimer?.Stop();
 
             PieceColor leftSide = _isLocalPvP ? PieceColor.White : _humanColor;
             PieceColor rightSide = leftSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
@@ -4172,6 +4246,10 @@ namespace ChessGame.App.Views
                 ? "0.0 (Thế cân bằng)"
                 : (finalEval > 0 ? $"+{finalEval:0.0} (Ưu thế Trắng)" : $"{finalEval:0.0} (Ưu thế Đen)");
 
+            string highlightText = matDiff == 0
+                ? $"{_totalPliesCount} nước • Cân bằng lực lượng"
+                : $"{_totalPliesCount} nước • Hơn {Math.Abs(matDiff)} điểm";
+
             var summary = new MatchResultSummary(
                 Outcome: outcome,
                 ModeTitle: _roomHeaderTitle,
@@ -4184,13 +4262,16 @@ namespace ChessGame.App.Views
                 OpponentSideSubtitle: $"Cầm {GetSideVietnamese(rightSide)}",
                 OpponentMovesCount: rightMoves,
                 OpponentAccuracy: rightAcc,
-                HighlightMovesText: $"{_totalPliesCount} nước • Hơn {Math.Abs(matDiff)} điểm",
+                HighlightMovesText: highlightText,
                 RemainingTimeText: remainingTimeText,
                 EvalSummaryText: evalText,
                 TotalMoves: _turnCounter,
                 IsLocalPvP: _isLocalPvP,
                 EvalHistory: _plyEvalHistory.ToList()
             );
+
+            LastCompletedMatchSummary = summary;
+            RecordCompletedMatch(winnerSide, reason, isDraw, summary);
 
             using var resultForm = new GameResultForm(summary);
             var owner = this.FindForm();
@@ -4218,6 +4299,105 @@ namespace ChessGame.App.Views
                     ExitRoomToPreviousView();
                     break;
             }
+        }
+
+        private void RecordCompletedMatch(PieceColor? winnerSide, string reason, bool isDraw, MatchResultSummary summary)
+        {
+            if (_isPracticeMode && _practiceLevel > 0)
+            {
+                try
+                {
+                    bool playerWon = !isDraw && winnerSide == _humanColor;
+                    BotSelectionView.RecordPracticeMatchResult(_practiceLevel, playerWon, _undoUsedCount);
+                }
+                catch
+                {
+                    // Không làm gián đoạn việc ghi nhận lịch sử trận đấu
+                }
+            }
+
+            var currentUser = LoginView.CurrentAccount;
+            PieceColor accountSide = _isLocalPvP ? PieceColor.White : _humanColor;
+
+            if (currentUser != null && _isLocalPvP)
+            {
+                string accountDisplay = !string.IsNullOrWhiteSpace(currentUser.FullName)
+                    ? currentUser.FullName.Trim()
+                    : currentUser.Username;
+
+                if (!string.IsNullOrWhiteSpace(accountDisplay) &&
+                    string.Equals(_blackDisplayName, accountDisplay, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(_whiteDisplayName, accountDisplay, StringComparison.OrdinalIgnoreCase))
+                {
+                    accountSide = PieceColor.Black;
+                }
+            }
+
+            bool accountWon = !isDraw && winnerSide == accountSide;
+            string outcomeCode = (isDraw || winnerSide == null) ? "Draw" : (accountWon ? "Win" : "Loss");
+            string resultLabel = (isDraw || winnerSide == null) ? "Hòa" : (accountWon ? "Thắng" : "Thua");
+            string opponentName = accountSide == PieceColor.White ? _blackDisplayName : _whiteDisplayName;
+            int totalMovesPlayed = _turnCounter > 0 ? _turnCounter : _totalPliesCount;
+
+            string shortModeTitle = _config.Mode switch
+            {
+                GameMode.PracticeVsBot => "Đấu Luyện AI",
+                GameMode.StandardLocalPvP => "Đấu Thường 1vs1",
+                GameMode.ArcadeQuickBot => "Giải Trí 52 Thẻ",
+                GameMode.ArcadeLocalRoom => "Giải Trí 52 Thẻ",
+                _ => "Cờ Vua Tiêu Chuẩn"
+            };
+
+            string shortModeSub = _config.Mode switch
+            {
+                GameMode.PracticeVsBot => $"Cấp {_practiceLevel:D2} • {PracticeTierTitles[_practiceLevel]} • {_timeControlText}",
+                GameMode.StandardLocalPvP => $"Cùng máy • {_timeControlText}",
+                GameMode.ArcadeQuickBot => $"VS Bot • {_timeControlText}",
+                GameMode.ArcadeLocalRoom => $"Phòng 1vs1 • {_timeControlText}",
+                _ => _timeControlText
+            };
+
+            string opponentSub = $"Cầm {GetSideVietnamese(accountSide)} • {totalMovesPlayed} nước";
+
+            // 1. Ghi trực tiếp vào Data/match_history.json cho ProfileView
+            ProfileView.RecordMatchResult(
+                modeTitle: shortModeTitle,
+                modeSub: shortModeSub,
+                opponentName: opponentName,
+                opponentSub: opponentSub,
+                outcome: outcomeCode
+            );
+
+            // 2. Lưu kèm chi tiết biên bản vào accounts.json
+            if (currentUser != null)
+            {
+                int elapsedSeconds = Math.Max(1, (int)(DateTime.Now - _matchStartedAt).TotalSeconds);
+
+                currentUser.MatchHistory ??= new List<MatchHistoryRecord>();
+                currentUser.MatchHistory.Insert(0, new MatchHistoryRecord
+                {
+                    PlayedAt = DateTime.Now,
+                    ModeTitle = _roomHeaderTitle,
+                    OpponentName = opponentName,
+                    PlayerSide = GetSideVietnamese(accountSide),
+                    Result = resultLabel,
+                    Reason = reason,
+                    TotalMoves = totalMovesPlayed,
+                    TotalPlies = _totalPliesCount,
+                    DurationSeconds = elapsedSeconds,
+                    Accuracy = accountSide == PieceColor.White ? summary.PlayerAccuracy : summary.OpponentAccuracy,
+                    MovesNotation = string.Join(" | ", _moveNotations)
+                });
+
+                if (currentUser.MatchHistory.Count > 100)
+                {
+                    currentUser.MatchHistory.RemoveRange(100, currentUser.MatchHistory.Count - 100);
+                }
+
+                LocalAccountStorage.UpdateAccount(currentUser);
+            }
+
+            MatchRecorded?.Invoke(summary);
         }
 
         // ==================== CHẾ ĐỘ PHÂN TÍCH VÁN ĐẤU SAU TRẬN ====================

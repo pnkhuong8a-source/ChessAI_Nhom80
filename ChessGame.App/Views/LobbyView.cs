@@ -232,8 +232,6 @@ namespace ChessGame.App.Views
                 : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
             string handleText = currentUser != null ? $"@{currentUser.Username}" : "@guest_player";
             string nationality = currentUser?.Nationality ?? "Việt Nam";
-            int totalMatches = (currentUser?.Wins ?? 0) + (currentUser?.Losses ?? 0) + (currentUser?.Draws ?? 0);
-            int wins = currentUser?.Wins ?? 0;
 
             pnlPlayerBanner = new Panel
             {
@@ -302,7 +300,7 @@ namespace ChessGame.App.Views
 
             lblBadges = new Label
             {
-                Text = $"♟ Thành tích: {wins} Thắng / {totalMatches} Trận    •    ◈ {nationality}",
+                Text = $"◈ {nationality}",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Location = new Point(100, 68),
                 Size = new Size(680, 26),
@@ -377,10 +375,7 @@ namespace ChessGame.App.Views
 
             var currentUser = LoginView.CurrentAccount;
             string nationality = currentUser?.Nationality ?? "Việt Nam";
-            int totalMatches = (currentUser?.Wins ?? 0) + (currentUser?.Losses ?? 0) + (currentUser?.Draws ?? 0);
-            int wins = currentUser?.Wins ?? 0;
-
-            lblBadges.Text = $"♟ Thành tích: {wins} Thắng / {totalMatches} Trận    •    ◈ {nationality}";
+            lblBadges.Text = $"◈ {nationality}";
         }
 
         private void LayoutDashboard()
