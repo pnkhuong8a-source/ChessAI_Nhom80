@@ -5,127 +5,205 @@ using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.AI
 {
+    /// <summary>
+    /// Bộ não AI cờ vua: Minimax + Cắt tỉa Alpha-Beta + Quiescence Search.
+    ///
+    /// QUY ƯỚC ĐIỂM: điểm luôn tính theo góc nhìn quân TRẮNG.
+    ///   - Điểm dương  (+) = Trắng đang lợi thế  -> Trắng muốn điểm càng LỚN càng tốt (Max)
+    ///   - Điểm âm     (-) = Đen đang lợi thế    -> Đen muốn điểm càng NHỎ càng tốt  (Min)
+    ///   - Đơn vị "centipawn": 100 điểm ≈ 1 con Tốt.
+    /// </summary>
     public class AISolver
     {
-        private const int Infinity = 1_000_000;
-        private const int CheckmateScore = 100_000;
+        private const int Infinity = 1_000_000;        // "vô cực" dùng làm giá trị khởi đầu
+        private const int CheckmateScore = 100_000;    // điểm chiếu hết (lớn hơn mọi điểm quân cờ)
+        private const int QuiescenceMaxDepth = 4;      // tối đa 4 lần ăn qua ăn lại ở cuối nhánh
+
+        // =====================================================================
+        // 1. HÀM CÔNG KHAI
+        // =====================================================================
 
         /// <summary>
-        /// Tìm nước đi tốt nhất cho phe aiColor với độ sâu depth (khuyên dùng 3 hoặc 4)
+        /// Tìm nước đi tốt nhất cho phe aiColor, nhìn trước depth nửa nước (khuyên dùng 2 hoặc 3).
         /// </summary>
         public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3)
         {
-            var validMoves = board.GetAllValidMoves(aiColor);
-            if (validMoves.Count == 0) return null;
+            var moves = OrderMoves(board, board.GetAllValidMoves(aiColor));
+            if (moves.Count == 0) return null;
 
-            // Sắp xếp ưu tiên nước ăn quân & phong cấp trước để Alpha-Beta cắt tỉa hiệu quả
-            validMoves = OrderMoves(board, validMoves);
-
+            bool isWhite = aiColor == PieceColor.White;
             MoveCommand? bestMove = null;
-            bool isMaximizing = (aiColor == PieceColor.White);
-            int bestScore = isMaximizing ? -Infinity : Infinity;
-            int alpha = -Infinity;
-            int beta = Infinity;
+            int bestScore = isWhite ? -Infinity : Infinity;
+            int alpha = -Infinity, beta = Infinity;
 
-            foreach (var move in validMoves)
+            foreach (var move in moves)
             {
+                // Đi thử -> để đối thủ trả lời (Minimax) -> hoàn tác
                 board.ApplyMove(move);
-                int score = Minimax(board, depth - 1, alpha, beta, !isMaximizing);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhite);
                 board.UndoMove(move);
 
-                if (isMaximizing)
+                // Trắng tìm điểm lớn nhất, Đen tìm điểm nhỏ nhất
+                bool isBetter = isWhite ? score > bestScore : score < bestScore;
+                if (isBetter)
                 {
-                    if (score > bestScore)
-                    {
-                        bestScore = score;
-                        bestMove = move;
-                    }
-                    alpha = Math.Max(alpha, bestScore);
+                    bestScore = score;
+                    bestMove = move;
                 }
-                else
-                {
-                    if (score < bestScore)
-                    {
-                        bestScore = score;
-                        bestMove = move;
-                    }
-                    beta = Math.Min(beta, bestScore);
-                }
-            }
 
+                // Cập nhật cửa sổ alpha-beta để các nước sau được cắt tỉa nhanh hơn
+                if (isWhite) alpha = Math.Max(alpha, bestScore);
+                else beta = Math.Min(beta, bestScore);
+            }
             return bestMove;
         }
 
         /// <summary>
-        /// Chấm điểm 1 nước đi cụ thể theo góc nhìn của aiColor (càng lớn càng tốt cho aiColor)
+        /// Chấm điểm 1 nước đi cụ thể, theo góc nhìn của aiColor (càng lớn càng tốt cho aiColor).
         /// </summary>
         public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2)
         {
             board.ApplyMove(move);
             int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White);
             board.UndoMove(move);
+
+            // Minimax trả điểm theo góc nhìn Trắng -> đổi dấu nếu AI cầm quân Đen
             return aiColor == PieceColor.White ? score : -score;
         }
 
-        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isMaximizing)
+        // =====================================================================
+        // 2. MINIMAX + ALPHA-BETA
+        //    alpha = điểm tốt nhất Trắng ĐÃ CHẮC CHẮN có được
+        //    beta  = điểm tốt nhất Đen  ĐÃ CHẮC CHẮN có được
+        //    Nếu beta <= alpha: nhánh này không bên nào chọn nữa -> bỏ qua (cắt tỉa).
+        // =====================================================================
+
+        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn)
         {
-            PieceColor currentTurn = isMaximizing ? PieceColor.White : PieceColor.Black;
-            var status = RuleEngine.EvaluateGameStatus(board, currentTurn);
+            PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
+            var moves = board.GetAllValidMoves(turn);
 
-            if (status == GameStatus.Checkmate)
+            // --- Ván cờ đã kết thúc? ---
+            if (moves.Count == 0)
             {
-                // Cộng/trừ depth để AI ưu tiên chiếu bí nhanh nhất và né bị chiếu bí lâu nhất
-                return isMaximizing ? (-CheckmateScore - depth) : (CheckmateScore + depth);
-            }
-            if (status == GameStatus.Stalemate || status == GameStatus.Draw)
-            {
-                return 0;
-            }
-            if (depth <= 0)
-            {
-                return HeuristicEvaluator.Evaluate(board);
-            }
-
-            var moves = OrderMoves(board, board.GetAllValidMoves(currentTurn));
-
-            if (isMaximizing)
-            {
-                int maxEval = -Infinity;
-                foreach (var move in moves)
+                if (RuleEngine.IsKingInCheck(board, turn))
                 {
-                    board.ApplyMove(move);
-                    int eval = Minimax(board, depth - 1, alpha, beta, false);
-                    board.UndoMove(move);
-
-                    maxEval = Math.Max(maxEval, eval);
-                    alpha = Math.Max(alpha, eval);
-                    if (beta <= alpha) break; // Cắt tỉa Beta
+                    // Bị chiếu hết. Cộng thêm depth: chiếu hết càng SỚM (depth còn lớn) càng được ưu tiên.
+                    return isWhiteTurn ? -(CheckmateScore + depth) : (CheckmateScore + depth);
                 }
-                return maxEval;
+                return 0; // Hết nước đi mà không bị chiếu -> hòa
+            }
+            if (IsDraw(board)) return 0;
+
+            // --- Hết độ sâu: không chấm điểm ngay mà tính nốt các nước ăn quân ---
+            if (depth <= 0)
+                return Quiescence(board, alpha, beta, isWhiteTurn, QuiescenceMaxDepth);
+
+            // --- Thử từng nước, nước "hứa hẹn" trước để cắt tỉa được nhiều ---
+            int best = isWhiteTurn ? -Infinity : Infinity;
+            foreach (var move in OrderMoves(board, moves))
+            {
+                board.ApplyMove(move);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhiteTurn);
+                board.UndoMove(move);
+
+                if (isWhiteTurn)
+                {
+                    best = Math.Max(best, score);
+                    alpha = Math.Max(alpha, score);
+                }
+                else
+                {
+                    best = Math.Min(best, score);
+                    beta = Math.Min(beta, score);
+                }
+
+                if (beta <= alpha) break; // Cắt tỉa
+            }
+            return best;
+        }
+
+        // =====================================================================
+        // 3. QUIESCENCE SEARCH (tìm kiếm "yên tĩnh")
+        //    Vấn đề: nếu dừng ngay sau "Hậu ăn Tốt", AI tưởng lời 1 Tốt,
+        //    nhưng không thấy nước sau Hậu bị ăn lại (hiệu ứng chân trời).
+        //    Cách giải: ở cuối nhánh, tiếp tục xét CHỈ các nước ăn quân
+        //    cho tới khi không còn đổi quân nữa rồi mới chấm điểm.
+        // =====================================================================
+
+        private int Quiescence(BoardState board, int alpha, int beta, bool isWhiteTurn, int depthLeft)
+        {
+            // "Stand pat": điểm nếu bên đang đi KHÔNG ăn gì nữa (cờ vua không bắt buộc phải ăn)
+            int standPat = HeuristicEvaluator.Evaluate(board);
+            if (depthLeft == 0) return standPat;
+
+            if (isWhiteTurn)
+            {
+                if (standPat >= beta) return standPat; // đã đủ tốt, Đen sẽ không cho đi vào nhánh này
+                alpha = Math.Max(alpha, standPat);
             }
             else
             {
-                int minEval = Infinity;
-                foreach (var move in moves)
-                {
-                    board.ApplyMove(move);
-                    int eval = Minimax(board, depth - 1, alpha, beta, true);
-                    board.UndoMove(move);
-
-                    minEval = Math.Min(minEval, eval);
-                    beta = Math.Min(beta, eval);
-                    if (beta <= alpha) break; // Cắt tỉa Alpha
-                }
-                return minEval;
+                if (standPat <= alpha) return standPat;
+                beta = Math.Min(beta, standPat);
             }
+
+            PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
+            var captures = board.GetAllValidMoves(turn).Where(m => IsCapture(board, m)).ToList();
+
+            int best = standPat;
+            foreach (var move in OrderMoves(board, captures))
+            {
+                board.ApplyMove(move);
+                int score = Quiescence(board, alpha, beta, !isWhiteTurn, depthLeft - 1);
+                board.UndoMove(move);
+
+                if (isWhiteTurn)
+                {
+                    best = Math.Max(best, score);
+                    alpha = Math.Max(alpha, score);
+                }
+                else
+                {
+                    best = Math.Min(best, score);
+                    beta = Math.Min(beta, score);
+                }
+
+                if (beta <= alpha) break;
+            }
+            return best;
         }
 
-        private List<MoveCommand> OrderMoves(BoardState board, List<MoveCommand> moves)
+        // =====================================================================
+        // 4. HÀM PHỤ
+        // =====================================================================
+
+        private static bool IsDraw(BoardState board) =>
+            board.HalfMoveClock >= 100                      // luật 50 nước
+            || board.IsThreefoldRepetition()                // lặp lại 3 lần
+            || RuleEngine.HasInsufficientMaterial(board);   // không đủ quân chiếu hết
+
+        private static bool IsCapture(BoardState board, MoveCommand move) =>
+            move.IsEnPassant || board.GetPieceAt(move.To) != null;
+
+        /// <summary>
+        /// Sắp xếp nước đi: phong cấp trước, rồi các nước ăn quân theo MVV-LVA
+        /// (ăn quân ĐẮT bằng quân RẺ trước, ví dụ Tốt ăn Hậu xét trước Hậu ăn Tốt).
+        /// Xét nước tốt trước thì alpha-beta cắt tỉa được nhiều hơn -> AI chạy nhanh hơn.
+        /// </summary>
+        private static List<MoveCommand> OrderMoves(BoardState board, List<MoveCommand> moves) =>
+            moves.OrderByDescending(m => MoveOrderScore(board, m)).ToList();
+
+        private static int MoveOrderScore(BoardState board, MoveCommand move)
         {
-            return moves
-                .OrderByDescending(m => m.PromotionType != null ? 1000 : 0)
-                .ThenByDescending(m => board.GetPieceAt(m.To) != null ? 500 : 0)
-                .ToList();
+            int score = 0;
+            if (move.PromotionType != null) score += 1000;
+
+            var victim = board.GetPieceAt(move.To);
+            if (victim != null)
+                score += HeuristicEvaluator.GetPieceValue(victim.Type) - HeuristicEvaluator.GetPieceValue(move.MovedPiece.Type) / 10;
+
+            return score;
         }
     }
 }

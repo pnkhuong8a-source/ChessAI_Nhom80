@@ -42,6 +42,28 @@ namespace ChessGame.Core.AI
             return personas[Random.Shared.Next(personas.Length)];
         }
 
+        // =====================================================================
+        // BẢNG ĐỘ KHÓ: mỗi cấp có 3 thông số riêng, cấp sau luôn khó hơn cấp trước
+        //   Depth          : AI nhìn trước bao nhiêu nửa nước (càng sâu càng giỏi, càng chậm)
+        //   MistakePercent : bao nhiêu % số nước bot cố tình KHÔNG đi nước tốt nhất
+        //   MaxLoss        : khi đi nước "kém", được kém nước tốt nhất tối đa bao nhiêu điểm
+        //                    (100 điểm ≈ 1 Tốt)
+        // =====================================================================
+        private static readonly (int Depth, int MistakePercent, int MaxLoss)[] Levels =
+        {
+            (0, 0, 0),       // (bỏ trống để cấp bắt đầu từ chỉ số 1)
+            (1, 60, 600),    // Cấp 1  - Tập Sự
+            (1, 45, 400),    // Cấp 2  - Tập Sự Cao Cấp
+            (1, 35, 300),    // Cấp 3  - Người Chơi Mới
+            (2, 30, 250),    // Cấp 4  - Nghiệp Dư
+            (2, 22, 180),    // Cấp 5  - Bán Chuyên
+            (2, 15, 120),    // Cấp 6  - Kỳ Thủ CLB
+            (3, 15, 100),    // Cấp 7  - Kiện Tướng FIDE
+            (3, 10, 70),     // Cấp 8  - Kiện Tướng Quốc Tế
+            (3, 5, 40),      // Cấp 9  - Đại Kiện Tướng
+            (3, 0, 0),       // Cấp 10 - Siêu AI Vô Địch (luôn đi nước tốt nhất)
+        };
+
         public static MoveCommand? SelectBotMove(
             BoardState board,
             AISolver aiSolver,
@@ -60,78 +82,34 @@ namespace ChessGame.Core.AI
             if (validMoves.Count == 1) return validMoves[0];
 
             skillTier = Math.Clamp(skillTier, 1, 10);
+            var (depth, mistakePercent, maxLoss) = Levels[skillTier];
 
+            // 1. Khai cuộc: đi theo sổ cho đa dạng, nhưng chỉ khi nước đó an toàn
             if (totalSnapshotsCount < 6 && gameStatus == GameStatus.Playing)
             {
                 var openingMove = PickVariedOpeningMove(validMoves, botColor, botOwnMovesCount, skillTier, persona);
-                if (openingMove != null && (skillTier < 3 || IsOpeningMoveSafe(board, aiSolver, botColor, openingMove)))
+                if (openingMove != null && IsOpeningMoveSafe(board, aiSolver, botColor, openingMove))
                     return openingMove;
             }
 
-            MoveCommand? deepBestMove = null;
-            if (skillTier >= 8)
-                deepBestMove = aiSolver.FindBestMove(board, botColor, depth: 3);
-            else if (skillTier >= 5)
-                deepBestMove = aiSolver.FindBestMove(board, botColor, depth: 2);
-            else if (skillTier >= 3)
-                deepBestMove = aiSolver.FindBestMove(board, botColor, depth: 1);
+            // 2. Tìm nước tốt nhất theo độ sâu của cấp
+            var bestMove = aiSolver.FindBestMove(board, botColor, depth);
+            if (bestMove == null) return validMoves[0];
 
-            int noiseAmplitude = skillTier switch
-            {
-                <= 2 => 220,
-                <= 4 => 140,
-                <= 6 => 75,
-                <= 8 => 30,
-                _ => 8
-            };
+            // 3. Phần lớn thời gian: đi nước tốt nhất
+            if (Random.Shared.Next(100) >= mistakePercent)
+                return bestMove;
 
-            var scoredMoves = new List<(MoveCommand Move, int Score)>(validMoves.Count);
-            foreach (var move in validMoves)
-            {
-                int score = EvaluateCandidateMoveWithPersona(board, botColor, move, skillTier, persona);
+            // 4. Thỉnh thoảng "đi kém": chọn ngẫu nhiên 1 nước không tệ hơn nước tốt nhất quá maxLoss điểm
+            int scoreDepth = Math.Min(depth, 2);   // chấm điểm ở độ sâu ≤ 2 cho nhanh
+            int bestScore = aiSolver.ScoreMove(board, bestMove, botColor, scoreDepth);
 
-                if (deepBestMove != null && move.From == deepBestMove.From && move.To == deepBestMove.To)
-                {
-                    int engineBonus = skillTier >= 8 ? 165 : (skillTier >= 5 ? 110 : 55);
-                    score += engineBonus;
-                }
+            var okMoves = validMoves
+                .Where(m => m != bestMove)
+                .Where(m => bestScore - aiSolver.ScoreMove(board, m, botColor, scoreDepth) <= maxLoss)
+                .ToList();
 
-                if (noiseAmplitude > 0)
-                {
-                    score += Random.Shared.Next(-noiseAmplitude, noiseAmplitude + 1);
-                }
-
-                scoredMoves.Add((move, score));
-            }
-
-            scoredMoves.Sort((a, b) => b.Score.CompareTo(a.Score));
-
-            int candidatePoolSize = skillTier switch
-            {
-                <= 2 => Math.Min(5, scoredMoves.Count),
-                <= 4 => Math.Min(4, scoredMoves.Count),
-                <= 6 => Math.Min(3, scoredMoves.Count),
-                <= 8 => Math.Min(2, scoredMoves.Count),
-                _ => 1
-            };
-
-            if (candidatePoolSize == 1)
-                return scoredMoves[0].Move;
-
-            int[] weights = { 54, 26, 12, 5, 3 };
-            int totalWeight = 0;
-            for (int i = 0; i < candidatePoolSize; i++) totalWeight += weights[i];
-
-            int roll = Random.Shared.Next(totalWeight);
-            int acc = 0;
-            for (int i = 0; i < candidatePoolSize; i++)
-            {
-                acc += weights[i];
-                if (roll < acc)
-                    return scoredMoves[i].Move;
-            }
-
-            return scoredMoves[0].Move;
+            return okMoves.Count > 0 ? okMoves[Random.Shared.Next(okMoves.Count)] : bestMove;
         }
 
         private static bool IsOpeningMoveSafe(BoardState board, AISolver aiSolver, PieceColor botColor, MoveCommand bookMove)
@@ -276,83 +254,6 @@ namespace ChessGame.Core.AI
                 if (pick < cur) return move;
             }
             return matching[0].move;
-        }
-
-        private static int EvaluateCandidateMoveWithPersona(
-            BoardState board,
-            PieceColor botColor,
-            MoveCommand move,
-            int skillTier,
-            BotPlaystylePersona persona)
-        {
-            PieceColor enemyColor = botColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
-            int score = 0;
-            var mover = board.GetPieceAt(move.From);
-            var target = board.GetPieceAt(move.To);
-            var (fromR, fromC) = BoardAnalyzer.ResolveCoords(move.From);
-            var (toR, toC) = BoardAnalyzer.ResolveCoords(move.To);
-
-            if (target != null)
-            {
-                int victimVal = BoardAnalyzer.GetPiecePoint(target.Type) * 100;
-                int attackerVal = mover != null ? BoardAnalyzer.GetPiecePoint(mover.Type) * 100 : 100;
-                score += victimVal;
-
-                if (skillTier >= 4 && BoardAnalyzer.IsSquareDefendedByColor(board, move.To, enemyColor))
-                {
-                    score -= (int)(attackerVal * 0.85);
-                }
-            }
-
-            if (move.PromotionType != null)
-                score += 750;
-
-            if (skillTier >= 3)
-            {
-                var sim = BoardAnalyzer.CloneBoardForSimulation(board);
-                var simMove = sim.GetAllValidMoves(botColor).FirstOrDefault(m =>
-                    m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType);
-                if (simMove == null) return score;
-                sim.ApplyMove(simMove);
-
-                var statusAfter = RuleEngine.EvaluateGameStatus(sim, enemyColor);
-                if (statusAfter == GameStatus.Checkmate)
-                    return 50000;
-                if (statusAfter == GameStatus.Check)
-                    score += persona == BotPlaystylePersona.AggressiveAttacker ? 65 : 35;
-
-                if (mover != null && target == null && BoardAnalyzer.IsSquareDefendedByColor(sim, move.To, enemyColor))
-                {
-                    int penaltyFactor = skillTier >= 6 ? 90 : 55;
-                    score -= BoardAnalyzer.GetPiecePoint(mover.Type) * penaltyFactor;
-                }
-            }
-
-            bool isCenter = (toR is 3 or 4) && (toC is 3 or 4);
-            if (isCenter)
-                score += persona == BotPlaystylePersona.ClassicBalanced ? 34 : 18;
-
-            if (mover != null)
-            {
-                if (mover.Type == PieceType.King && Math.Abs(toC - fromC) == 2)
-                {
-                    score += persona == BotPlaystylePersona.SolidPositional ? 85 : 55;
-                }
-
-                int homeRow = botColor == PieceColor.White ? 7 : 0;
-                if ((mover.Type is PieceType.Knight or PieceType.Bishop) && fromR == homeRow && toR != homeRow)
-                {
-                    score += 32;
-                }
-
-                if (persona == BotPlaystylePersona.AggressiveAttacker)
-                {
-                    int forwardGain = botColor == PieceColor.White ? (fromR - toR) : (toR - fromR);
-                    score += forwardGain * 10;
-                }
-            }
-
-            return score;
         }
     }
 }
