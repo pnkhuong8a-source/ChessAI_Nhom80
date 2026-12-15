@@ -44,6 +44,7 @@ namespace ChessGame.App.Views
         // Left profile card
         private Panel pnlLeftCard = null!;
         private Panel pnlAvatarCircle = null!;
+        private bool _avatarHovered;
         private Label lblDisplayName = null!;
         private Label lblSubMeta = null!;
         private Panel pnlLeftDivider = null!;
@@ -55,6 +56,7 @@ namespace ChessGame.App.Views
         private Panel pnlRankSummaryCard = null!;
         private Label lblRankTitle = null!;
         private Label lblRankDetail = null!;
+        private Button btnEditAvatar = null!;
         private Button btnEditName = null!;
 
         // Right KPI cards
@@ -335,23 +337,35 @@ namespace ChessGame.App.Views
             pnlAvatarCircle = new Panel
             {
                 Size = new Size(92, 92),
-                BackColor = Color.Transparent
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand
             };
+            pnlAvatarCircle.MouseEnter += (s, e) =>
+            {
+                _avatarHovered = true;
+                pnlAvatarCircle.Invalidate();
+            };
+            pnlAvatarCircle.MouseLeave += (s, e) =>
+            {
+                _avatarHovered = false;
+                pnlAvatarCircle.Invalidate();
+            };
+            pnlAvatarCircle.Click += (s, e) => OpenAvatarPicker();
             pnlAvatarCircle.Paint += (s, e) =>
             {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using var outerFill = new SolidBrush(Color.FromArgb(26, ThemeManager.Primary));
-                using var outerPen = new Pen(ThemeManager.Primary, 2.2f);
-                e.Graphics.FillEllipse(outerFill, 2, 2, 87, 87);
-                e.Graphics.DrawEllipse(outerPen, 2, 2, 87, 87);
+                bool isDark = (this.FindForm()?.BackColor.GetBrightness() ?? this.BackColor.GetBrightness()) < 0.5f;
+                AvatarHelper.DrawAvatar(
+                    e.Graphics,
+                    new Rectangle(0, 0, pnlAvatarCircle.Width, pnlAvatarCircle.Height),
+                    LoginView.CurrentAccount,
+                    isDark);
 
-                using var innerPen = new Pen(Color.FromArgb(90, ThemeManager.Primary), 1.2f);
-                e.Graphics.DrawEllipse(innerPen, 9, 9, 73, 73);
-
-                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                using var brush = new SolidBrush(ThemeManager.Primary);
-                using var font = new Font("Segoe UI Symbol", 34f, FontStyle.Bold);
-                e.Graphics.DrawString("♚", font, brush, new RectangleF(0, 2, 92, 90), sf);
+                if (_avatarHovered)
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    using var hoverPen = new Pen(Color.FromArgb(210, ThemeManager.Primary), 2.5f);
+                    e.Graphics.DrawEllipse(hoverPen, 2, 2, pnlAvatarCircle.Width - 5, pnlAvatarCircle.Height - 5);
+                }
             };
             pnlLeftCard.Controls.Add(pnlAvatarCircle);
 
@@ -441,10 +455,23 @@ namespace ChessGame.App.Views
             };
             pnlRankSummaryCard.Controls.Add(lblRankDetail);
 
+            btnEditAvatar = new Button
+            {
+                Text = "🖼  Đổi Avatar",
+                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
+                Height = 42,
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnEditAvatar, 12);
+            btnEditAvatar.Click += (s, e) => OpenAvatarPicker();
+            pnlLeftCard.Controls.Add(btnEditAvatar);
+
             btnEditName = new Button
             {
-                Text = "✎  Chỉnh sửa tên hiển thị",
-                Font = new Font("Segoe UI", 9.6f, FontStyle.Bold),
+                Text = "✎  Đổi tên",
+                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
                 Height = 42,
                 UseCompatibleTextRendering = true,
                 Tag = "nav",
@@ -700,6 +727,7 @@ namespace ChessGame.App.Views
             string fullName = !string.IsNullOrWhiteSpace(user?.FullName) ? user.FullName.Trim() : username;
             string country = GetAccountCountry();
 
+            pnlAvatarCircle?.Invalidate();
             lblDisplayName.Text = fullName;
             lblSubMeta.Text = $"@{username}  •  {country}";
             lblAccountValue.Text = $"👤 @{username}";
@@ -968,7 +996,25 @@ namespace ChessGame.App.Views
             return utcTime.ToLocalTime().ToString("dd/MM/yyyy");
         }
 
-        // ==================== CHỈNH SỬA TÊN HIỂN THỊ ====================
+        // ==================== CHỈNH SỬA AVATAR & TÊN HIỂN THỊ ====================
+        private void OpenAvatarPicker()
+        {
+            var user = LoginView.CurrentAccount;
+            if (user == null)
+            {
+                ChessMessageBox.Show(this,
+                    "Bạn cần đăng nhập tài khoản để đổi Avatar!",
+                    "Chưa đăng nhập",
+                    ChessMsgType.Warning);
+                return;
+            }
+
+            if (AvatarHelper.ShowAvatarPicker(this, user))
+            {
+                pnlAvatarCircle.Invalidate();
+            }
+        }
+
         private void BtnEditName_Click(object? sender, EventArgs e)
         {
             var user = LoginView.CurrentAccount;
@@ -1113,7 +1159,11 @@ namespace ChessGame.App.Views
             pnlRowCountry.Bounds = new Rectangle(20, pnlRowAccount.Bottom + rowGap, leftInnerW, 64);
             pnlRowDeck.Bounds = new Rectangle(20, pnlRowCountry.Bottom + rowGap, leftInnerW, 64);
 
-            btnEditName.Bounds = new Rectangle(20, contentH - 22 - 42, leftInnerW, 42);
+            int btnY = contentH - 22 - 42;
+            int btnGap = 10;
+            int halfBtnW = (leftInnerW - btnGap) / 2;
+            btnEditAvatar.Bounds = new Rectangle(20, btnY, halfBtnW, 42);
+            btnEditName.Bounds = new Rectangle(20 + halfBtnW + btnGap, btnY, leftInnerW - halfBtnW - btnGap, 42);
 
             int rankTop = pnlRowDeck.Bottom + 14;
             int availForRank = btnEditName.Top - 14 - rankTop;

@@ -27,15 +27,15 @@ namespace ChessGame.App.Views
         private Panel pnlSidebar = null!;
         private Panel pnlContentArea = null!;
         private Panel pnlPlayerBanner = null!;
+        private Panel pnlAvatar = null!;
+        private bool _avatarHovered;
         private Panel pnlCardsGrid = null!;
-        private Panel pnlStatusBar = null!;
 
+        private Label lblPlayerName = null!;
+        private Label lblUsernameHandle = null!;
         private Label lblBadges = null!;
-        private Label lblClientVerLeft = null!;
-        private Label lblClientFpsRight = null!;
 
         private Button btnLogout = null!;
-        private Label lblFooterRight = null!;
 
         private Image? _logoImage;
         private Image? _bgImage;
@@ -53,6 +53,14 @@ namespace ChessGame.App.Views
             _logoImage = LoginView.LoadLogoImage();
             _bgImage = LoginView.LoadBackgroundImage();
             BuildDashboardUI();
+
+            this.VisibleChanged += (s, e) =>
+            {
+                if (this.Visible && !this.IsDisposed)
+                {
+                    RefreshPlayerBanner();
+                }
+            };
 
             this.Disposed += (s, e) =>
             {
@@ -74,7 +82,7 @@ namespace ChessGame.App.Views
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            RefreshPlayerBannerBadges();
+            RefreshPlayerBanner();
             LayoutDashboard();
         }
 
@@ -194,33 +202,12 @@ namespace ChessGame.App.Views
                     mainForm.NavigateTo(new ProfileView());
             });
 
-            lblClientVerLeft = new Label
-            {
-                Text = "Client v3.4",
-                Font = new Font("Consolas", 8.5f),
-                Size = new Size(110, 24),
-                UseCompatibleTextRendering = true,
-                Tag = "muted"
-            };
-            pnlSidebar.Controls.Add(lblClientVerLeft);
-
-            lblClientFpsRight = new Label
-            {
-                Text = "60 FPS",
-                Font = new Font("Consolas", 8.5f),
-                Size = new Size(90, 24),
-                TextAlign = ContentAlignment.MiddleRight,
-                UseCompatibleTextRendering = true,
-                Tag = "muted"
-            };
-            pnlSidebar.Controls.Add(lblClientFpsRight);
-
             // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
             pnlContentArea = new Panel
             {
                 Dock = DockStyle.Fill,
                 BackColor = Color.Transparent,
-                Padding = new Padding(28, 20, 28, 20)
+                Padding = new Padding(18, 14, 18, 14)
             };
             this.Controls.Add(pnlContentArea);
             pnlContentArea.BringToFront();
@@ -235,7 +222,7 @@ namespace ChessGame.App.Views
 
             pnlPlayerBanner = new Panel
             {
-                Height = 106,
+                Height = 104,
                 Tag = "card-high"
             };
             SetRoundedRegion(pnlPlayerBanner, 20);
@@ -246,27 +233,38 @@ namespace ChessGame.App.Views
             };
             pnlContentArea.Controls.Add(pnlPlayerBanner);
 
-            var pnlAvatar = new Panel
+            pnlAvatar = new Panel
             {
                 Size = new Size(64, 64),
-                Location = new Point(22, 21),
-                Tag = "card",
+                Location = new Point(22, 20),
+                BackColor = Color.Transparent,
                 Cursor = Cursors.Hand
             };
-            SetRoundedRegion(pnlAvatar, 32);
+            pnlAvatar.MouseEnter += (s, e) =>
+            {
+                _avatarHovered = true;
+                pnlAvatar.Invalidate();
+            };
+            pnlAvatar.MouseLeave += (s, e) =>
+            {
+                _avatarHovered = false;
+                pnlAvatar.Invalidate();
+            };
             pnlAvatar.Paint += (s, e) =>
             {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                bool isDark = (this.FindForm()?.BackColor.GetBrightness() ?? this.BackColor.GetBrightness()) < 0.5f;
+                AvatarHelper.DrawAvatar(
+                    e.Graphics,
+                    new Rectangle(0, 0, pnlAvatar.Width, pnlAvatar.Height),
+                    LoginView.CurrentAccount,
+                    isDark);
 
-                using var bgBrush = new SolidBrush(Color.FromArgb(26, ThemeManager.Primary));
-                using var ringPen = new Pen(Color.FromArgb(120, ThemeManager.Primary), 2f);
-                e.Graphics.FillEllipse(bgBrush, 1, 1, 61, 61);
-                e.Graphics.DrawEllipse(ringPen, 1, 1, 61, 61);
-
-                using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                using var brush = new SolidBrush(ThemeManager.Primary);
-                using var font = new Font("Segoe UI Symbol", 27f, FontStyle.Bold);
-                e.Graphics.DrawString("♟", font, brush, new RectangleF(0, 1, 64, 64), sf);
+                if (_avatarHovered)
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    using var hoverPen = new Pen(Color.FromArgb(210, ThemeManager.Primary), 2.2f);
+                    e.Graphics.DrawEllipse(hoverPen, 1, 1, pnlAvatar.Width - 3, pnlAvatar.Height - 3);
+                }
             };
             pnlAvatar.Click += (s, e) =>
             {
@@ -275,22 +273,22 @@ namespace ChessGame.App.Views
             };
             pnlPlayerBanner.Controls.Add(pnlAvatar);
 
-            var lblPlayerName = new Label
+            lblPlayerName = new Label
             {
                 Text = fullName,
                 Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
-                Location = new Point(100, 10),
+                Location = new Point(100, 9),
                 Size = new Size(640, 34),
                 TextAlign = ContentAlignment.MiddleLeft,
                 UseCompatibleTextRendering = true
             };
             pnlPlayerBanner.Controls.Add(lblPlayerName);
 
-            var lblUsernameHandle = new Label
+            lblUsernameHandle = new Label
             {
                 Text = handleText,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
-                Location = new Point(101, 42),
+                Location = new Point(101, 41),
                 Size = new Size(640, 24),
                 TextAlign = ContentAlignment.MiddleLeft,
                 UseCompatibleTextRendering = true,
@@ -302,7 +300,7 @@ namespace ChessGame.App.Views
             {
                 Text = $"◈ {nationality}",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Location = new Point(100, 68),
+                Location = new Point(100, 67),
                 Size = new Size(680, 26),
                 TextAlign = ContentAlignment.MiddleLeft,
                 UseCompatibleTextRendering = true,
@@ -330,52 +328,40 @@ namespace ChessGame.App.Views
             // 2b. Lưới 3 Thẻ Chế Độ Chơi (Đấu Luyện - Đấu Thường - Đấu Giải Trí)
             pnlCardsGrid = new Panel
             {
-                Height = 520,
+                Height = 720,
                 BackColor = Color.Transparent
             };
             pnlContentArea.Controls.Add(pnlCardsGrid);
 
-            // 2c. Thanh trạng thái chân trang
-            pnlStatusBar = new Panel
-            {
-                Height = 46,
-                Tag = "sidebar"
-            };
-            SetRoundedRegion(pnlStatusBar, 14);
-            pnlContentArea.Controls.Add(pnlStatusBar);
-
-            var lblLocalStatus = new Label
-            {
-                Text = "●  Chế độ Cục bộ & 1vs1   •   Sẵn sàng thi đấu",
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Location = new Point(20, 10),
-                Size = new Size(420, 26),
-                TextAlign = ContentAlignment.MiddleLeft,
-                UseCompatibleTextRendering = true
-            };
-            pnlStatusBar.Controls.Add(lblLocalStatus);
-
-            lblFooterRight = new Label
-            {
-                Text = "♠  Bộ 52 Thẻ Chiến Thuật",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Size = new Size(260, 26),
-                TextAlign = ContentAlignment.MiddleRight,
-                UseCompatibleTextRendering = true,
-                Tag = "primary"
-            };
-            pnlStatusBar.Controls.Add(lblFooterRight);
-
             this.ResumeLayout(false);
         }
 
-        private void RefreshPlayerBannerBadges()
+        private void RefreshPlayerBanner()
         {
-            if (lblBadges == null || lblBadges.IsDisposed) return;
-
             var currentUser = LoginView.CurrentAccount;
-            string nationality = currentUser?.Nationality ?? "Việt Nam";
-            lblBadges.Text = $"◈ {nationality}";
+
+            if (lblPlayerName != null && !lblPlayerName.IsDisposed)
+            {
+                lblPlayerName.Text = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
+                    ? currentUser.FullName
+                    : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
+            }
+
+            if (lblUsernameHandle != null && !lblUsernameHandle.IsDisposed)
+            {
+                lblUsernameHandle.Text = currentUser != null ? $"@{currentUser.Username}" : "@guest_player";
+            }
+
+            if (lblBadges != null && !lblBadges.IsDisposed)
+            {
+                string nationality = currentUser?.Nationality ?? "Việt Nam";
+                lblBadges.Text = $"◈ {nationality}";
+            }
+
+            if (pnlAvatar != null && !pnlAvatar.IsDisposed)
+            {
+                pnlAvatar.Invalidate();
+            }
         }
 
         private void LayoutDashboard()
@@ -385,36 +371,23 @@ namespace ChessGame.App.Views
 
             this.SuspendLayout();
 
-            if (pnlSidebar != null && lblClientVerLeft != null && lblClientFpsRight != null)
-            {
-                int sideH = pnlSidebar.ClientSize.Height;
-                lblClientVerLeft.Location = new Point(18, Math.Max(400, sideH - 32));
-                lblClientFpsRight.Location = new Point(142, Math.Max(400, sideH - 32));
-            }
+            int marginX = 18;
+            int rawW = Math.Max(880, pnlContentArea.ClientSize.Width - marginX * 2);
+            int shellW = Math.Min(rawW, 1840);
+            int shellX = marginX + (rawW - shellW) / 2;
 
-            int rawW = Math.Max(880, pnlContentArea.ClientSize.Width - 56);
-            int shellW = Math.Min(rawW, 1460);
-            int shellX = 28 + (rawW - shellW) / 2;
-
-            pnlPlayerBanner.Location = new Point(shellX, 18);
+            pnlPlayerBanner.Location = new Point(shellX, 14);
             pnlPlayerBanner.Width = shellW;
 
             if (btnLogout != null)
             {
-                btnLogout.Location = new Point(pnlPlayerBanner.Width - btnLogout.Width - 22, 31);
+                btnLogout.Location = new Point(pnlPlayerBanner.Width - btnLogout.Width - 22, 30);
             }
 
-            pnlStatusBar.Location = new Point(shellX, Math.Max(560, pnlContentArea.ClientSize.Height - 64));
-            pnlStatusBar.Width = shellW;
-
-            if (lblFooterRight != null)
-            {
-                lblFooterRight.Location = new Point(pnlStatusBar.Width - lblFooterRight.Width - 22, 10);
-            }
-
-            int spaceBetween = Math.Max(440, pnlStatusBar.Top - pnlPlayerBanner.Bottom - 28);
-            int gridH = Math.Clamp((int)(spaceBetween * 0.92), 450, 600);
-            int gridY = pnlPlayerBanner.Bottom + (pnlStatusBar.Top - pnlPlayerBanner.Bottom - gridH) / 2;
+            int bottomLimit = Math.Max(620, pnlContentArea.ClientSize.Height - 18);
+            int spaceBetween = Math.Max(480, bottomLimit - pnlPlayerBanner.Bottom - 16);
+            int gridH = Math.Clamp((int)(spaceBetween * 0.96), 500, 920);
+            int gridY = pnlPlayerBanner.Bottom + (bottomLimit - pnlPlayerBanner.Bottom - gridH) / 2;
 
             pnlCardsGrid.Location = new Point(shellX, gridY);
             pnlCardsGrid.Size = new Size(shellW, gridH);
@@ -437,14 +410,14 @@ namespace ChessGame.App.Views
             _modeCards.Clear();
             _hoveredCardIndex = -1;
 
-            int gap = 28;
+            int gap = 24;
             int cardW = (totalWidth - gap * 2) / 3;
 
             var card0 = CreateModeCard(
                 index: 0, x: 0, width: cardW, height: cardHeight,
-                tagBadge: "AI LV.10 • CỜ TIÊU CHUẨN", iconSymbol: "♜", title: "ĐẤU LUYỆN",
-                subtitle: "Luyện tập đỉnh cao cùng AI\nHỗ trợ đi lại nước (Undo)",
-                btnText: "Chọn Cấp Độ Bot →",
+                tagBadge: "CỜ TIÊU CHUẨN VỚI 10 CẤP ĐỘ", iconSymbol: "♜", title: "ĐẤU LUYỆN",
+                subtitle: "Luyện tập đỉnh cao cùng AI",
+                btnText: "Chọn Cấp Độ →",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)
@@ -454,9 +427,9 @@ namespace ChessGame.App.Views
 
             var card1 = CreateModeCard(
                 index: 1, x: cardW + gap, width: cardW, height: cardHeight,
-                tagBadge: "1VS1 TRÊN CÙNG 1 MÁY", iconSymbol: "⚔", title: "ĐẤU THƯỜNG",
-                subtitle: "So tài cờ vua cổ điển 2 người\nThao tác luân phiên trên một máy",
-                btnText: "Vào Trận 1vs1 →",
+                tagBadge: "KỲ PHÙNG ĐỊCH THỦ", iconSymbol: "⚔", title: "ĐẤU THƯỜNG",
+                subtitle: "So tài cờ vua cổ điển 2 người",
+                btnText: "Vào Trận →",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)
@@ -467,7 +440,7 @@ namespace ChessGame.App.Views
             var card2 = CreateModeCard(
                 index: 2, x: (cardW + gap) * 2, width: cardW, height: cardHeight,
                 tagBadge: "52 THẺ CHIẾN THUẬT", iconSymbol: "♠", title: "ĐẤU GIẢI TRÍ",
-                subtitle: "Vào nhanh đấu Bot hoặc Tạo phòng 1vs1\nBiến hóa khôn lường với 52 thẻ bài",
+                subtitle: "Biến hóa khôn lường với 52 thẻ bài",
                 btnText: "Vào Sảnh Giải Trí →",
                 onClick: () =>
                 {
@@ -490,7 +463,7 @@ namespace ChessGame.App.Views
             string tagBadge, string iconSymbol, string title, string subtitle,
             string btnText, Action onClick)
         {
-            const int restingOffset = 14;
+            const int restingOffset = 16;
             int restingHeight = height - restingOffset;
 
             var visual = new ModeCardVisual
@@ -510,19 +483,19 @@ namespace ChessGame.App.Views
                 Tag = "card",
                 Cursor = Cursors.Hand
             };
-            SetRoundedRegion(card, 20);
+            SetRoundedRegion(card, 24);
             card.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 if (visual.IsHovered)
                 {
-                    using var borderPen = new Pen(ThemeManager.Primary, 3f);
+                    using var borderPen = new Pen(ThemeManager.Primary, 3.2f);
                     e.Graphics.DrawRectangle(borderPen, 1, 1, card.Width - 3, card.Height - 3);
                 }
                 else
                 {
-                    int alpha = visual.IsDimmed ? 35 : 65;
-                    using var subtlePen = new Pen(Color.FromArgb(alpha, ThemeManager.Primary), 1.5f);
+                    int alpha = visual.IsDimmed ? 35 : 70;
+                    using var subtlePen = new Pen(Color.FromArgb(alpha, ThemeManager.Primary), 1.6f);
                     e.Graphics.DrawRectangle(subtlePen, 0, 0, card.Width - 1, card.Height - 1);
                 }
             };
@@ -530,9 +503,9 @@ namespace ChessGame.App.Views
             var lblBadge = new Label
             {
                 Text = tagBadge,
-                Font = new Font("Consolas", 9f, FontStyle.Bold),
-                Location = new Point(14, 18),
-                Size = new Size(width - 28, 26),
+                Font = new Font("Consolas", 11f, FontStyle.Bold),
+                Location = new Point(16, 20),
+                Size = new Size(width - 32, 32),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = true,
                 Tag = "muted",
@@ -540,45 +513,46 @@ namespace ChessGame.App.Views
             };
             card.Controls.Add(lblBadge);
 
-            int btnHeight = 46;
-            int btnTop = restingHeight - btnHeight - 20;
+            int btnHeight = 62;
+            int btnTop = restingHeight - btnHeight - 24;
 
-            int subHeight = 62;
-            int subTop = btnTop - subHeight - 12;
+            int subHeight = 46;
+            int subTop = btnTop - subHeight - 14;
 
-            int titleHeight = 36;
+            int titleHeight = 48;
             int titleTop = subTop - titleHeight - 4;
 
-            int iconBoxTop = 52;
-            int iconBoxH = Math.Max(150, titleTop - iconBoxTop - 16);
+            int iconBoxTop = 60;
+            int iconBoxH = Math.Max(156, titleTop - iconBoxTop - 18);
 
             var pnlIconBox = new Panel
             {
-                Location = new Point(22, iconBoxTop),
-                Size = new Size(width - 44, iconBoxH),
+                Location = new Point(24, iconBoxTop),
+                Size = new Size(width - 48, iconBoxH),
                 Tag = "sidebar",
                 Cursor = Cursors.Hand
             };
-            SetRoundedRegion(pnlIconBox, 16);
+            SetRoundedRegion(pnlIconBox, 20);
             pnlIconBox.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-                int baseCircle = Math.Min(128, Math.Min(pnlIconBox.Width, pnlIconBox.Height) - 28);
-                int circleSize = visual.IsHovered ? baseCircle + 10 : baseCircle;
+                int minSide = Math.Min(pnlIconBox.Width, pnlIconBox.Height);
+                int baseCircle = Math.Clamp((int)(minSide * 0.56), 116, 230);
+                int circleSize = visual.IsHovered ? baseCircle + 16 : baseCircle;
                 int cx = (pnlIconBox.Width - circleSize) / 2;
                 int cy = (pnlIconBox.Height - circleSize) / 2;
 
-                int fillAlpha = visual.IsHovered ? 44 : (visual.IsDimmed ? 14 : 24);
-                int ringAlpha = visual.IsHovered ? 180 : (visual.IsDimmed ? 45 : 75);
-                float ringWidth = visual.IsHovered ? 2.2f : 1.5f;
+                int fillAlpha = visual.IsHovered ? 46 : (visual.IsDimmed ? 14 : 26);
+                int ringAlpha = visual.IsHovered ? 190 : (visual.IsDimmed ? 45 : 85);
+                float ringWidth = visual.IsHovered ? 2.6f : 1.8f;
 
                 using var circleBrush = new SolidBrush(Color.FromArgb(fillAlpha, ThemeManager.Primary));
                 using var circlePen = new Pen(Color.FromArgb(ringAlpha, ThemeManager.Primary), ringWidth);
                 e.Graphics.FillEllipse(circleBrush, cx, cy, circleSize, circleSize);
                 e.Graphics.DrawEllipse(circlePen, cx, cy, circleSize, circleSize);
 
-                float fontSize = Math.Clamp(circleSize * 0.42f, 34f, 54f);
+                float fontSize = Math.Clamp(circleSize * 0.45f, 44f, 102f);
                 Color iconColor = visual.IsDimmed ? ThemeManager.TextMuted : ThemeManager.Primary;
                 using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 using var brush = new SolidBrush(iconColor);
@@ -590,9 +564,9 @@ namespace ChessGame.App.Views
             var lblTitle = new Label
             {
                 Text = title,
-                Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
-                Location = new Point(12, titleTop),
-                Size = new Size(width - 24, titleHeight),
+                Font = new Font("Segoe UI", 21f, FontStyle.Bold),
+                Location = new Point(16, titleTop),
+                Size = new Size(width - 32, titleHeight),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = true,
                 Tag = null,
@@ -603,9 +577,9 @@ namespace ChessGame.App.Views
             var lblSub = new Label
             {
                 Text = subtitle,
-                Font = new Font("Segoe UI", 9.5f),
-                Location = new Point(14, subTop),
-                Size = new Size(width - 28, subHeight),
+                Font = new Font("Segoe UI", 12.5f),
+                Location = new Point(18, subTop),
+                Size = new Size(width - 36, subHeight),
                 TextAlign = ContentAlignment.TopCenter,
                 UseCompatibleTextRendering = true,
                 Tag = "muted",
@@ -616,14 +590,14 @@ namespace ChessGame.App.Views
             var btnAction = new Button
             {
                 Text = btnText,
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(22, btnTop),
-                Size = new Size(width - 44, btnHeight),
+                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+                Location = new Point(24, btnTop),
+                Size = new Size(width - 48, btnHeight),
                 UseCompatibleTextRendering = true,
                 Tag = null,
                 Cursor = Cursors.Hand
             };
-            SetRoundedRegion(btnAction, 14);
+            SetRoundedRegion(btnAction, 16);
             btnAction.Click += (s, e) => onClick();
             card.Controls.Add(btnAction);
 
@@ -679,7 +653,7 @@ namespace ChessGame.App.Views
             if (_hoveredCardIndex == hoveredIndex) return;
             _hoveredCardIndex = hoveredIndex;
 
-            const int restingOffset = 14;
+            const int restingOffset = 16;
             bool anyHovered = hoveredIndex >= 0;
 
             pnlCardsGrid.SuspendLayout();
@@ -703,13 +677,16 @@ namespace ChessGame.App.Views
                 item.Badge.Tag = isHovered ? "primary" : "muted";
                 item.Title.Tag = isHovered ? "primary" : (isDimmed ? "muted" : null);
 
-                int btnHeight = 46;
-                int btnTop = targetHeight - btnHeight - 20;
-                int subHeight = 62;
-                int subTop = btnTop - subHeight - 12;
-                int titleHeight = 36;
+                int btnHeight = 62;
+                int btnTop = targetHeight - btnHeight - 24;
+                int subHeight = 46;
+                int subTop = btnTop - subHeight - 14;
+                int titleHeight = 48;
                 int titleTop = subTop - titleHeight - 4;
+                int iconBoxTop = 60;
+                int iconBoxH = Math.Max(156, titleTop - iconBoxTop - 18);
 
+                item.IconBox.Height = iconBoxH;
                 item.Title.Top = titleTop;
                 item.Subtitle.Top = subTop;
                 item.ActionButton.Top = btnTop;

@@ -127,34 +127,34 @@ namespace ChessGame.App.Views
         {
             pnlCard = new Panel
             {
-                Size = new Size(680, 705),
+                Size = new Size(1060, 930),
                 Tag = "card-high"
             };
-            pnlCard.Paint += (s, e) => ApplyRoundedCorners(pnlCard, 24);
+            SetRoundedRegion(pnlCard, 32);
             this.Controls.Add(pnlCard);
 
             var pnlLogoCircle = new Panel
             {
-                Size = new Size(148, 148),
-                Location = new Point((pnlCard.Width - 148) / 2, 28),
+                Size = new Size(196, 196),
+                Location = new Point((pnlCard.Width - 196) / 2, 34),
                 Tag = "card"
             };
+            SetRoundedRegion(pnlLogoCircle, 98);
             pnlLogoCircle.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                ApplyRoundedCorners(pnlLogoCircle, 74);
 
                 if (_logoImage != null)
                 {
-                    e.Graphics.DrawImage(_logoImage, new Rectangle(-3, -3, 154, 154));
+                    e.Graphics.DrawImage(_logoImage, new Rectangle(-4, -4, 204, 204));
                 }
                 else
                 {
                     using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     using var brush = new SolidBrush(ThemeManager.Primary);
-                    using var font = new Font("Segoe UI Symbol", 48f, FontStyle.Bold);
-                    e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 148, 148), sf);
+                    using var font = new Font("Segoe UI Symbol", 66f, FontStyle.Bold);
+                    e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 196, 196), sf);
                 }
             };
             pnlCard.Controls.Add(pnlLogoCircle);
@@ -162,9 +162,9 @@ namespace ChessGame.App.Views
             var lblBrand = new Label
             {
                 Text = "CHESS GO",
-                Font = new Font("Segoe UI", 28f, FontStyle.Bold),
-                Location = new Point(32, 184),
-                Size = new Size(616, 76),
+                Font = new Font("Segoe UI", 40f, FontStyle.Bold),
+                Location = new Point(50, 240),
+                Size = new Size(960, 92),
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseCompatibleTextRendering = true,
                 Tag = "primary"
@@ -174,9 +174,9 @@ namespace ChessGame.App.Views
             var lblSlogan = new Label
             {
                 Text = "Bản lĩnh kì thủ, làm chủ cuộc chơi",
-                Font = new Font("Segoe UI", 11f),
-                Location = new Point(32, 264),
-                Size = new Size(616, 30),
+                Font = new Font("Segoe UI", 15f),
+                Location = new Point(50, 336),
+                Size = new Size(960, 38),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Tag = "muted"
             };
@@ -185,8 +185,8 @@ namespace ChessGame.App.Views
             var lblUser = new Label
             {
                 Text = "TÊN TÀI KHOẢN",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(56, 314),
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                Location = new Point(90, 404),
                 AutoSize = true,
                 Tag = "muted"
             };
@@ -194,9 +194,9 @@ namespace ChessGame.App.Views
 
             txtUsername = new TextBox
             {
-                Font = new Font("Segoe UI", 12f),
-                Location = new Point(56, 338),
-                Size = new Size(568, 38),
+                Font = new Font("Segoe UI", 18f),
+                Location = new Point(90, 438),
+                Size = new Size(880, 52),
                 PlaceholderText = "Nhập tên tài khoản..."
             };
             pnlCard.Controls.Add(txtUsername);
@@ -204,8 +204,8 @@ namespace ChessGame.App.Views
             var lblPass = new Label
             {
                 Text = "MẬT KHẨU",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(56, 394),
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                Location = new Point(90, 514),
                 AutoSize = true,
                 Tag = "muted"
             };
@@ -213,9 +213,9 @@ namespace ChessGame.App.Views
 
             txtPassword = new TextBox
             {
-                Font = new Font("Segoe UI", 12f),
-                Location = new Point(56, 418),
-                Size = new Size(482, 38),
+                Font = new Font("Segoe UI", 18f),
+                Location = new Point(90, 548),
+                Size = new Size(752, 52),
                 UseSystemPasswordChar = true,
                 PlaceholderText = "••••••••••••"
             };
@@ -224,13 +224,14 @@ namespace ChessGame.App.Views
             btnTogglePwd = new Button
             {
                 Text = "Hiện",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                Location = new Point(546, 417),
-                Size = new Size(78, 38),
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
+                Location = new Point(854, 548),
+                Size = new Size(116, 50),
                 Padding = new Padding(0),
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
+            SetRoundedRegion(btnTogglePwd, 12);
             btnTogglePwd.Click += (s, e) =>
             {
                 txtPassword.UseSystemPasswordChar = !txtPassword.UseSystemPasswordChar;
@@ -242,8 +243,8 @@ namespace ChessGame.App.Views
             {
                 Text = "Ghi nhớ đăng nhập",
                 Checked = true,
-                Font = new Font("Segoe UI", 10.5f),
-                Location = new Point(56, 474),
+                Font = new Font("Segoe UI", 13.5f),
+                Location = new Point(90, 624),
                 AutoSize = true
             };
             pnlCard.Controls.Add(chkRemember);
@@ -251,8 +252,8 @@ namespace ChessGame.App.Views
             var lnkForgot = new LinkLabel
             {
                 Text = "Quên mật khẩu?",
-                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-                Location = new Point(486, 476),
+                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+                Location = new Point(760, 626),
                 AutoSize = true,
                 LinkColor = ColorTranslator.FromHtml("#C59B27")
             };
@@ -262,29 +263,30 @@ namespace ChessGame.App.Views
                     "Khôi phục mật khẩu",
                     ChessMsgType.Info);
             pnlCard.Controls.Add(lnkForgot);
+            lnkForgot.Left = 970 - lnkForgot.PreferredWidth;
 
             var btnLogin = new Button
             {
                 Text = "ĐĂNG NHẬP  ⚔",
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-                Location = new Point(56, 524),
-                Size = new Size(568, 56),
+                Font = new Font("Segoe UI", 16.5f, FontStyle.Bold),
+                Location = new Point(90, 686),
+                Size = new Size(880, 76),
                 Cursor = Cursors.Hand
             };
-            btnLogin.Paint += (s, e) => ApplyRoundedCorners(btnLogin, 14);
+            SetRoundedRegion(btnLogin, 18);
             btnLogin.Click += BtnLogin_Click;
             pnlCard.Controls.Add(btnLogin);
 
             var btnRegister = new Button
             {
                 Text = "ĐĂNG KÝ TÀI KHOẢN",
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                Location = new Point(56, 596),
-                Size = new Size(568, 50),
+                Font = new Font("Segoe UI", 14f, FontStyle.Bold),
+                Location = new Point(90, 784),
+                Size = new Size(880, 66),
                 Tag = "nav",
                 Cursor = Cursors.Hand
             };
-            btnRegister.Paint += (s, e) => ApplyRoundedCorners(btnRegister, 14);
+            SetRoundedRegion(btnRegister, 18);
             btnRegister.Click += (s, e) => GoToRegister();
             pnlCard.Controls.Add(btnRegister);
         }
@@ -377,16 +379,24 @@ namespace ChessGame.App.Views
             );
         }
 
-        private static void ApplyRoundedCorners(Control ctrl, int radius)
+        private static void SetRoundedRegion(Control ctrl, int radius)
         {
-            using var path = new GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
-            path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
-            path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
-            path.CloseFigure();
-            ctrl.Region = new Region(path);
+            void UpdateRegion()
+            {
+                if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
+                using var path = new GraphicsPath();
+                int d = radius * 2;
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
+                path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
+                path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                ctrl.Region?.Dispose();
+                ctrl.Region = new Region(path);
+            }
+
+            UpdateRegion();
+            ctrl.Resize += (s, e) => UpdateRegion();
         }
 
         private void LoginView_Load(object sender, EventArgs e)
@@ -422,6 +432,7 @@ namespace ChessGame.App.Views
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
         public string Nationality { get; set; } = "Việt Nam";
+        public string AvatarId { get; set; } = "knight";
         public int Wins { get; set; } = 0;
         public int Losses { get; set; } = 0;
         public int Draws { get; set; } = 0;
@@ -448,6 +459,8 @@ namespace ChessGame.App.Views
                 foreach (var acc in list)
                 {
                     acc.MatchHistory ??= new List<MatchHistoryRecord>();
+                    if (string.IsNullOrWhiteSpace(acc.AvatarId))
+                        acc.AvatarId = "knight";
                 }
                 return list;
             }
@@ -472,6 +485,7 @@ namespace ChessGame.App.Views
             {
                 match.FullName = updated.FullName;
                 match.Nationality = updated.Nationality;
+                match.AvatarId = string.IsNullOrWhiteSpace(updated.AvatarId) ? "knight" : updated.AvatarId;
                 match.Wins = updated.Wins;
                 match.Losses = updated.Losses;
                 match.Draws = updated.Draws;
@@ -494,6 +508,7 @@ namespace ChessGame.App.Views
                 Username = username,
                 Password = password,
                 Nationality = nationality,
+                AvatarId = "knight",
                 MatchHistory = new List<MatchHistoryRecord>()
             });
             SaveAll(accounts);
@@ -518,6 +533,8 @@ namespace ChessGame.App.Views
             }
 
             user.MatchHistory ??= new List<MatchHistoryRecord>();
+            if (string.IsNullOrWhiteSpace(user.AvatarId))
+                user.AvatarId = "knight";
             return (AuthStatus.Success, "Đăng nhập thành công!", user);
         }
 
