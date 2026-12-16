@@ -1,4 +1,5 @@
-﻿using ChessGame.Core.Commands;
+﻿using System.Diagnostics;
+using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Rules;
@@ -19,6 +20,11 @@ namespace ChessGame.Core.AI
         private const int CheckmateScore = 100_000;    // điểm chiếu hết (lớn hơn mọi điểm quân cờ)
         private const int QuiescenceMaxDepth = 4;      // tối đa 4 lần ăn qua ăn lại ở cuối nhánh
 
+        // Đồng hồ cho chế độ "tìm theo thời gian" (null = không giới hạn thời gian)
+        private Stopwatch? _timer;
+        private long _timeLimitMs;
+        private bool TimeUp => _timer != null && _timer.ElapsedMilliseconds >= _timeLimitMs;
+
         // =====================================================================
         // 1. HÀM CÔNG KHAI
         // =====================================================================
@@ -28,8 +34,48 @@ namespace ChessGame.Core.AI
         /// </summary>
         public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3)
         {
+            return SearchRoot(board, aiColor, depth, tryFirst: null);
+        }
+
+        /// <summary>
+        /// Tìm nước tốt nhất trong khoảng thời gian cho phép (dùng cho GỢI Ý).
+        /// "Iterative deepening": tính xong độ sâu 1, rồi 2, rồi 3, 4... cho tới khi hết giờ.
+        /// Hết giờ giữa chừng thì bỏ kết quả dở dang, dùng kết quả của độ sâu đã tính XONG gần nhất.
+        /// Nhờ vậy thế cờ đơn giản được tính sâu tới 4-5 nước, thế cờ phức tạp vẫn trả lời đúng hạn.
+        /// </summary>
+        public MoveCommand? FindBestMoveTimed(BoardState board, PieceColor aiColor, int timeLimitMs = 2000, int maxDepth = 6)
+        {
+            _timer = Stopwatch.StartNew();
+            _timeLimitMs = timeLimitMs;
+
+            MoveCommand? bestMove = null;
+            for (int depth = 1; depth <= maxDepth; depth++)
+            {
+                // Thử nước tốt nhất của độ sâu trước TRƯỚC TIÊN -> alpha-beta cắt tỉa nhiều hơn
+                var move = SearchRoot(board, aiColor, depth, tryFirst: bestMove);
+                if (TimeUp) break;          // độ sâu này chưa tính xong -> không dùng
+                bestMove = move;
+            }
+
+            _timer = null;
+            return bestMove ?? FindBestMove(board, aiColor, 1);   // phòng khi máy quá chậm
+        }
+
+        private MoveCommand? SearchRoot(BoardState board, PieceColor aiColor, int depth, MoveCommand? tryFirst)
+        {
             var moves = OrderMoves(board, board.GetAllValidMoves(aiColor));
             if (moves.Count == 0) return null;
+
+            // Đưa nước "tryFirst" lên đầu danh sách (so theo ô đi, ô đến, loại phong cấp)
+            if (tryFirst != null)
+            {
+                var first = moves.FirstOrDefault(m => m.From == tryFirst.From && m.To == tryFirst.To && m.PromotionType == tryFirst.PromotionType);
+                if (first != null)
+                {
+                    moves.Remove(first);
+                    moves.Insert(0, first);
+                }
+            }
 
             bool isWhite = aiColor == PieceColor.White;
             MoveCommand? bestMove = null;
@@ -42,6 +88,7 @@ namespace ChessGame.Core.AI
                 board.ApplyMove(move);
                 int score = Minimax(board, depth - 1, alpha, beta, !isWhite);
                 board.UndoMove(move);
+                if (TimeUp) break;
 
                 // Trắng tìm điểm lớn nhất, Đen tìm điểm nhỏ nhất
                 bool isBetter = isWhite ? score > bestScore : score < bestScore;
@@ -80,6 +127,8 @@ namespace ChessGame.Core.AI
 
         private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn)
         {
+            if (TimeUp) return 0;   // hết giờ: thoát nhanh, kết quả độ sâu này sẽ bị bỏ
+
             PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
             var moves = board.GetAllValidMoves(turn);
 

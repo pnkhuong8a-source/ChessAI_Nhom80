@@ -765,7 +765,7 @@ namespace ChessGame.App.Views
             btnHint.Text = "⏳ Đang phân tích...";
 
             await Task.Delay(50);
-            _hintMove = _aiSolver.FindBestMove(_board, targetSide, depth: 3);
+            _hintMove = _aiSolver.FindBestMoveTimed(_board, targetSide, timeLimitMs: 2000);
 
             _isAiThinking = false;
             UpdateUndoButtonState();
