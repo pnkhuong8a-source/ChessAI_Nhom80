@@ -708,15 +708,18 @@ namespace ChessGame.App.Views
             int botOwnMoves = _botColor == PieceColor.White ? _whiteMovesCount : _blackMovesCount;
 
             var thinkDelayTask = Task.Delay(thinkDelayMs);
-            var aiMove = BotMoveSelector.SelectBotMove(
+            // Bot cấp cao nghĩ tới vài giây -> chạy ở luồng nền (Task.Run) để cửa sổ game không bị đứng
+            var gameStatus = _gameStatus;
+            int snapshotsCount = _moveSnapshots.Count;
+            var aiMove = await Task.Run(() => BotMoveSelector.SelectBotMove(
                 _board,
                 _aiSolver,
                 _botColor,
                 skillTier,
                 _botPersona,
-                _gameStatus,
-                _moveSnapshots.Count,
-                botOwnMoves);
+                gameStatus,
+                snapshotsCount,
+                botOwnMoves));
 
             await thinkDelayTask;
 
@@ -764,8 +767,8 @@ namespace ChessGame.App.Views
             btnHint.Enabled = false;
             btnHint.Text = "⏳ Đang phân tích...";
 
-            await Task.Delay(50);
-            _hintMove = _aiSolver.FindBestMoveTimed(_board, targetSide, timeLimitMs: 2000);
+            // Nghĩ ở luồng nền (cửa sổ không bị đứng), lâu hơn và không giới hạn độ sâu 6 nữa
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(_board, targetSide, timeLimitMs: 5000, maxDepth: 30));
 
             _isAiThinking = false;
             UpdateUndoButtonState();

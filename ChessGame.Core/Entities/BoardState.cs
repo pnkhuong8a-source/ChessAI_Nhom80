@@ -41,7 +41,11 @@ namespace ChessGame.Core.Entities
             return RuleEngine.GetValidMovesForColor(this, color);
         }
 
-        public void ApplyMove(MoveCommand move)
+        /// <param name="trackRepetition">
+        /// false = đi thử rồi hoàn tác ngay (chỉ để kiểm tra Vua có bị chiếu không):
+        /// bỏ qua việc tạo chuỗi FEN để chạy nhanh hơn. Phải truyền cùng giá trị cho UndoMove.
+        /// </param>
+        public void ApplyMove(MoveCommand move, bool trackRepetition = true)
         {
             move.WasFirstMove = move.MovedPiece.HasMoved;
             move.PreviousHalfMoveClock = HalfMoveClock;
@@ -104,24 +108,30 @@ namespace ChessGame.Core.Entities
                 HalfMoveClock++;
 
             _moveHistory.Push(move);
-            string fen = ToFenString();
-            _fenRepetitionCount[fen] = _fenRepetitionCount.GetValueOrDefault(fen, 0) + 1;
+            if (trackRepetition)
+            {
+                string fen = ToFenString();
+                _fenRepetitionCount[fen] = _fenRepetitionCount.GetValueOrDefault(fen, 0) + 1;
+            }
 
             CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
         }
 
-        public void UndoMove(MoveCommand move)
+        public void UndoMove(MoveCommand move, bool trackRepetition = true)
         {
             if (_moveHistory.Count > 0 && _moveHistory.Peek() == move)
                 _moveHistory.Pop();
 
-            string currentFen = ToFenString();
-            if (_fenRepetitionCount.TryGetValue(currentFen, out int count))
+            if (trackRepetition)
             {
-                if (count <= 1)
-                    _fenRepetitionCount.Remove(currentFen);
-                else
-                    _fenRepetitionCount[currentFen] = count - 1;
+                string currentFen = ToFenString();
+                if (_fenRepetitionCount.TryGetValue(currentFen, out int count))
+                {
+                    if (count <= 1)
+                        _fenRepetitionCount.Remove(currentFen);
+                    else
+                        _fenRepetitionCount[currentFen] = count - 1;
+                }
             }
 
             // Hoàn tác quân chính (trả lại quân Tốt gốc nếu đã phong cấp)

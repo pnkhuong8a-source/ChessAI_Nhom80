@@ -144,9 +144,26 @@ namespace ChessGame.Core.AI
             }
             if (IsDraw(board)) return 0;
 
+            // --- Đang bị chiếu: tính thêm 1 nửa nước (để không bỏ sót chiếu hết / cách thoát chiếu) ---
+            bool inCheck = RuleEngine.IsKingInCheck(board, turn);
+            if (inCheck) depth++;
+
             // --- Hết độ sâu: không chấm điểm ngay mà tính nốt các nước ăn quân ---
             if (depth <= 0)
                 return Quiescence(board, alpha, beta, isWhiteTurn, QuiescenceMaxDepth);
+
+            // --- "Nhường lượt": cho đối thủ đi liền 2 nước mà mình VẪN đủ tốt
+            //     -> đi 1 nước bình thường chắc chắn còn tốt hơn -> cắt luôn, khỏi tính kỹ nhánh này.
+            //     Phép thử chỉ tính sâu depth - 3 nên rất nhanh.
+            //     Không dùng khi bị chiếu, hoặc khi chỉ còn Vua + Tốt (tàn cuộc dễ "đi nước nào cũng thiệt").
+            if (!inCheck && depth >= 3 && HasPiecesOtherThanPawns(board, turn))
+            {
+                int standPat = HeuristicEvaluator.Evaluate(board);
+                if (isWhiteTurn && standPat >= beta && Minimax(board, depth - 3, beta - 1, beta, false) >= beta)
+                    return beta;
+                if (!isWhiteTurn && standPat <= alpha && Minimax(board, depth - 3, alpha, alpha + 1, true) <= alpha)
+                    return alpha;
+            }
 
             // --- Thử từng nước, nước "hứa hẹn" trước để cắt tỉa được nhiều ---
             int best = isWhiteTurn ? -Infinity : Infinity;
@@ -198,14 +215,15 @@ namespace ChessGame.Core.AI
             }
 
             PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
-            var captures = board.GetAllValidMoves(turn).Where(m => IsCapture(board, m)).ToList();
-
             int best = standPat;
-            foreach (var move in OrderMoves(board, captures))
+            foreach (var move in OrderMoves(board, GetCaptureMoves(board, turn)))
             {
-                board.ApplyMove(move);
-                int score = Quiescence(board, alpha, beta, !isWhiteTurn, depthLeft - 1);
-                board.UndoMove(move);
+                // Đi thử. Nước làm Vua mình bị chiếu là không hợp lệ -> bỏ qua.
+                board.ApplyMove(move, trackRepetition: false);
+                bool illegal = RuleEngine.IsKingInCheck(board, turn);
+                int score = illegal ? 0 : Quiescence(board, alpha, beta, !isWhiteTurn, depthLeft - 1);
+                board.UndoMove(move, trackRepetition: false);
+                if (illegal) continue;
 
                 if (isWhiteTurn)
                 {
@@ -231,6 +249,30 @@ namespace ChessGame.Core.AI
             board.HalfMoveClock >= 100                      // luật 50 nước
             || board.IsThreefoldRepetition()                // lặp lại 3 lần
             || RuleEngine.HasInsufficientMaterial(board);   // không đủ quân chiếu hết
+
+        /// <summary>Còn quân nào khác Tốt và Vua không (dùng cho "nhường lượt").</summary>
+        private static bool HasPiecesOtherThanPawns(BoardState board, PieceColor color) =>
+            board.GetAllPieces(color).Any(p => p.Type != PieceType.Pawn && p.Type != PieceType.King);
+
+        /// <summary>
+        /// Lấy NHANH các nước ăn quân: chưa kiểm tra Vua có bị chiếu không (để lúc đi thử mới kiểm tra).
+        /// Nhanh hơn nhiều so với GetAllValidMoves (đi thử MỌI nước) rồi mới lọc nước ăn quân.
+        /// </summary>
+        private static List<MoveCommand> GetCaptureMoves(BoardState board, PieceColor color)
+        {
+            var captures = new List<MoveCommand>();
+            foreach (var piece in board.GetAllPieces(color))
+            {
+                foreach (var to in piece.GetPseudoLegalMoves(board))
+                {
+                    var victim = board.GetPieceAt(to);
+                    if (victim == null || victim.Type == PieceType.King) continue;
+                    bool isPromotion = piece.Type == PieceType.Pawn && (to.Row == 0 || to.Row == 7);
+                    captures.Add(new MoveCommand(piece.CurrentPosition, to, piece, isPromotion ? PieceType.Queen : null));
+                }
+            }
+            return captures;
+        }
 
         private static bool IsCapture(BoardState board, MoveCommand move) =>
             move.IsEnPassant || board.GetPieceAt(move.To) != null;

@@ -49,20 +49,21 @@ namespace ChessGame.Core.AI
         //   MaxLoss        : khi đi nước "kém", được kém nước tốt nhất tối đa bao nhiêu điểm
         //                    (100 điểm ≈ 1 Tốt)
         // =====================================================================
-        private static readonly (int Depth, int MistakePercent, int MaxLoss)[] Levels =
-        {
-            (0, 0, 0),       // (bỏ trống để cấp bắt đầu từ chỉ số 1)
-            (1, 60, 600),    // Cấp 1  - Tập Sự
-            (1, 45, 400),    // Cấp 2  - Tập Sự Cao Cấp
-            (1, 35, 300),    // Cấp 3  - Người Chơi Mới
-            (2, 30, 250),    // Cấp 4  - Nghiệp Dư
-            (2, 22, 180),    // Cấp 5  - Bán Chuyên
-            (2, 15, 120),    // Cấp 6  - Kỳ Thủ CLB
-            (3, 15, 100),    // Cấp 7  - Kiện Tướng FIDE
-            (3, 10, 70),     // Cấp 8  - Kiện Tướng Quốc Tế
-            (3, 5, 40),      // Cấp 9  - Đại Kiện Tướng
-            (3, 0, 0),       // Cấp 10 - Siêu AI Vô Địch (luôn đi nước tốt nhất)
+        private static readonly (int Depth, int MistakePercent, int MaxLoss, int ThinkMs)[] Levels =
+{
+            (0, 0, 0, 0),        // (bỏ trống để cấp bắt đầu từ chỉ số 1)
+            (1, 60, 600, 0),     // Cấp 1  - Tập Sự
+            (1, 45, 400, 0),     // Cấp 2  - Tập Sự Cao Cấp
+            (1, 35, 300, 0),     // Cấp 3  - Người Chơi Mới
+            (2, 30, 250, 0),     // Cấp 4  - Nghiệp Dư
+            (2, 20, 160, 0),     // Cấp 5  - Bán Chuyên
+            (3, 15, 120, 0),     // Cấp 6  - Kỳ Thủ CLB
+            (5, 4, 50, 800),     // Cấp 7  - Kiện Tướng FIDE
+            (8, 0, 0, 1500),     // Cấp 8  - Kiện Tướng Quốc Tế (không cố tình đi kém nữa)
+            (12, 0, 0, 3500),    // Cấp 9  - Đại Kiện Tướng (rất khó)
+            (30, 0, 0, 7000),    // Cấp 10 - Siêu AI Vô Địch (cực khó: nghĩ tới 7 giây, tính sâu hết mức có thể)
         };
+        //   ThinkMs        : > 0 thì nghĩ theo thời gian (mili giây), tính sâu dần tới khi hết giờ
 
         public static MoveCommand? SelectBotMove(
             BoardState board,
@@ -82,10 +83,12 @@ namespace ChessGame.Core.AI
             if (validMoves.Count == 1) return validMoves[0];
 
             skillTier = Math.Clamp(skillTier, 1, 10);
-            var (depth, mistakePercent, maxLoss) = Levels[skillTier];
+            var (depth, mistakePercent, maxLoss, thinkMs) = Levels[skillTier];
 
-            // 1. Khai cuộc: đi theo sổ cho đa dạng, nhưng chỉ khi nước đó an toàn
-            if (totalSnapshotsCount < 6 && gameStatus == GameStatus.Playing)
+            // 1. Khai cuộc: đi theo sổ cho đa dạng, nhưng chỉ khi nước đó an toàn.
+            //    Cấp 9-10 chỉ dùng sổ cho NƯỚC ĐẦU TIÊN (để ván nào cũng khác nhau), sau đó tự tính hết.
+            bool useOpeningBook = skillTier >= 9 ? botOwnMovesCount == 0 : totalSnapshotsCount < 6;
+            if (useOpeningBook && gameStatus == GameStatus.Playing)
             {
                 var openingMove = PickVariedOpeningMove(validMoves, botColor, botOwnMovesCount, skillTier, persona);
                 if (openingMove != null && IsOpeningMoveSafe(board, aiSolver, botColor, openingMove))
@@ -93,7 +96,10 @@ namespace ChessGame.Core.AI
             }
 
             // 2. Tìm nước tốt nhất theo độ sâu của cấp
-            var bestMove = aiSolver.FindBestMove(board, botColor, depth);
+            //    Cấp cao (thinkMs > 0): nghĩ theo thời gian, tính sâu dần 1, 2, 3... tới tối đa "depth"
+            var bestMove = thinkMs > 0
+                ? aiSolver.FindBestMoveTimed(board, botColor, thinkMs, maxDepth: depth)
+                : aiSolver.FindBestMove(board, botColor, depth);
             if (bestMove == null) return validMoves[0];
 
             // 3. Phần lớn thời gian: đi nước tốt nhất

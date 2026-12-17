@@ -7,21 +7,56 @@ namespace ChessGame.Core.Rules
 {
     public static class RuleEngine
     {
+        private static readonly (int dr, int dc)[] KnightJumps =
+    { (-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1) };
+        private static readonly (int dr, int dc)[] StraightDirs = { (-1, 0), (1, 0), (0, -1), (0, 1) };
+        private static readonly (int dr, int dc)[] DiagonalDirs = { (-1, -1), (-1, 1), (1, -1), (1, 1) };
+
+        /// <summary>
+        /// Ô "target" có bị quân màu byAttackerColor tấn công không?
+        /// Cách nhanh: đứng TỪ ô target nhìn ra ngoài (như thể target là Mã, Xe, Tượng...)
+        /// rồi xem ở đó có quân địch đúng loại không. Không cần sinh nước đi của mọi quân địch.
+        /// </summary>
         public static bool IsSquareAttacked(BoardState board, Position target, PieceColor byAttackerColor)
         {
-            foreach (var enemy in board.GetAllPieces(byAttackerColor))
+            bool IsEnemy(int r, int c, PieceType type)
             {
-                if (enemy.Type == PieceType.Pawn)
+                var p = board.GetPieceAt(new Position(r, c));
+                return p != null && p.Color == byAttackerColor && p.Type == type;
+            }
+
+            // 1. Tốt: Tốt Trắng ăn chéo lên trên, nên nó phải đứng ở hàng BÊN DƯỚI ô target (và ngược lại)
+            int pawnRow = byAttackerColor == PieceColor.White ? target.Row + 1 : target.Row - 1;
+            if (IsEnemy(pawnRow, target.Col - 1, PieceType.Pawn) || IsEnemy(pawnRow, target.Col + 1, PieceType.Pawn))
+                return true;
+
+            // 2. Mã và Vua: chỉ nhảy 1 bước
+            foreach (var (dr, dc) in KnightJumps)
+                if (IsEnemy(target.Row + dr, target.Col + dc, PieceType.Knight)) return true;
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                    if ((dr != 0 || dc != 0) && IsEnemy(target.Row + dr, target.Col + dc, PieceType.King)) return true;
+
+            // 3. Xe/Hậu theo hàng-cột, Tượng/Hậu theo đường chéo: đi tới khi gặp quân đầu tiên
+            return SlidingAttack(board, target, byAttackerColor, StraightDirs, PieceType.Rook)
+                || SlidingAttack(board, target, byAttackerColor, DiagonalDirs, PieceType.Bishop);
+        }
+
+        private static bool SlidingAttack(BoardState board, Position target, PieceColor attacker,
+                                          (int dr, int dc)[] dirs, PieceType slider)
+        {
+            foreach (var (dr, dc) in dirs)
+            {
+                int r = target.Row + dr, c = target.Col + dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8)
                 {
-                    int dir = (enemy.Color == PieceColor.White) ? -1 : 1;
-                    if (enemy.CurrentPosition.Row + dir == target.Row &&
-                        Math.Abs(enemy.CurrentPosition.Col - target.Col) == 1)
-                        return true;
-                }
-                else
-                {
-                    if (enemy.GetPseudoLegalMoves(board).Contains(target))
-                        return true;
+                    var p = board.GetPieceAt(new Position(r, c));
+                    if (p != null)
+                    {
+                        if (p.Color == attacker && (p.Type == slider || p.Type == PieceType.Queen)) return true;
+                        break;   // bị quân đầu tiên chắn đường
+                    }
+                    r += dr; c += dc;
                 }
             }
             return false;
@@ -173,9 +208,10 @@ namespace ChessGame.Core.Rules
 
         private static void TryAddSafeMove(BoardState board, PieceColor color, MoveCommand cmd, List<MoveCommand> validMoves)
         {
-            board.ApplyMove(cmd);
+            // Đi thử rồi hoàn tác ngay -> không cần ghi lịch sử lặp thế cờ (nhanh hơn nhiều)
+            board.ApplyMove(cmd, trackRepetition: false);
             bool stillInCheck = IsKingInCheck(board, color);
-            board.UndoMove(cmd);
+            board.UndoMove(cmd, trackRepetition: false);
 
             if (!stillInCheck)
                 validMoves.Add(cmd);

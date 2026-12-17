@@ -129,6 +129,9 @@ namespace ChessGame.Core.AI
                 score += GetPieceValue(p.Type) + GetPositionBonus(p, endgame);
             foreach (var p in blackPieces)
                 score -= GetPieceValue(p.Type) + GetPositionBonus(p, endgame);
+
+            score += PawnAndBishopBonus(whitePieces, blackPieces, PieceColor.White);
+            score -= PawnAndBishopBonus(blackPieces, whitePieces, PieceColor.Black);
             return score;
         }
 
@@ -136,6 +139,44 @@ namespace ChessGame.Core.AI
         /// Tàn cuộc khi tổng giá trị quân (không tính Vua và Tốt) của 2 bên ≤ 1300,
         /// ví dụ mỗi bên chỉ còn 1 Xe + 1 quân nhẹ.
         /// </summary>
+        // Thưởng Tốt thông theo số hàng đã tiến (0..7). Càng gần phong cấp càng nguy hiểm.
+        private static readonly int[] PassedPawnBonus = { 0, 10, 15, 25, 40, 60, 90, 0 };
+
+        /// <summary>
+        /// Điểm cộng thêm cho 1 bên ("my"):
+        ///   + Cặp Tượng: +30 (hai Tượng khống chế được cả ô trắng lẫn ô đen)
+        ///   + Tốt chồng (2 Tốt cùng cột): -20 mỗi con thừa (khó bảo vệ, cản nhau)
+        ///   + Tốt thông (không Tốt địch nào chặn phía trước ở cột mình và 2 cột bên): thưởng theo bảng trên
+        /// </summary>
+        private static int PawnAndBishopBonus(List<ChessPiece> my, List<ChessPiece> enemy, PieceColor color)
+        {
+            int bonus = 0;
+            if (my.Count(p => p.Type == PieceType.Bishop) >= 2) bonus += 30;
+
+            var myPawns = my.Where(p => p.Type == PieceType.Pawn).ToList();
+            var enemyPawns = enemy.Where(p => p.Type == PieceType.Pawn).ToList();
+
+            foreach (var pawn in myPawns)
+            {
+                int row = pawn.CurrentPosition.Row, col = pawn.CurrentPosition.Col;
+
+                // Tốt chồng: chỉ phạt 1 lần cho mỗi con thừa
+                if (myPawns.Any(o => o != pawn && o.CurrentPosition.Col == col && o.CurrentPosition.Row < row))
+                    bonus -= 20;
+
+                // Tốt thông: Trắng đi lên (row giảm), Đen đi xuống (row tăng)
+                bool blocked = enemyPawns.Any(e =>
+                    Math.Abs(e.CurrentPosition.Col - col) <= 1 &&
+                    (color == PieceColor.White ? e.CurrentPosition.Row < row : e.CurrentPosition.Row > row));
+                if (!blocked)
+                {
+                    int advanced = color == PieceColor.White ? 7 - row : row;   // Tốt ở hàng xuất phát = 1, sắp phong cấp = 6
+                    bonus += PassedPawnBonus[Math.Clamp(advanced, 0, 7)];
+                }
+            }
+            return bonus;
+        }
+
         private static bool IsEndgame(List<ChessPiece> white, List<ChessPiece> black)
         {
             int material = white.Concat(black)
