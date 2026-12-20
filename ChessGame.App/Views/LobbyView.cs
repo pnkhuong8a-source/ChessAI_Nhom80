@@ -1,4 +1,5 @@
-﻿using System;
+using ChessGame.App.Services;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -119,7 +120,7 @@ namespace ChessGame.App.Views
         {
             this.SuspendLayout();
 
-            // 1. THANH BÊN TRÁI (Sidebar 250px)
+            // 1. THANH B�N TR�I (Sidebar 250px)
             pnlSidebar = new Panel
             {
                 Width = 250,
@@ -150,7 +151,7 @@ namespace ChessGame.App.Views
                     using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     using var brush = new SolidBrush(ThemeManager.Primary);
                     using var font = new Font("Segoe UI Symbol", 20f, FontStyle.Bold);
-                    e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 46, 46), sf);
+                    e.Graphics.DrawString("?", font, brush, new RectangleF(0, 0, 46, 46), sf);
                 }
             };
             pnlSidebar.Controls.Add(pnlSideLogo);
@@ -169,7 +170,7 @@ namespace ChessGame.App.Views
 
             var lblSideSub = new Label
             {
-                Text = "Bản lĩnh kỳ thủ",
+                Text = "B?n linh k? th?",
                 Font = new Font("Segoe UI", 8.8f),
                 Location = new Point(71, 43),
                 Size = new Size(165, 24),
@@ -179,30 +180,30 @@ namespace ChessGame.App.Views
             };
             pnlSidebar.Controls.Add(lblSideSub);
 
-            // Menu điều hướng bên trái
-            AddNavButton(pnlSidebar, "⊞  Sảnh Chính", 90, isActive: true, () => { });
-            AddNavButton(pnlSidebar, "♜  Đấu Luyện", 140, isActive: false, () =>
+            // Menu di?u hu?ng b�n tr�i
+            AddNavButton(pnlSidebar, "?  S?nh Ch�nh", 90, isActive: true, () => { });
+            AddNavButton(pnlSidebar, "?  �?u Luy?n", 140, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new BotSelectionView());
             });
-            AddNavButton(pnlSidebar, "⚔  Đấu Thường", 190, isActive: false, () =>
+            AddNavButton(pnlSidebar, "?  �?u Thu?ng", 190, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new CasualRoomView(isArcadeMode: false));
             });
-            AddNavButton(pnlSidebar, "♠  Đấu Giải Trí", 240, isActive: false, () =>
+            AddNavButton(pnlSidebar, "?  �?u Gi?i Tr�", 240, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new CasualRoomView(isArcadeMode: true));
             });
-            AddNavButton(pnlSidebar, "👤  Hồ Sơ Kỳ Thủ", 290, isActive: false, () =>
+            AddNavButton(pnlSidebar, "??  H? So K? Th?", 290, isActive: false, () =>
             {
                 if (this.FindForm() is Form1 mainForm)
                     mainForm.NavigateTo(new ProfileView());
             });
 
-            // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
+            // 2. V�NG N?I DUNG CH�NH B�N PH?I
             pnlContentArea = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -212,13 +213,13 @@ namespace ChessGame.App.Views
             this.Controls.Add(pnlContentArea);
             pnlContentArea.BringToFront();
 
-            // 2a. Banner thông tin người chơi phía trên
-            var currentUser = LoginView.CurrentAccount;
+            // 2a. Banner th�ng tin ngu?i choi ph�a tr�n
+            var currentUser = UserSession.CurrentAccount;
             string fullName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName
-                : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
+                : (currentUser?.Username ?? "K? th? CHESS GO");
             string handleText = currentUser != null ? $"@{currentUser.Username}" : "@guest_player";
-            string nationality = currentUser?.Nationality ?? "Việt Nam";
+            string nationality = currentUser?.Nationality ?? "Vi?t Nam";
 
             pnlPlayerBanner = new Panel
             {
@@ -256,7 +257,7 @@ namespace ChessGame.App.Views
                 AvatarHelper.DrawAvatar(
                     e.Graphics,
                     new Rectangle(0, 0, pnlAvatar.Width, pnlAvatar.Height),
-                    LoginView.CurrentAccount,
+                    UserSession.CurrentAccount,
                     isDark);
 
                 if (_avatarHovered)
@@ -298,7 +299,7 @@ namespace ChessGame.App.Views
 
             lblBadges = new Label
             {
-                Text = $"◈ {nationality}",
+                Text = $"? {nationality}",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Location = new Point(100, 67),
                 Size = new Size(680, 26),
@@ -310,7 +311,7 @@ namespace ChessGame.App.Views
 
             btnLogout = new Button
             {
-                Text = "Đăng xuất",
+                Text = "�ang xu?t",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Size = new Size(130, 44),
                 UseCompatibleTextRendering = true,
@@ -325,7 +326,7 @@ namespace ChessGame.App.Views
             };
             pnlPlayerBanner.Controls.Add(btnLogout);
 
-            // 2b. Lưới 3 Thẻ Chế Độ Chơi (Đấu Luyện - Đấu Thường - Đấu Giải Trí)
+            // 2b. Lu?i 3 Th? Ch? �? Choi (�?u Luy?n - �?u Thu?ng - �?u Gi?i Tr�)
             pnlCardsGrid = new Panel
             {
                 Height = 720,
@@ -338,13 +339,13 @@ namespace ChessGame.App.Views
 
         private void RefreshPlayerBanner()
         {
-            var currentUser = LoginView.CurrentAccount;
+            var currentUser = UserSession.CurrentAccount;
 
             if (lblPlayerName != null && !lblPlayerName.IsDisposed)
             {
                 lblPlayerName.Text = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                     ? currentUser.FullName
-                    : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
+                    : (currentUser?.Username ?? "K? th? CHESS GO");
             }
 
             if (lblUsernameHandle != null && !lblUsernameHandle.IsDisposed)
@@ -354,8 +355,8 @@ namespace ChessGame.App.Views
 
             if (lblBadges != null && !lblBadges.IsDisposed)
             {
-                string nationality = currentUser?.Nationality ?? "Việt Nam";
-                lblBadges.Text = $"◈ {nationality}";
+                string nationality = currentUser?.Nationality ?? "Vi?t Nam";
+                lblBadges.Text = $"? {nationality}";
             }
 
             if (pnlAvatar != null && !pnlAvatar.IsDisposed)
@@ -415,9 +416,9 @@ namespace ChessGame.App.Views
 
             var card0 = CreateModeCard(
                 index: 0, x: 0, width: cardW, height: cardHeight,
-                tagBadge: "CỜ TIÊU CHUẨN VỚI 10 CẤP ĐỘ", iconSymbol: "♜", title: "ĐẤU LUYỆN",
-                subtitle: "Luyện tập đỉnh cao cùng AI",
-                btnText: "Chọn Cấp Độ →",
+                tagBadge: "C? TI�U CHU?N V?I 10 C?P �?", iconSymbol: "?", title: "�?U LUY?N",
+                subtitle: "Luy?n t?p d?nh cao c�ng AI",
+                btnText: "Ch?n C?p �? ?",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)
@@ -427,9 +428,9 @@ namespace ChessGame.App.Views
 
             var card1 = CreateModeCard(
                 index: 1, x: cardW + gap, width: cardW, height: cardHeight,
-                tagBadge: "KỲ PHÙNG ĐỊCH THỦ", iconSymbol: "⚔", title: "ĐẤU THƯỜNG",
-                subtitle: "So tài cờ vua cổ điển 2 người",
-                btnText: "Vào Trận →",
+                tagBadge: "K? PH�NG �?CH TH?", iconSymbol: "?", title: "�?U THU?NG",
+                subtitle: "So t�i c? vua c? di?n 2 ngu?i",
+                btnText: "V�o Tr?n ?",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)
@@ -439,9 +440,9 @@ namespace ChessGame.App.Views
 
             var card2 = CreateModeCard(
                 index: 2, x: (cardW + gap) * 2, width: cardW, height: cardHeight,
-                tagBadge: "52 THẺ CHIẾN THUẬT", iconSymbol: "♠", title: "ĐẤU GIẢI TRÍ",
-                subtitle: "Biến hóa khôn lường với 52 thẻ bài",
-                btnText: "Vào Sảnh Giải Trí →",
+                tagBadge: "52 TH? CHI?N THU?T", iconSymbol: "?", title: "�?U GI?I TR�",
+                subtitle: "Bi?n h�a kh�n lu?ng v?i 52 th? b�i",
+                btnText: "V�o S?nh Gi?i Tr� ?",
                 onClick: () =>
                 {
                     if (this.FindForm() is Form1 mainForm)

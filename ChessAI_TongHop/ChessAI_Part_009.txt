@@ -1,0 +1,2014 @@
+
+====================================================================================================
+NHOM: ChessGame.Core/Arcade
+FILE: ChessGame.Core\Arcade\MatchConfig.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Arcade
+{
+    public class MatchConfig
+    {
+        public bool EnableAiHint { get; set; } = true;
+        public bool EnableBlunderWarning { get; set; } = true;
+        public GameMode Mode { get; set; } = GameMode.PracticeVsBot;
+        public PieceColor HumanColor { get; set; } = PieceColor.White;
+        public BotDifficulty Difficulty { get; set; } = BotDifficulty.Medium;
+        public int BotLevel { get; set; } = 0;
+
+        public string WhitePlayerName { get; set; } = "Người chơi 1";
+        public string BlackPlayerName { get; set; } = "Người chơi 2";
+
+        public int InitialMinutes { get; set; } = 10;
+        public int IncrementSeconds { get; set; } = 0;
+        public bool AutoFlipBoardInPvP { get; set; } = false;
+
+        public bool IsArcadeMode => Mode is GameMode.ArcadeQuickBot or GameMode.ArcadeLocalRoom;
+        public bool IsLocalPvP => Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
+        public bool IsVsBot => !IsLocalPvP;
+
+        public string TimeControlText => InitialMinutes <= 0
+            ? "Tự do"
+            : $"{InitialMinutes}+{IncrementSeconds}";
+
+        public string GetModeDisplayName() => Mode switch
+        {
+            GameMode.PracticeVsBot => "Đấu Luyện (vs Bot)",
+            GameMode.StandardLocalPvP => "Đấu Thường 1vs1",
+            GameMode.ArcadeQuickBot => "Đấu Giải Trí • Vào Nhanh (vs Bot)",
+            GameMode.ArcadeLocalRoom => "Đấu Giải Trí • Phòng 1vs1",
+            _ => "Cờ Vua"
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/_ROOT
+FILE: ChessGame.Core\ChessGame.Core.csproj
+====================================================================================================
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
+
+
+====================================================================================================
+NHOM: ChessGame.Core/Commands
+FILE: ChessGame.Core\Commands\CommandHistory.cs
+====================================================================================================
+using ChessGame.Core.Entities;
+
+namespace ChessGame.Core.Commands
+{
+    public class CommandHistory
+    {
+        private readonly Stack<MoveCommand> _undoStack = new();
+        private readonly Stack<MoveCommand> _redoStack = new();
+
+        public bool CanUndo => _undoStack.Count > 0;
+        public bool CanRedo => _redoStack.Count > 0;
+        public IReadOnlyCollection<MoveCommand> History => _undoStack;
+
+        public void ExecuteCommand(BoardState board, MoveCommand cmd)
+        {
+            board.ApplyMove(cmd);
+            _undoStack.Push(cmd);
+            _redoStack.Clear(); // Đi nước mới thì xóa lịch sử Redo cũ
+        }
+
+        public MoveCommand? Undo(BoardState board)
+        {
+            if (!CanUndo) return null;
+            var cmd = _undoStack.Pop();
+            board.UndoMove(cmd);
+            _redoStack.Push(cmd);
+            return cmd;
+        }
+
+        public MoveCommand? Redo(BoardState board)
+        {
+            if (!CanRedo) return null;
+            var cmd = _redoStack.Pop();
+            board.ApplyMove(cmd);
+            _undoStack.Push(cmd);
+            return cmd;
+        }
+
+        public void Clear()
+        {
+            _undoStack.Clear();
+            _redoStack.Clear();
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Commands
+FILE: ChessGame.Core\Commands\MoveCommand.cs
+====================================================================================================
+using ChessGame.Core.Entities;
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Commands
+{
+    public class MoveCommand
+    {
+        public Position From { get; }
+        public Position To { get; }
+        public ChessPiece MovedPiece { get; }
+        public ChessPiece? CapturedPiece { get; set; }
+        public PieceType? PromotionType { get; set; }
+        public ChessPiece? PromotedPiece { get; set; }
+        public bool WasFirstMove { get; set; }
+        public bool IsCastling { get; set; }
+        public bool IsEnPassant { get; set; }
+        public int PreviousHalfMoveClock { get; set; }
+
+        public MoveCommand(Position from, Position to, ChessPiece movedPiece, PieceType? promotion = null)
+        {
+            From = from;
+            To = to;
+            MovedPiece = movedPiece;
+            PromotionType = promotion;
+        }
+
+        public override string ToString() => $"{MovedPiece.Type}: {From.ToAlgebraic()} -> {To.ToAlgebraic()}";
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities
+FILE: ChessGame.Core\Entities\BoardState.cs
+====================================================================================================
+using System.Text;
+using ChessGame.Core.Commands;
+using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Rules;
+
+namespace ChessGame.Core.Entities
+{
+    public class BoardState
+    {
+        private readonly ChessPiece?[,] _grid = new ChessPiece?[8, 8];
+        private readonly Stack<MoveCommand> _moveHistory = new();
+        private readonly Dictionary<string, int> _fenRepetitionCount = new();
+
+        public PieceColor CurrentTurn { get; private set; } = PieceColor.White;
+        public MoveCommand? LastMove => _moveHistory.Count > 0 ? _moveHistory.Peek() : null;
+        public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
+
+        public ChessPiece? GetPieceAt(Position pos) => pos.IsValid() ? _grid[pos.Row, pos.Col] : null;
+
+        public void SetPieceAt(Position pos, ChessPiece? piece)
+        {
+            if (!pos.IsValid()) return;
+            _grid[pos.Row, pos.Col] = piece;
+            if (piece != null)
+                piece.CurrentPosition = pos;
+        }
+
+        public List<ChessPiece> GetAllPieces(PieceColor color)
+        {
+            var pieces = new List<ChessPiece>();
+            for (int r = 0; r < 8; r++)
+                for (int c = 0; c < 8; c++)
+                    if (_grid[r, c] != null && _grid[r, c]!.Color == color)
+                        pieces.Add(_grid[r, c]!);
+            return pieces;
+        }
+
+        public List<MoveCommand> GetAllValidMoves(PieceColor color)
+        {
+            return RuleEngine.GetValidMovesForColor(this, color);
+        }
+
+        /// <param name="trackRepetition">
+        /// false = đi thử rồi hoàn tác ngay (chỉ để kiểm tra Vua có bị chiếu không):
+        /// bỏ qua việc tạo chuỗi FEN để chạy nhanh hơn. Phải truyền cùng giá trị cho UndoMove.
+        /// </param>
+        public void ApplyMove(MoveCommand move, bool trackRepetition = true)
+        {
+            move.WasFirstMove = move.MovedPiece.HasMoved;
+            move.PreviousHalfMoveClock = HalfMoveClock;
+
+            // 1. Xử lý Bắt tốt qua đường (En Passant)
+            if (move.IsEnPassant)
+            {
+                var capturedPawnPos = new Position(move.From.Row, move.To.Col);
+                move.CapturedPiece = GetPieceAt(capturedPawnPos);
+                SetPieceAt(capturedPawnPos, null);
+            }
+            else
+            {
+                move.CapturedPiece = GetPieceAt(move.To);
+            }
+
+            // 2. Di chuyển quân chính
+            SetPieceAt(move.To, move.MovedPiece);
+            SetPieceAt(move.From, null);
+            move.MovedPiece.HasMoved = true;
+
+            // 3. Xử lý Nhập thành (Castling) -> dịch chuyển thêm Xe
+            if (move.IsCastling)
+            {
+                int row = move.From.Row;
+                if (move.To.Col == 6) // Nhập thành gần (cánh Vua)
+                {
+                    var rook = GetPieceAt(new Position(row, 7))!;
+                    SetPieceAt(new Position(row, 5), rook);
+                    SetPieceAt(new Position(row, 7), null);
+                    rook.HasMoved = true;
+                }
+                else if (move.To.Col == 2) // Nhập thành xa (cánh Hậu)
+                {
+                    var rook = GetPieceAt(new Position(row, 0))!;
+                    SetPieceAt(new Position(row, 3), rook);
+                    SetPieceAt(new Position(row, 0), null);
+                    rook.HasMoved = true;
+                }
+            }
+
+            // 4. Xử lý Phong cấp Tốt (Promotion)
+            if (move.PromotionType != null)
+            {
+                ChessPiece promoted = move.PromotionType switch
+                {
+                    PieceType.Rook => new Rook(move.MovedPiece.Color, move.To) { HasMoved = true },
+                    PieceType.Bishop => new Bishop(move.MovedPiece.Color, move.To) { HasMoved = true },
+                    PieceType.Knight => new Knight(move.MovedPiece.Color, move.To) { HasMoved = true },
+                    _ => new Queen(move.MovedPiece.Color, move.To) { HasMoved = true }
+                };
+                move.PromotedPiece = promoted;
+                SetPieceAt(move.To, promoted);
+            }
+
+            // 5. Cập nhật luật 50 nước & Lịch sử lặp thế cờ
+            if (move.MovedPiece.Type == PieceType.Pawn || move.CapturedPiece != null)
+                HalfMoveClock = 0;
+            else
+                HalfMoveClock++;
+
+            _moveHistory.Push(move);
+            if (trackRepetition)
+            {
+                string fen = ToFenString();
+                _fenRepetitionCount[fen] = _fenRepetitionCount.GetValueOrDefault(fen, 0) + 1;
+            }
+
+            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+        }
+
+        public void UndoMove(MoveCommand move, bool trackRepetition = true)
+        {
+            if (_moveHistory.Count > 0 && _moveHistory.Peek() == move)
+                _moveHistory.Pop();
+
+            if (trackRepetition)
+            {
+                string currentFen = ToFenString();
+                if (_fenRepetitionCount.TryGetValue(currentFen, out int count))
+                {
+                    if (count <= 1)
+                        _fenRepetitionCount.Remove(currentFen);
+                    else
+                        _fenRepetitionCount[currentFen] = count - 1;
+                }
+            }
+
+            // Hoàn tác quân chính (trả lại quân Tốt gốc nếu đã phong cấp)
+            SetPieceAt(move.From, move.MovedPiece);
+            move.MovedPiece.HasMoved = move.WasFirstMove;
+            HalfMoveClock = move.PreviousHalfMoveClock;
+
+            if (move.IsEnPassant)
+            {
+                SetPieceAt(move.To, null);
+                SetPieceAt(new Position(move.From.Row, move.To.Col), move.CapturedPiece);
+            }
+            else
+            {
+                SetPieceAt(move.To, move.CapturedPiece);
+            }
+
+            // Hoàn tác Nhập thành
+            if (move.IsCastling)
+            {
+                int row = move.From.Row;
+                if (move.To.Col == 6)
+                {
+                    var rook = GetPieceAt(new Position(row, 5))!;
+                    SetPieceAt(new Position(row, 7), rook);
+                    SetPieceAt(new Position(row, 5), null);
+                    rook.HasMoved = false;
+                }
+                else if (move.To.Col == 2)
+                {
+                    var rook = GetPieceAt(new Position(row, 3))!;
+                    SetPieceAt(new Position(row, 0), rook);
+                    SetPieceAt(new Position(row, 3), null);
+                    rook.HasMoved = false;
+                }
+            }
+
+            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+        }
+
+        public int TrackedPositionCount => _fenRepetitionCount.Count;
+
+        public bool IsThreefoldRepetition() => _fenRepetitionCount.GetValueOrDefault(ToFenString(), 0) >= 3;
+
+        public string ToFenString()
+        {
+            var sb = new StringBuilder();
+            for (int r = 0; r < 8; r++)
+            {
+                int emptyCount = 0;
+                for (int c = 0; c < 8; c++)
+                {
+                    var p = _grid[r, c];
+                    if (p == null) emptyCount++;
+                    else
+                    {
+                        if (emptyCount > 0) { sb.Append(emptyCount); emptyCount = 0; }
+                        char ch = p.Type switch
+                        {
+                            PieceType.Pawn => 'p',
+                            PieceType.Rook => 'r',
+                            PieceType.Knight => 'n',
+                            PieceType.Bishop => 'b',
+                            PieceType.Queen => 'q',
+                            PieceType.King => 'k',
+                            _ => '?'
+                        };
+                        sb.Append(p.Color == PieceColor.White ? char.ToUpper(ch) : ch);
+                    }
+                }
+                if (emptyCount > 0) sb.Append(emptyCount);
+                if (r < 7) sb.Append('/');
+            }
+            return sb.ToString();
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities
+FILE: ChessGame.Core\Entities\ChessPiece.cs
+====================================================================================================
+using ChessGame.Core.Arcade;
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities
+{
+    public abstract class ChessPiece
+    {
+        public PieceColor Color { get; }
+        public PieceType Type { get; }
+        public Position CurrentPosition { get; set; }
+        public bool HasMoved { get; set; }
+        public PieceBuffFlags Buffs { get; set; } = new();
+
+        protected ChessPiece(PieceColor color, PieceType type, Position pos)
+        {
+            Color = color;
+            Type = type;
+            CurrentPosition = pos;
+            HasMoved = false;
+        }
+
+        // Đa hình: Mỗi loại quân cờ tự cài đặt cách sinh nước đi thô (chưa xét chiếu tướng)
+        public abstract List<Position> GetPseudoLegalMoves(BoardState board);
+
+        public abstract ChessPiece Clone();
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\Bishop.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class Bishop : ChessPiece
+    {
+        public Bishop(PieceColor color, Position pos) : base(color, PieceType.Bishop, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            return Rook.GetSlidingMoves(board, new[] { (-1, -1), (-1, 1), (1, -1), (1, 1) }, CurrentPosition, Color);
+        }
+
+        public override ChessPiece Clone() => new Bishop(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\King.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class King : ChessPiece
+    {
+        public King(PieceColor color, Position pos) : base(color, PieceType.King, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            var moves = new List<Position>();
+            for (int dr = -1; dr <= 1; dr++)
+            {
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    if (dr == 0 && dc == 0) continue;
+                    var next = new Position(CurrentPosition.Row + dr, CurrentPosition.Col + dc);
+                    if (next.IsValid())
+                    {
+                        var target = board.GetPieceAt(next);
+                        if (target == null || target.Color != Color)
+                            moves.Add(next);
+                    }
+                }
+            }
+            return moves;
+        }
+
+        public override ChessPiece Clone() => new King(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\Knight.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class Knight : ChessPiece
+    {
+        private static readonly (int dr, int dc)[] Offsets =
+            { (-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1) };
+
+        public Knight(PieceColor color, Position pos) : base(color, PieceType.Knight, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            var moves = new List<Position>();
+            foreach (var (dr, dc) in Offsets)
+            {
+                var next = new Position(CurrentPosition.Row + dr, CurrentPosition.Col + dc);
+                if (next.IsValid())
+                {
+                    var target = board.GetPieceAt(next);
+                    if (target == null || target.Color != Color)
+                        moves.Add(next);
+                }
+            }
+            return moves;
+        }
+
+        public override ChessPiece Clone() => new Knight(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\Pawn.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class Pawn : ChessPiece
+    {
+        public Pawn(PieceColor color, Position pos) : base(color, PieceType.Pawn, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            var moves = new List<Position>();
+            int dir = (Color == PieceColor.White) ? -1 : 1; // Trắng đi từ hàng 6 lên 0, Đen từ 1 xuống 7
+            int startRow = (Color == PieceColor.White) ? 6 : 1;
+
+            // 1. Đi thẳng 1 ô
+            var oneStep = new Position(CurrentPosition.Row + dir, CurrentPosition.Col);
+            if (oneStep.IsValid() && board.GetPieceAt(oneStep) == null)
+            {
+                moves.Add(oneStep);
+                // 2. Đi thẳng 2 ô ở lượt đầu
+                var twoSteps = new Position(CurrentPosition.Row + 2 * dir, CurrentPosition.Col);
+                if (CurrentPosition.Row == startRow && board.GetPieceAt(twoSteps) == null)
+                {
+                    moves.Add(twoSteps);
+                }
+            }
+
+            // 3. Ăn chéo trái/phải
+            int[] captureCols = { CurrentPosition.Col - 1, CurrentPosition.Col + 1 };
+            foreach (int c in captureCols)
+            {
+                var target = new Position(CurrentPosition.Row + dir, c);
+                if (target.IsValid())
+                {
+                    var piece = board.GetPieceAt(target);
+                    if (piece != null && piece.Color != Color)
+                        moves.Add(target);
+                }
+            }
+            return moves;
+        }
+
+        public override ChessPiece Clone() => new Pawn(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\Queen.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class Queen : ChessPiece
+    {
+        public Queen(PieceColor color, Position pos) : base(color, PieceType.Queen, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            var dirs = new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1) };
+            return Rook.GetSlidingMoves(board, dirs, CurrentPosition, Color);
+        }
+
+        public override ChessPiece Clone() => new Queen(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities/Pieces
+FILE: ChessGame.Core\Entities\Pieces\Rook.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Entities.Pieces
+{
+    public class Rook : ChessPiece
+    {
+        public Rook(PieceColor color, Position pos) : base(color, PieceType.Rook, pos) { }
+
+        public override List<Position> GetPseudoLegalMoves(BoardState board)
+        {
+            return GetSlidingMoves(board, new[] { (-1, 0), (1, 0), (0, -1), (0, 1) });
+        }
+
+        internal static List<Position> GetSlidingMoves(BoardState board, (int dr, int dc)[] directions, Position start, PieceColor color)
+        {
+            var moves = new List<Position>();
+            foreach (var (dr, dc) in directions)
+            {
+                int r = start.Row + dr, c = start.Col + dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8)
+                {
+                    var pos = new Position(r, c);
+                    var target = board.GetPieceAt(pos);
+                    if (target == null)
+                    {
+                        moves.Add(pos);
+                    }
+                    else
+                    {
+                        if (target.Color != color) moves.Add(pos);
+                        break; // Bị chặn đường
+                    }
+                    r += dr; c += dc;
+                }
+            }
+            return moves;
+        }
+
+        private List<Position> GetSlidingMoves(BoardState board, (int dr, int dc)[] dirs)
+            => GetSlidingMoves(board, dirs, CurrentPosition, Color);
+
+        public override ChessPiece Clone() => new Rook(Color, CurrentPosition)
+        {
+            HasMoved = HasMoved,
+            Buffs = Buffs.Clone()
+        };
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities
+FILE: ChessGame.Core\Entities\PlayerProfile.cs
+====================================================================================================
+namespace ChessGame.Core.Entities
+{
+    public class PlayerProfile
+    {
+        public string Username { get; set; } = "Guest";
+        public string PasswordHash { get; set; } = "";
+        public bool IsGuest { get; set; } = true;
+        public int Wins { get; set; }
+        public int Losses { get; set; }
+        public int Draws { get; set; }
+        public int ConsecutiveLosses { get; set; }
+
+        public int TotalMatches => Wins + Losses + Draws;
+
+        public double WinRate => TotalMatches == 0
+            ? 0
+            : Math.Round((double)Wins / TotalMatches * 100, 1);
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Entities
+FILE: ChessGame.Core\Entities\Position.cs
+====================================================================================================
+namespace ChessGame.Core.Entities
+{
+    public record Position(int Row, int Col)
+    {
+        public bool IsValid() => Row >= 0 && Row < 8 && Col >= 0 && Col < 8;
+
+        // Chuyển đổi tọa độ sang ký hiệu cờ vua chuẩn (VD: (7, 0) -> "a1")
+        public string ToAlgebraic()
+        {
+            char file = (char)('a' + Col);
+            int rank = 8 - Row;
+            return $"{file}{rank}";
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Enums
+FILE: ChessGame.Core\Enums\GameEnums.cs
+====================================================================================================
+namespace ChessGame.Core.Enums
+{
+    public enum PieceColor
+    {
+        White,
+        Black
+    }
+
+    public enum PieceType
+    {
+        King,
+        Queen,
+        Rook,
+        Bishop,
+        Knight,
+        Pawn
+    }
+
+    public enum GameStatus
+    {
+        Playing,
+        Check,
+        Checkmate,
+        Stalemate,
+        Draw
+    }
+
+    public enum MainGameMode
+    {
+        Practice,   // 1. Đấu luyện (Cờ thường vs Bot)
+        Standard,   // 2. Đấu thường (Cờ thường 1vs1 cùng máy)
+        Arcade      // 3. Đấu giải trí (52 thẻ: Vào nhanh vs Bot hoặc Tạo phòng 1vs1)
+    }
+
+    public enum GameMode
+    {
+        PracticeVsBot,      // Đấu luyện với Bot
+        StandardLocalPvP,   // Đấu thường 1vs1 trên cùng 1 máy
+        ArcadeQuickBot,     // Đấu giải trí - Vào nhanh (vs Bot)
+        ArcadeLocalRoom     // Đấu giải trí - Tạo phòng 1vs1 (cùng máy)
+    }
+
+    public enum BotDifficulty
+    {
+        Easy = 1,
+        Medium = 2,
+        Hard = 3
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Exceptions
+FILE: ChessGame.Core\Exceptions\ChessExceptions.cs
+====================================================================================================
+namespace ChessGame.Core.Exceptions
+{
+    public class InvalidMoveException : Exception
+    {
+        public InvalidMoveException(string message) : base(message) { }
+    }
+
+    public class SaveCorruptedException : Exception
+    {
+        public SaveCorruptedException(string message, Exception? inner = null) : base(message, inner) { }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Interfaces
+FILE: ChessGame.Core\Interfaces\ISaveStorage.cs
+====================================================================================================
+namespace ChessGame.Core.Interfaces
+{
+    public record GameSaveDto(string LevelId, string FenString, int ElapsedSeconds, int HintUsedCount, DateTime SavedAt);
+    public record LevelConfigDto(string LevelId, string Title, string Difficulty, string InitialFen, int BaseScore, int TimeLimitSeconds);
+    public record HighScoreEntryDto(string PlayerName, string LevelId, int Score, DateTime AchievedAt);
+
+    public interface ISaveStorage
+    {
+        void SaveGame(string filePath, GameSaveDto saveData);
+        GameSaveDto LoadGame(string filePath);
+        List<LevelConfigDto> LoadAllLevels(string folderPath);
+        void SaveHighScore(string filePath, HighScoreEntryDto entry);
+        List<HighScoreEntryDto> LoadTopHighScores(string filePath, int top = 10);
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Patterns
+FILE: ChessGame.Core\Patterns\PieceFactory.cs
+====================================================================================================
+using ChessGame.Core.Entities;
+using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Exceptions;
+
+namespace ChessGame.Core.Patterns
+{
+    public static class PieceFactory
+    {
+        // Chuyển ký tự FEN ('P', 'n', 'K'...) thành đối tượng quân cờ
+        public static ChessPiece CreateFromFenChar(char fenChar, Position pos)
+        {
+            PieceColor color = char.IsUpper(fenChar) ? PieceColor.White : PieceColor.Black;
+            return char.ToLower(fenChar) switch
+            {
+                'p' => new Pawn(color, pos),
+                'r' => new Rook(color, pos),
+                'n' => new Knight(color, pos),
+                'b' => new Bishop(color, pos),
+                'q' => new Queen(color, pos),
+                'k' => new King(color, pos),
+                _ => throw new SaveCorruptedException($"Ký tự quân cờ FEN không hợp lệ: '{fenChar}'")
+            };
+        }
+
+        // Dựng bàn cờ từ chuỗi FEN chuẩn (VD: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR")
+        public static BoardState CreateBoardFromFen(string fen)
+        {
+            var board = new BoardState();
+            string boardPart = fen.Split(' ')[0];
+            string[] ranks = boardPart.Split('/');
+
+            if (ranks.Length != 8)
+                throw new SaveCorruptedException("Chuỗi FEN phải có đúng 8 hàng.");
+
+            for (int r = 0; r < 8; r++)
+            {
+                int col = 0;
+                foreach (char ch in ranks[r])
+                {
+                    if (char.IsDigit(ch))
+                    {
+                        col += (ch - '0');
+                    }
+                    else
+                    {
+                        if (col >= 8) throw new SaveCorruptedException("Số cột trong FEN vượt quá 8.");
+                        board.SetPieceAt(new Position(r, col), CreateFromFenChar(ch, new Position(r, col)));
+                        col++;
+                    }
+                }
+            }
+            return board;
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Rules
+FILE: ChessGame.Core\Rules\BoardAnalyzer.cs
+====================================================================================================
+using System;
+using System.Linq;
+using System.Reflection;
+using ChessGame.Core.Commands;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Rules
+{
+    public static class BoardAnalyzer
+    {
+        public static (int r, int c) ResolveCoords(Position targetPos)
+        {
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    if (new Position(r, c) == targetPos)
+                        return (r, c);
+                }
+            }
+            return (0, 0);
+        }
+
+        public static string ToUci(MoveCommand move)
+        {
+            var (fr, fc) = ResolveCoords(move.From);
+            var (tr, tc) = ResolveCoords(move.To);
+            return $"{(char)('a' + fc)}{8 - fr}{(char)('a' + tc)}{8 - tr}";
+        }
+
+        public static int GetPiecePoint(PieceType type) => type switch
+        {
+            PieceType.Queen => 9,
+            PieceType.Rook => 5,
+            PieceType.Bishop => 3,
+            PieceType.Knight => 3,
+            PieceType.Pawn => 1,
+            _ => 0
+        };
+
+        public static double EvaluateBoardPositionScore(BoardState board)
+        {
+            double score = 0.0;
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    var p = board.GetPieceAt(new Position(r, c));
+                    if (p == null) continue;
+
+                    double val = p.Type switch
+                    {
+                        PieceType.Queen => 9.0,
+                        PieceType.Rook => 5.0,
+                        PieceType.Bishop => 3.2,
+                        PieceType.Knight => 3.0,
+                        PieceType.Pawn => 1.0,
+                        _ => 0.0
+                    };
+
+                    if ((r is 3 or 4) && (c is 3 or 4))
+                        val += 0.25;
+
+                    score += p.Color == PieceColor.White ? val : -val;
+                }
+            }
+            return Math.Round(score, 1);
+        }
+
+        public static ChessPiece ClonePieceAt(ChessPiece source, Position newPos) => source.Type switch
+        {
+            PieceType.Queen => new Queen(source.Color, newPos),
+            PieceType.Rook => new Rook(source.Color, newPos),
+            PieceType.Bishop => new Bishop(source.Color, newPos),
+            PieceType.Knight => new Knight(source.Color, newPos),
+            PieceType.King => new King(source.Color, newPos),
+            _ => new Pawn(source.Color, newPos)
+        };
+
+        public static void SetBoardCurrentTurn(BoardState board, PieceColor turn)
+        {
+            var prop = typeof(BoardState).GetProperty(nameof(BoardState.CurrentTurn));
+            if (prop != null && prop.CanWrite)
+            {
+                prop.SetValue(board, turn);
+                return;
+            }
+
+            var backingField = typeof(BoardState).GetField(
+                $"<{nameof(BoardState.CurrentTurn)}>k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            backingField?.SetValue(board, turn);
+        }
+
+        public static BoardState CloneBoardForSimulation(BoardState source)
+        {
+            var copy = new BoardState();
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    var pos = new Position(r, c);
+                    var p = source.GetPieceAt(pos);
+                    copy.SetPieceAt(pos, p != null ? ClonePieceAt(p, pos) : null!);
+                }
+            }
+            SetBoardCurrentTurn(copy, source.CurrentTurn);
+            return copy;
+        }
+
+        public static Position? FindKingPosition(BoardState board, PieceColor kingColor)
+        {
+            for (int r = 0; r < 8; r++)
+            {
+                for (int c = 0; c < 8; c++)
+                {
+                    var pos = new Position(r, c);
+                    var piece = board.GetPieceAt(pos);
+                    if (piece != null && piece.Color == kingColor && piece.Type == PieceType.King)
+                        return pos;
+                }
+            }
+            return null;
+        }
+
+        public static bool IsSquareDefendedByColor(BoardState board, Position targetPos, PieceColor defenderColor)
+        {
+            var (tr, tc) = ResolveCoords(targetPos);
+
+            int pawnAttackFromRow = defenderColor == PieceColor.White ? tr + 1 : tr - 1;
+            if (pawnAttackFromRow >= 0 && pawnAttackFromRow <= 7)
+            {
+                foreach (int dc in new[] { -1, 1 })
+                {
+                    int pc = tc + dc;
+                    if (pc >= 0 && pc <= 7)
+                    {
+                        var p = board.GetPieceAt(new Position(pawnAttackFromRow, pc));
+                        if (p != null && p.Color == defenderColor && p.Type == PieceType.Pawn)
+                            return true;
+                    }
+                }
+            }
+
+            int[,] kJumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
+            for (int i = 0; i < 8; i++)
+            {
+                int nr = tr + kJumps[i, 0], nc = tc + kJumps[i, 1];
+                if (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
+                {
+                    var p = board.GetPieceAt(new Position(nr, nc));
+                    if (p != null && p.Color == defenderColor && p.Type == PieceType.Knight)
+                        return true;
+                }
+            }
+
+            int[,] ortho = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+            for (int d = 0; d < 4; d++)
+            {
+                int nr = tr + ortho[d, 0], nc = tc + ortho[d, 1];
+                while (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
+                {
+                    var p = board.GetPieceAt(new Position(nr, nc));
+                    if (p != null)
+                    {
+                        if (p.Color == defenderColor && (p.Type is PieceType.Rook or PieceType.Queen))
+                            return true;
+                        break;
+                    }
+                    nr += ortho[d, 0];
+                    nc += ortho[d, 1];
+                }
+            }
+
+            int[,] diag = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } };
+            for (int d = 0; d < 4; d++)
+            {
+                int nr = tr + diag[d, 0], nc = tc + diag[d, 1];
+                while (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
+                {
+                    var p = board.GetPieceAt(new Position(nr, nc));
+                    if (p != null)
+                    {
+                        if (p.Color == defenderColor && (p.Type is PieceType.Bishop or PieceType.Queen))
+                            return true;
+                        break;
+                    }
+                    nr += diag[d, 0];
+                    nc += diag[d, 1];
+                }
+            }
+
+            return false;
+        }
+
+        public static bool ShouldWarnBlunderMove(BoardState board, MoveCommand move, PieceColor moverSide)
+        {
+            var mover = board.GetPieceAt(move.From);
+            if (mover == null || mover.Type is PieceType.Pawn or PieceType.King) return false;
+
+            int moverVal = GetPiecePoint(mover.Type);
+            var target = board.GetPieceAt(move.To);
+            int targetVal = target != null ? GetPiecePoint(target.Type) : 0;
+
+            if (targetVal >= moverVal) return false;
+
+            PieceColor enemySide = moverSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            var sim = CloneBoardForSimulation(board);
+            var simMove = sim.GetAllValidMoves(moverSide).FirstOrDefault(m =>
+                m.From == move.From && m.To == move.To && m.PromotionType == move.PromotionType);
+            if (simMove == null) return false;
+            sim.ApplyMove(simMove);
+
+            return IsSquareDefendedByColor(sim, move.To, enemySide) && (moverVal - targetVal >= 3);
+        }
+
+        public static string BuildMoveNotation(ChessPiece? piece, MoveCommand move, bool isCapture)
+        {
+            var (fromR, fromC) = ResolveCoords(move.From);
+            var (toR, toC) = ResolveCoords(move.To);
+
+            if (piece != null && piece.Type == PieceType.King && Math.Abs(toC - fromC) == 2)
+            {
+                return toC > fromC ? "O-O" : "O-O-O";
+            }
+
+            string piecePrefix = piece?.Type switch
+            {
+                PieceType.King => "K",
+                PieceType.Queen => "Q",
+                PieceType.Rook => "R",
+                PieceType.Bishop => "B",
+                PieceType.Knight => "N",
+                _ => string.Empty
+            };
+
+            string fromSq = $"{(char)('a' + fromC)}{8 - fromR}";
+            string toSq = $"{(char)('a' + toC)}{8 - toR}";
+            string sep = isCapture ? "x" : "-";
+            string promo = move.PromotionType switch
+            {
+                PieceType.Queen => "=Q",
+                PieceType.Rook => "=R",
+                PieceType.Bishop => "=B",
+                PieceType.Knight => "=N",
+                _ => string.Empty
+            };
+
+            return $"{piecePrefix}{fromSq}{sep}{toSq}{promo}";
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Rules
+FILE: ChessGame.Core\Rules\CasualTurnTimer.cs
+====================================================================================================
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Rules
+{
+    /// <summary>
+    /// Đồng hồ đếm ngược theo từng lượt đi (mặc định 60s/lượt) dùng cho Đấu Giải Trí và Đấu Thường.
+    /// </summary>
+    public class CasualTurnTimer
+    {
+        public int SecondsPerTurn { get; }
+        public int RemainingSeconds { get; private set; }
+        public int WhiteConsecutiveTimeouts { get; private set; }
+        public int BlackConsecutiveTimeouts { get; private set; }
+
+        public CasualTurnTimer(int secondsPerTurn = 60)
+        {
+            SecondsPerTurn = Math.Max(0, secondsPerTurn);
+            RemainingSeconds = SecondsPerTurn;
+        }
+
+        public void AddBonusSeconds(int seconds)
+        {
+            if (SecondsPerTurn > 0 && seconds > 0)
+                RemainingSeconds += seconds;
+        }
+
+        public bool Tick()
+        {
+            if (SecondsPerTurn == 0) return false;
+            if (RemainingSeconds > 0) RemainingSeconds--;
+            return RemainingSeconds == 0;
+        }
+
+        public void OnValidMoveMade(PieceColor playerColor)
+        {
+            if (playerColor == PieceColor.White) WhiteConsecutiveTimeouts = 0;
+            else BlackConsecutiveTimeouts = 0;
+            RemainingSeconds = SecondsPerTurn;
+        }
+
+        public bool OnTurnTimeout(PieceColor playerColor)
+        {
+            RemainingSeconds = SecondsPerTurn;
+            if (playerColor == PieceColor.White)
+            {
+                WhiteConsecutiveTimeouts++;
+                return WhiteConsecutiveTimeouts >= 2;
+            }
+            BlackConsecutiveTimeouts++;
+            return BlackConsecutiveTimeouts >= 2;
+        }
+    }
+}
+
+
+====================================================================================================
+NHOM: ChessGame.Core/Rules
+FILE: ChessGame.Core\Rules\RuleEngine.cs
+====================================================================================================
+using ChessGame.Core.Arcade;
+using ChessGame.Core.Commands;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Enums;
+
+namespace ChessGame.Core.Rules
+{
+    public static class RuleEngine
+    {
+        private static readonly (int dr, int dc)[] KnightJumps =
+    { (-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1) };
+        private static readonly (int dr, int dc)[] StraightDirs = { (-1, 0), (1, 0), (0, -1), (0, 1) };
+        private static readonly (int dr, int dc)[] DiagonalDirs = { (-1, -1), (-1, 1), (1, -1), (1, 1) };
+
+        /// <summary>
+        /// Ô "target" có bị quân màu byAttackerColor tấn công không?
+        /// Cách nhanh: đứng TỪ ô target nhìn ra ngoài (như thể target là Mã, Xe, Tượng...)
+        /// rồi xem ở đó có quân địch đúng loại không. Không cần sinh nước đi của mọi quân địch.
+        /// </summary>
+        public static bool IsSquareAttacked(BoardState board, Position target, PieceColor byAttackerColor)
+        {
+            bool IsEnemy(int r, int c, PieceType type)
+            {
+                var p = board.GetPieceAt(new Position(r, c));
+                return p != null && p.Color == byAttackerColor && p.Type == type;
+            }
+
+            // 1. Tốt: Tốt Trắng ăn chéo lên trên, nên nó phải đứng ở hàng BÊN DƯỚI ô target (và ngược lại)
+            int pawnRow = byAttackerColor == PieceColor.White ? target.Row + 1 : target.Row - 1;
+            if (IsEnemy(pawnRow, target.Col - 1, PieceType.Pawn) || IsEnemy(pawnRow, target.Col + 1, PieceType.Pawn))
+                return true;
+
+            // 2. Mã và Vua: chỉ nhảy 1 bước
+            foreach (var (dr, dc) in KnightJumps)
+                if (IsEnemy(target.Row + dr, target.Col + dc, PieceType.Knight)) return true;
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                    if ((dr != 0 || dc != 0) && IsEnemy(target.Row + dr, target.Col + dc, PieceType.King)) return true;
+
+            // 3. Xe/Hậu theo hàng-cột, Tượng/Hậu theo đường chéo: đi tới khi gặp quân đầu tiên
+            return SlidingAttack(board, target, byAttackerColor, StraightDirs, PieceType.Rook)
+                || SlidingAttack(board, target, byAttackerColor, DiagonalDirs, PieceType.Bishop);
+        }
+
+        private static bool SlidingAttack(BoardState board, Position target, PieceColor attacker,
+                                          (int dr, int dc)[] dirs, PieceType slider)
+        {
+            foreach (var (dr, dc) in dirs)
+            {
+                int r = target.Row + dr, c = target.Col + dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8)
+                {
+                    var p = board.GetPieceAt(new Position(r, c));
+                    if (p != null)
+                    {
+                        if (p.Color == attacker && (p.Type == slider || p.Type == PieceType.Queen)) return true;
+                        break;   // bị quân đầu tiên chắn đường
+                    }
+                    r += dr; c += dc;
+                }
+            }
+            return false;
+        }
+
+        public static bool IsKingInCheck(BoardState board, PieceColor kingColor)
+        {
+            var king = board.GetAllPieces(kingColor).FirstOrDefault(p => p.Type == PieceType.King);
+            if (king == null) return true;
+
+            PieceColor enemyColor = (kingColor == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+            return IsSquareAttacked(board, king.CurrentPosition, enemyColor);
+        }
+
+        public static List<MoveCommand> GetValidMovesForColor(BoardState board, PieceColor color)
+            => GetValidMovesForColor(board, color, null);
+
+        public static List<MoveCommand> GetValidMovesForColor(
+            BoardState board,
+            PieceColor color,
+            ArcadeMatchManager? arcadeManager)
+        {
+            var validMoves = new List<MoveCommand>();
+            PieceColor enemyColor = (color == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+
+            foreach (var piece in board.GetAllPieces(color))
+            {
+                var pieceBaseMoves = new List<MoveCommand>();
+
+                // 1. Các nước đi cơ bản & Phong cấp 4 quân
+                foreach (var targetPos in piece.GetPseudoLegalMoves(board))
+                {
+                    // Vua không bao giờ bị "ăn": bỏ mọi nước có ô đích là Vua đối phương
+                    var victim = board.GetPieceAt(targetPos);
+                    if (victim != null && victim.Type == PieceType.King)
+                        continue;
+
+                    if (piece.Type == PieceType.Pawn && (targetPos.Row == 0 || targetPos.Row == 7))
+                    {
+                        PieceType[] promoOptions = { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight };
+                        foreach (var promo in promoOptions)
+                            TryAddSafeMove(board, color, new MoveCommand(piece.CurrentPosition, targetPos, piece, promo), pieceBaseMoves);
+                    }
+                    else
+                    {
+                        TryAddSafeMove(board, color, new MoveCommand(piece.CurrentPosition, targetPos, piece), pieceBaseMoves);
+                    }
+                }
+
+                // 2. Luật Bắt tốt qua đường (En Passant)
+                if (piece.Type == PieceType.Pawn && board.LastMove != null)
+                {
+                    var last = board.LastMove;
+                    if (last.MovedPiece.Type == PieceType.Pawn &&
+                        Math.Abs(last.From.Row - last.To.Row) == 2 &&
+                        last.To.Row == piece.CurrentPosition.Row &&
+                        Math.Abs(last.To.Col - piece.CurrentPosition.Col) == 1)
+                    {
+                        int dir = (color == PieceColor.White) ? -1 : 1;
+                        var epTarget = new Position(piece.CurrentPosition.Row + dir, last.To.Col);
+                        var epCmd = new MoveCommand(piece.CurrentPosition, epTarget, piece) { IsEnPassant = true };
+                        TryAddSafeMove(board, color, epCmd, pieceBaseMoves);
+                    }
+                }
+
+                // 3. Luật Nhập thành (Castling)
+                // Vua phải đứng đúng ô xuất phát: hàng cuối của mình, cột e (cột 4)
+                int homeRow = (color == PieceColor.White) ? 7 : 0;
+                if (piece.Type == PieceType.King && !piece.HasMoved &&
+                    piece.CurrentPosition.Row == homeRow &&
+                    piece.CurrentPosition.Col == 4 &&
+                    !IsKingInCheck(board, color))
+               
+                    {
+                    int row = piece.CurrentPosition.Row;
+                    // Nhập thành gần (cánh Vua: cột 4 -> 6, Xe ở cột 7)
+                    var kingRook = board.GetPieceAt(new Position(row, 7));
+                    if (kingRook != null && kingRook.Type == PieceType.Rook && !kingRook.HasMoved &&
+                        board.GetPieceAt(new Position(row, 5)) == null &&
+                        board.GetPieceAt(new Position(row, 6)) == null &&
+                        !IsSquareAttacked(board, new Position(row, 5), enemyColor) &&
+                        !IsSquareAttacked(board, new Position(row, 6), enemyColor))
+                    {
+                        pieceBaseMoves.Add(new MoveCommand(piece.CurrentPosition, new Position(row, 6), piece) { IsCastling = true });
+                    }
+
+                    // Nhập thành xa (cánh Hậu: cột 4 -> 2, Xe ở cột 0)
+                    var queenRook = board.GetPieceAt(new Position(row, 0));
+                    if (queenRook != null && queenRook.Type == PieceType.Rook && !queenRook.HasMoved &&
+                        board.GetPieceAt(new Position(row, 1)) == null &&
+                        board.GetPieceAt(new Position(row, 2)) == null &&
+                        board.GetPieceAt(new Position(row, 3)) == null &&
+                        !IsSquareAttacked(board, new Position(row, 3), enemyColor) &&
+                        !IsSquareAttacked(board, new Position(row, 2), enemyColor))
+                    {
+                        pieceBaseMoves.Add(new MoveCommand(piece.CurrentPosition, new Position(row, 2), piece) { IsCastling = true });
+                    }
+                }
+
+                // Chế độ thường / Rank -> giữ nguyên danh sách nước đi chuẩn
+                if (arcadeManager == null)
+                {
+                    validMoves.AddRange(pieceBaseMoves);
+                    continue;
+                }
+
+                // Chế độ Giải trí -> lọc theo hiệu ứng thẻ & bổ sung các bước di chuyển đặc biệt
+                var baseTargets = pieceBaseMoves
+                    .Select(m => m.To)
+                    .Distinct()
+                    .ToList();
+
+                var arcadeTargets = ArcadeRulesEngine.GetArcadeLegalMoves(
+                    board,
+                    piece,
+                    baseTargets,
+                    arcadeManager,
+                    ArcadeMoveProcessor.IsExecutingSubMove);
+
+                foreach (var dest in arcadeTargets)
+                {
+                    var matchingBaseCmds = pieceBaseMoves
+                        .Where(m => m.To.Row == dest.Row && m.To.Col == dest.Col)
+                        .ToList();
+
+                    if (matchingBaseCmds.Count > 0)
+                    {
+                        validMoves.AddRange(matchingBaseCmds);
+                    }
+                    else
+                    {
+                        // Nước đi mới được mở khóa từ thẻ buff (Lách Chéo, Mã Nhảy Xa, Tượng Xuyên Thấu, Hậu Tàng Hình...)
+                        if (piece.Type == PieceType.Pawn && (dest.Row == 0 || dest.Row == 7))
+                        {
+                            PieceType[] promoOptions = { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight };
+                            foreach (var promo in promoOptions)
+                                validMoves.Add(new MoveCommand(piece.CurrentPosition, dest, piece, promo));
+                        }
+                        else
+                        {
+                            validMoves.Add(new MoveCommand(piece.CurrentPosition, dest, piece));
+                        }
+                    }
+                }
+            }
+
+            return validMoves;
+        }
+
+        private static void TryAddSafeMove(BoardState board, PieceColor color, MoveCommand cmd, List<MoveCommand> validMoves)
+        {
+            // Đi thử rồi hoàn tác ngay -> không cần ghi lịch sử lặp thế cờ (nhanh hơn nhiều)
+            board.ApplyMove(cmd, trackRepetition: false);
+            bool stillInCheck = IsKingInCheck(board, color);
+            board.UndoMove(cmd, trackRepetition: false);
+
+            if (!stillInCheck)
+                validMoves.Add(cmd);
+        }
+
+        public static bool HasInsufficientMaterial(BoardState board)
+        {
+            var whitePieces = board.GetAllPieces(PieceColor.White);
+            var blackPieces = board.GetAllPieces(PieceColor.Black);
+
+            if (whitePieces.Count == 1 && blackPieces.Count == 1) return true; // Vua đấu Vua
+            if (whitePieces.Count == 1 && blackPieces.Count == 2 &&
+                blackPieces.Any(p => p.Type == PieceType.Bishop || p.Type == PieceType.Knight)) return true;
+            if (blackPieces.Count == 1 && whitePieces.Count == 2 &&
+                whitePieces.Any(p => p.Type == PieceType.Bishop || p.Type == PieceType.Knight)) return true;
+
+            return false;
+        }
+
+        public static GameStatus EvaluateGameStatus(BoardState board, PieceColor turnColor)
+            => EvaluateGameStatus(board, turnColor, null);
+
+        public static GameStatus EvaluateGameStatus(
+            BoardState board,
+            PieceColor turnColor,
+            ArcadeMatchManager? arcadeManager)
+        {
+            bool inCheck = IsKingInCheck(board, turnColor);
+            var validMoves = GetValidMovesForColor(board, turnColor, arcadeManager);
+
+            if (validMoves.Count == 0)
+                return inCheck ? GameStatus.Checkmate : GameStatus.Stalemate;
+
+            // Các điều kiện hòa cờ chuẩn quốc tế
+            if (board.HalfMoveClock >= 100 || board.IsThreefoldRepetition() || HasInsufficientMaterial(board))
+                return GameStatus.Draw;
+
+            return inCheck ? GameStatus.Check : GameStatus.Playing;
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Core/Rules
+FILE: ChessGame.Core\Rules\ScoreCalculator.cs
+====================================================================================================
+namespace ChessGame.Core.Rules
+{
+    public static class ScoreCalculator
+    {
+        public static int CalculateFinalScore(int baseLevelScore, int remainingSeconds, int hintUsedCount, bool isVictory)
+        {
+            if (!isVictory) return 0;
+
+            int timeBonus = Math.Max(0, remainingSeconds) * 10;
+            int hintPenalty = Math.Max(0, hintUsedCount) * 50;
+            int total = baseLevelScore + timeBonus - hintPenalty;
+
+            // Bảo vệ bất biến (Invariant): Điểm luôn >= 0
+            return Math.Max(0, total);
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Data/_ROOT
+FILE: ChessGame.Data\ChessGame.Data.csproj
+====================================================================================================
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChessGame.Core\ChessGame.Core.csproj" />
+  </ItemGroup>
+
+</Project>
+
+
+====================================================================================================
+NHOM: ChessGame.Data/_ROOT
+FILE: ChessGame.Data\JsonSaveStorage.cs
+====================================================================================================
+using System.Text.Json;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Exceptions;
+using ChessGame.Core.Interfaces;
+
+namespace ChessGame.Data
+{
+    public class JsonSaveStorage : ISaveStorage
+    {
+        private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+
+        public void SaveGame(string filePath, GameSaveDto saveData)
+        {
+            string? dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            string json = JsonSerializer.Serialize(saveData, _jsonOptions);
+            File.WriteAllText(filePath, json);
+        }
+
+        public GameSaveDto LoadGame(string filePath)
+        {
+            if (!File.Exists(filePath))
+                throw new SaveCorruptedException($"Không tìm thấy tệp lưu ván đấu: {filePath}");
+
+            try
+            {
+                string json = File.ReadAllText(filePath);
+                var data = JsonSerializer.Deserialize<GameSaveDto>(json);
+                if (data == null || string.IsNullOrWhiteSpace(data.FenString))
+                    throw new SaveCorruptedException("Dữ liệu ván đấu trong file JSON bị trống hoặc thiếu FEN.");
+                return data;
+            }
+            catch (JsonException ex)
+            {
+                throw new SaveCorruptedException("Định dạng tệp JSON lưu game bị hỏng.", ex);
+            }
+        }
+
+        public List<LevelConfigDto> LoadAllLevels(string folderPath)
+        {
+            if (!Directory.Exists(folderPath))
+                throw new SaveCorruptedException($"Không tìm thấy thư mục màn chơi: {folderPath}");
+
+            var levels = new List<LevelConfigDto>();
+            foreach (string file in Directory.GetFiles(folderPath, "*.json").OrderBy(f => f))
+            {
+                try
+                {
+                    string json = File.ReadAllText(file);
+                    var lvl = JsonSerializer.Deserialize<LevelConfigDto>(json);
+                    if (lvl != null) levels.Add(lvl);
+                }
+                catch (JsonException ex)
+                {
+                    throw new SaveCorruptedException($"Lỗi đọc cấu hình màn chơi tại {file}", ex);
+                }
+            }
+            return levels;
+        }
+
+        public void SaveHighScore(string filePath, HighScoreEntryDto entry)
+        {
+            var list = LoadTopHighScores(filePath, 100);
+            list.Add(entry);
+            var topList = list.OrderByDescending(x => x.Score).Take(10).ToList();
+
+            string? dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            File.WriteAllText(filePath, JsonSerializer.Serialize(topList, _jsonOptions));
+        }
+
+        public List<HighScoreEntryDto> LoadTopHighScores(string filePath, int top = 10)
+        {
+            if (!File.Exists(filePath)) return new List<HighScoreEntryDto>();
+            try
+            {
+                string json = File.ReadAllText(filePath);
+                var list = JsonSerializer.Deserialize<List<HighScoreEntryDto>>(json) ?? new List<HighScoreEntryDto>();
+                return list.OrderByDescending(x => x.Score).Take(top).ToList();
+            }
+            catch (JsonException ex)
+            {
+                throw new SaveCorruptedException("Tệp bảng xếp hạng bị hỏng.", ex);
+            }
+        }
+
+        // =========================================================================
+        // PHẦN MỞ RỘNG MỚI: Lưu & Đọc hồ sơ tài khoản (Elo, Uy tín, Bảng xếp hạng)
+        // =========================================================================
+        public void SaveProfiles(string filePath, List<PlayerProfile> profiles)
+        {
+            string? dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            string json = JsonSerializer.Serialize(profiles, _jsonOptions);
+            File.WriteAllText(filePath, json);
+        }
+
+        public List<PlayerProfile> LoadProfiles(string filePath)
+        {
+            if (!File.Exists(filePath)) return new List<PlayerProfile>();
+            try
+            {
+                string json = File.ReadAllText(filePath);
+                return JsonSerializer.Deserialize<List<PlayerProfile>>(json) ?? new List<PlayerProfile>();
+            }
+            catch (JsonException ex)
+            {
+                throw new SaveCorruptedException("Tệp dữ liệu tài khoản người chơi bị hỏng.", ex);
+            }
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Tests/_ROOT
+FILE: ChessGame.Tests\AISolverTests.cs
+====================================================================================================
+using ChessGame.Core.AI;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Enums;
+using Xunit;
+
+namespace ChessGame.Tests
+{
+    public class AISolverTests
+    {
+        private readonly AISolver _solver = new AISolver();
+
+        // Test 1: Chiếu bí hàng ngang (Back-rank Mate) bằng Xe trong 1 nước
+        [Fact]
+        public void Test01_FindBackRankCheckmate_InOneMove()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 6), new King(PieceColor.Black, new Position(0, 6)));
+            board.SetPieceAt(new Position(1, 5), new Pawn(PieceColor.Black, new Position(1, 5)));
+            board.SetPieceAt(new Position(1, 6), new Pawn(PieceColor.Black, new Position(1, 6)));
+            board.SetPieceAt(new Position(1, 7), new Pawn(PieceColor.Black, new Position(1, 7)));
+
+            board.SetPieceAt(new Position(7, 6), new King(PieceColor.White, new Position(7, 6)));
+            board.SetPieceAt(new Position(2, 0), new Rook(PieceColor.White, new Position(2, 0)));
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(2, 0), bestMove!.From);
+            Assert.Equal(new Position(0, 0), bestMove.To);
+        }
+
+        // Test 2: Chiếu bí bằng Hậu được Vua bảo vệ trong 1 nước
+        [Fact]
+        public void Test02_FindQueenCheckmate_SupportedByKing()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 0), new King(PieceColor.Black, new Position(0, 0)));
+            board.SetPieceAt(new Position(2, 1), new King(PieceColor.White, new Position(2, 1)));
+            board.SetPieceAt(new Position(3, 1), new Queen(PieceColor.White, new Position(3, 1)));
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            board.ApplyMove(bestMove!);
+            Assert.Equal(ChessGame.Core.Enums.GameStatus.Checkmate, ChessGame.Core.Rules.RuleEngine.EvaluateGameStatus(board, PieceColor.Black));
+        }
+        // Test 3: Ưu tiên ăn Hậu đối phương không có quân bảo vệ
+        [Fact]
+        public void Test03_CaptureFreeEnemyQueen()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 7), new King(PieceColor.Black, new Position(0, 7)));
+            board.SetPieceAt(new Position(7, 7), new King(PieceColor.White, new Position(7, 7)));
+
+            board.SetPieceAt(new Position(4, 3), new Queen(PieceColor.Black, new Position(4, 3)));
+            board.SetPieceAt(new Position(4, 0), new Rook(PieceColor.White, new Position(4, 0)));
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(4, 0), bestMove!.From);
+            Assert.Equal(new Position(4, 3), bestMove.To);
+        }
+
+        // Test 4: Tự động chọn phong cấp thành Hậu khi Tốt chạm hàng cuối
+        [Fact]
+        public void Test04_PromotePawnToQueen()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 7), new King(PieceColor.Black, new Position(0, 7)));
+            board.SetPieceAt(new Position(7, 7), new King(PieceColor.White, new Position(7, 7)));
+            board.SetPieceAt(new Position(1, 0), new Pawn(PieceColor.White, new Position(1, 0)));
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(1, 0), bestMove!.From);
+            Assert.Equal(new Position(0, 0), bestMove.To);
+            Assert.Equal(PieceType.Queen, bestMove.PromotionType);
+        }
+
+        // Test 5: Giải nguy khi Vua đang bị chiếu
+        [Fact]
+        public void Test05_EscapeWhenKingIsInCheck()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 0), new King(PieceColor.Black, new Position(0, 0)));
+            board.SetPieceAt(new Position(7, 4), new King(PieceColor.White, new Position(7, 4)));
+            board.SetPieceAt(new Position(0, 4), new Rook(PieceColor.Black, new Position(0, 4))); // Đang chiếu Vua Trắng
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(7, 4), bestMove!.From);
+            Assert.NotEqual(4, bestMove.To.Col); // Vua phải né khỏi cột 4
+        }
+
+        // Test 6: Cứu Hậu đang bị Tốt đối phương đe dọa
+        [Fact]
+        public void Test06_SaveQueenFromPawnAttack()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 0), new King(PieceColor.Black, new Position(0, 0)));
+            board.SetPieceAt(new Position(7, 7), new King(PieceColor.White, new Position(7, 7)));
+
+            board.SetPieceAt(new Position(4, 4), new Queen(PieceColor.White, new Position(4, 4)));
+            board.SetPieceAt(new Position(3, 3), new Pawn(PieceColor.Black, new Position(3, 3))); // Đang dọa ăn Hậu
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(4, 4), bestMove!.From); // AI phải di chuyển Hậu đi chỗ khác
+        }
+
+        // Test 7: AI cầm quân Đen tìm nước chiếu bí quân Trắng
+        [Fact]
+        public void Test07_BlackAI_FindCheckmateInOne()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 0), new King(PieceColor.Black, new Position(0, 0)));
+            board.SetPieceAt(new Position(7, 6), new King(PieceColor.White, new Position(7, 6)));
+            board.SetPieceAt(new Position(6, 5), new Pawn(PieceColor.White, new Position(6, 5)));
+            board.SetPieceAt(new Position(6, 6), new Pawn(PieceColor.White, new Position(6, 6)));
+            board.SetPieceAt(new Position(6, 7), new Pawn(PieceColor.White, new Position(6, 7)));
+
+            board.SetPieceAt(new Position(5, 0), new Rook(PieceColor.Black, new Position(5, 0)));
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.Black, depth: 2);
+
+            Assert.NotNull(bestMove);
+            Assert.Equal(new Position(5, 0), bestMove!.From);
+            Assert.Equal(new Position(7, 0), bestMove.To);
+        }
+
+        // Test 8: Tránh bẫy ăn quân độc (ăn Tốt nhưng mất Hậu)
+        [Fact]
+        public void Test08_AvoidPoisonedPawnTrap()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 4), new King(PieceColor.Black, new Position(0, 4)));
+            board.SetPieceAt(new Position(7, 4), new King(PieceColor.White, new Position(7, 4)));
+
+            board.SetPieceAt(new Position(4, 3), new Queen(PieceColor.White, new Position(4, 3)));
+            board.SetPieceAt(new Position(2, 3), new Pawn(PieceColor.Black, new Position(2, 3))); // Tốt mồi
+            board.SetPieceAt(new Position(2, 0), new Rook(PieceColor.Black, new Position(2, 0))); // Xe bảo vệ Tốt
+
+            var bestMove = _solver.FindBestMove(board, PieceColor.White, depth: 3);
+
+            Assert.NotNull(bestMove);
+            // AI không được dùng Hậu ăn vào (2,3) vì sẽ bị Xe ở (2,0) ăn lại
+            Assert.False(bestMove!.From == new Position(4, 3) && bestMove.To == new Position(2, 3));
+        }
+
+        // Test 9: Trả về null khi đã hết nước đi hợp lệ (Chiếu bí hoặc Hòa pat)
+        [Fact]
+        public void Test09_ReturnNull_WhenNoValidMoves()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 0), new King(PieceColor.Black, new Position(0, 0)));
+            board.SetPieceAt(new Position(2, 1), new Queen(PieceColor.White, new Position(2, 1)));
+            board.SetPieceAt(new Position(2, 2), new King(PieceColor.White, new Position(2, 2)));
+
+            // Đen bị hòa Stalemate (không bị chiếu nhưng không còn ô nào đi được)
+            var bestMove = _solver.FindBestMove(board, PieceColor.Black, depth: 2);
+
+            Assert.Null(bestMove);
+        }
+
+        // Test 10: Tính năng Gợi ý (Hint) trả về nước đi hợp lệ ở thế cờ trung cuộc
+        [Fact]
+        public void Test10_HintFeature_ReturnsValidMove_Depth3()
+        {
+            var board = new BoardState();
+            board.SetPieceAt(new Position(0, 4), new King(PieceColor.Black, new Position(0, 4)));
+            board.SetPieceAt(new Position(7, 4), new King(PieceColor.White, new Position(7, 4)));
+            board.SetPieceAt(new Position(7, 1), new Knight(PieceColor.White, new Position(7, 1)));
+            board.SetPieceAt(new Position(6, 4), new Pawn(PieceColor.White, new Position(6, 4)));
+
+            var hintMove = _solver.FindBestMove(board, PieceColor.White, depth: 3);
+            var allValidMoves = board.GetAllValidMoves(PieceColor.White);
+
+            Assert.NotNull(hintMove);
+            Assert.Contains(allValidMoves, m => m.From == hintMove!.From && m.To == hintMove.To);
+        }
+
+        // Test 11: Tìm kiếm của AI không được để lại thế cờ "rác" trong bảng đếm lặp
+        [Fact]
+        public void Test11_Search_DoesNotLeakRepetitionEntries()
+        {
+            var board = ChessGame.Core.Patterns.PieceFactory.CreateBoardFromFen(
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
+            int before = board.TrackedPositionCount;
+
+            _solver.FindBestMove(board, PieceColor.White, depth: 2);
+
+            Assert.Equal(before, board.TrackedPositionCount);
+        }
+        // Test 12: ScoreMove phải phạt nặng nước khai cuộc để bị chiếu hết 1 nước (Qxf7#)
+        [Fact]
+        public void Test12_ScoreMove_PunishesMoveThatAllowsScholarsMate()
+        {
+            // 1.e4 e5 2.Qh5 Nc6 3.Bc4, Đen đi
+            var board = ChessGame.Core.Patterns.PieceFactory.CreateBoardFromFen(
+                "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR");
+            var moves = board.GetAllValidMoves(PieceColor.Black);
+            var blunder = moves.First(m => m.From == new Position(0, 6) && m.To == new Position(2, 5)); // Nf6??
+            var defend = moves.First(m => m.From == new Position(1, 6) && m.To == new Position(2, 6)); // g6
+
+            int blunderScore = _solver.ScoreMove(board, blunder, PieceColor.Black, depth: 2);
+            int defendScore = _solver.ScoreMove(board, defend, PieceColor.Black, depth: 2);
+
+            Assert.True(defendScore - blunderScore > 10_000);
+        }
+
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Tests/_ROOT
+FILE: ChessGame.Tests\BoardAndRuleTests.cs
+====================================================================================================
+using ChessGame.Core.Commands;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Exceptions;
+using ChessGame.Core.Interfaces;
+using ChessGame.Core.Patterns;
+using ChessGame.Core.Rules;
+using ChessGame.Data;
+
+namespace ChessGame.Tests
+{
+    public class BoardAndRuleTests
+    {
+        private const string StandardStartFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+
+        [Fact]
+        public void Test01_PieceFactory_CreateBoardFromStandardFen_Has32Pieces()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            Assert.Equal(16, board.GetAllPieces(PieceColor.White).Count);
+            Assert.Equal(16, board.GetAllPieces(PieceColor.Black).Count);
+        }
+
+        [Fact]
+        public void Test02_Pawn_InitialMove_CanMoveOneOrTwoSteps()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            var whitePawn = board.GetPieceAt(new Position(6, 4))!;
+            var moves = whitePawn.GetPseudoLegalMoves(board);
+
+            Assert.Equal(2, moves.Count);
+            Assert.Contains(new Position(5, 4), moves);
+            Assert.Contains(new Position(4, 4), moves);
+        }
+
+        [Fact]
+        public void Test03_Knight_CanJumpOverPieces()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            var whiteKnight = board.GetPieceAt(new Position(7, 1))!;
+            var moves = whiteKnight.GetPseudoLegalMoves(board);
+
+            Assert.Equal(2, moves.Count);
+            Assert.Contains(new Position(5, 0), moves);
+            Assert.Contains(new Position(5, 2), moves);
+        }
+
+        [Fact]
+        public void Test04_Rook_BlockedByFriendlyPieces_HasZeroMovesAtStart()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            var whiteRook = board.GetPieceAt(new Position(7, 0))!;
+            Assert.Empty(whiteRook.GetPseudoLegalMoves(board));
+        }
+
+        [Fact]
+        public void Test05_RuleEngine_DetectCheck_WhenKingAttackedByRook()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4r3/8/8/8/8/8/8/4K3");
+            Assert.True(RuleEngine.IsKingInCheck(board, PieceColor.White));
+        }
+
+        [Fact]
+        public void Test06_RuleEngine_FilterMovesThatLeaveKingInCheck()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4r3/8/8/8/8/8/4R3/4K3");
+            var validMoves = board.GetAllValidMoves(PieceColor.White);
+
+            var rookMoves = validMoves.Where(m => m.MovedPiece.Type == PieceType.Rook).ToList();
+            Assert.All(rookMoves, m => Assert.Equal(4, m.To.Col));
+        }
+
+        [Fact]
+        public void Test07_RuleEngine_DetectCheckmate_BackRankMate()
+        {
+            var board = PieceFactory.CreateBoardFromFen("R5k1/5ppp/8/8/8/8/8/4K3");
+            var status = RuleEngine.EvaluateGameStatus(board, PieceColor.Black);
+            Assert.Equal(GameStatus.Checkmate, status);
+        }
+
+        [Fact]
+        public void Test08_CommandHistory_UndoAndRedo_RestoresExactBoardState()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            var history = new CommandHistory();
+            var pawn = board.GetPieceAt(new Position(6, 4))!;
+            var cmd = new MoveCommand(new Position(6, 4), new Position(4, 4), pawn);
+
+            history.ExecuteCommand(board, cmd);
+            Assert.Equal("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", board.ToFenString());
+
+            history.Undo(board);
+            Assert.Equal(StandardStartFen, board.ToFenString());
+
+            history.Redo(board);
+            Assert.Equal("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", board.ToFenString());
+        }
+
+        [Fact]
+        public void Test09_ScoreCalculator_NeverReturnsNegativeScore()
+        {
+            int score = ScoreCalculator.CalculateFinalScore(baseLevelScore: 100, remainingSeconds: 0, hintUsedCount: 10, isVictory: true);
+            Assert.Equal(0, score);
+        }
+
+        [Fact]
+        public void Test10_JsonSaveStorage_SaveLoadAndCorruptedException()
+        {
+            var storage = new JsonSaveStorage();
+            string tempFile = Path.Combine(Path.GetTempPath(), $"test_save_{Guid.NewGuid()}.json");
+
+            var dto = new GameSaveDto("LV01", StandardStartFen, 45, 1, DateTime.UtcNow);
+            storage.SaveGame(tempFile, dto);
+
+            var loaded = storage.LoadGame(tempFile);
+            Assert.Equal(StandardStartFen, loaded.FenString);
+            Assert.Equal(45, loaded.ElapsedSeconds);
+
+            File.WriteAllText(tempFile, "{ invalid_json ");
+            Assert.Throws<SaveCorruptedException>(() => storage.LoadGame(tempFile));
+
+            File.Delete(tempFile);
+        }
+
+        [Fact]
+        public void Test11_Castling_Kingside_MovesBothKingAndRook()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K2R");
+            var validMoves = board.GetAllValidMoves(PieceColor.White);
+            var castlingMove = validMoves.FirstOrDefault(m => m.IsCastling && m.To.Col == 6);
+
+            Assert.NotNull(castlingMove);
+            board.ApplyMove(castlingMove!);
+            Assert.Equal(PieceType.King, board.GetPieceAt(new Position(7, 6))?.Type);
+            Assert.Equal(PieceType.Rook, board.GetPieceAt(new Position(7, 5))?.Type);
+        }
+
+        [Fact]
+        public void Test12_EnPassant_CapturesPawnBehindTargetSquare()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/3p4/8/4P3/8/8/8/4K3");
+            var blackPawn = board.GetPieceAt(new Position(1, 3))!;
+            board.ApplyMove(new MoveCommand(new Position(1, 3), new Position(3, 3), blackPawn));
+
+            var whiteMoves = board.GetAllValidMoves(PieceColor.White);
+            var epMove = whiteMoves.FirstOrDefault(m => m.IsEnPassant);
+
+            Assert.NotNull(epMove);
+            board.ApplyMove(epMove!);
+            Assert.Null(board.GetPieceAt(new Position(3, 3)));
+            Assert.Equal(PieceType.Pawn, board.GetPieceAt(new Position(2, 3))?.Type);
+        }
+
+        [Fact]
+        public void Test13_PlayerProfile_InitializesWithUsername()
+        {
+            var player = new PlayerProfile { Username = "Khuong" };
+            Assert.Equal("Khuong", player.Username);
+        }
+
+        [Fact]
+        public void Test14_RuleEngine_DetectStalemate_WhenKingHasNoLegalMovesAndNotInCheck()
+        {
+            var board = PieceFactory.CreateBoardFromFen("7k/8/5KQ1/8/8/8/8/8");
+            Assert.False(RuleEngine.IsKingInCheck(board, PieceColor.Black));
+            Assert.Equal(GameStatus.Stalemate, RuleEngine.EvaluateGameStatus(board, PieceColor.Black));
+        }
+
+        [Fact]
+        public void Test25_Castling_NotAllowed_WhenKingNotOnEFile()
+        {
+            // Vua Trắng ở d1, Xe ở h1: không được nhập thành
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/3K3R");
+            var validMoves = board.GetAllValidMoves(PieceColor.White);
+            Assert.DoesNotContain(validMoves, m => m.IsCastling);
+        }
+
+        [Fact]
+        public void Test26_ValidMoves_NeverCaptureEnemyKing()
+        {
+            // Vua Trắng e1 đang bị Xe Đen e8 chiếu, nhưng vẫn đến lượt Đen (thẻ Lượt Đi Kép)
+            var board = PieceFactory.CreateBoardFromFen("4r1k1/5ppp/8/8/8/8/PPP2PPP/4K2R");
+            var blackMoves = board.GetAllValidMoves(PieceColor.Black);
+            Assert.DoesNotContain(blackMoves, m => board.GetPieceAt(m.To)?.Type == PieceType.King);
+        }
+    }
+}
+
+====================================================================================================
+NHOM: ChessGame.Tests/_ROOT
+FILE: ChessGame.Tests\ChessGame.Tests.csproj
+====================================================================================================
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChessGame.Core\ChessGame.Core.csproj" />
+    <ProjectReference Include="..\ChessGame.Data\ChessGame.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
+
+====================================================================================================
+NHOM: _ROOT
+FILE: README.md
+====================================================================================================
+# ChessAI

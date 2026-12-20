@@ -2,6 +2,7 @@
 using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Models;
 using ChessGame.Core.Rules;
 using System;
 using System.Collections.Generic;
@@ -119,7 +120,7 @@ namespace ChessGame.App.Services
                 }
             }
 
-            var currentUser = LoginView.CurrentAccount;
+            var currentUser = UserSession.CurrentAccount;
             PieceColor accountSide = input.IsLocalPvP ? PieceColor.White : input.HumanColor;
 
             if (currentUser != null && input.IsLocalPvP)
@@ -196,7 +197,7 @@ namespace ChessGame.App.Services
                     currentUser.MatchHistory.RemoveRange(100, currentUser.MatchHistory.Count - 100);
                 }
 
-                LocalAccountStorage.UpdateAccount(currentUser);
+                AppServices.Accounts.UpdateAccount(currentUser);
             }
         }
 

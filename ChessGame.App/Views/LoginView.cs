@@ -1,18 +1,15 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
-using System.Linq;
-using System.Text.Json;
 using System.Windows.Forms;
+using ChessGame.App.Services;
+using ChessGame.Core.Models;
 
 namespace ChessGame.App.Views
 {
     public partial class LoginView : UserControl
     {
-        public static UserAccountRecord? CurrentAccount { get; private set; }
-
         private Panel pnlCard = null!;
         private TextBox txtUsername = null!;
         private TextBox txtPassword = null!;
@@ -316,7 +313,7 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            var (status, message, account) = LocalAccountStorage.Authenticate(username, password);
+            var (status, message, account) = AppServices.Accounts.Authenticate(username, password);
 
             if (status == AuthStatus.AccountNotFound)
             {
@@ -338,14 +335,14 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            CurrentAccount = account;
-            LocalAccountStorage.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
+            UserSession.CurrentAccount = account;
+            AppServices.Accounts.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
             GoToLobby();
         }
 
         private void LoadRememberedAccount()
         {
-            var remembered = LocalAccountStorage.LoadRemembered();
+            var remembered = AppServices.Accounts.LoadRemembered();
             if (remembered != null)
             {
                 txtUsername.Text = remembered.Username;
@@ -401,166 +398,6 @@ namespace ChessGame.App.Views
 
         private void LoginView_Load(object sender, EventArgs e)
         {
-        }
-    }
-
-    public enum AuthStatus
-    {
-        Success,
-        AccountNotFound,
-        WrongPassword
-    }
-
-    public class MatchHistoryRecord
-    {
-        public DateTime PlayedAt { get; set; } = DateTime.Now;
-        public string ModeTitle { get; set; } = string.Empty;
-        public string OpponentName { get; set; } = string.Empty;
-        public string PlayerSide { get; set; } = string.Empty;
-        public string Result { get; set; } = string.Empty;
-        public string Reason { get; set; } = string.Empty;
-        public int TotalMoves { get; set; } = 0;
-        public int TotalPlies { get; set; } = 0;
-        public int DurationSeconds { get; set; } = 0;
-        public string Accuracy { get; set; } = string.Empty;
-        public string MovesNotation { get; set; } = string.Empty;
-    }
-
-    public class UserAccountRecord
-    {
-        public string FullName { get; set; } = string.Empty;
-        public string Username { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-        public string Nationality { get; set; } = "Việt Nam";
-        public string AvatarId { get; set; } = "knight";
-        public int Wins { get; set; } = 0;
-        public int Losses { get; set; } = 0;
-        public int Draws { get; set; } = 0;
-        public List<MatchHistoryRecord> MatchHistory { get; set; } = new();
-    }
-
-    internal static class LocalAccountStorage
-    {
-        private static readonly string AccountsFile =
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "accounts.json");
-
-        private static readonly string RememberFile =
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "remember_login.json");
-
-        private static List<UserAccountRecord> LoadAll()
-        {
-            if (!File.Exists(AccountsFile))
-                return new List<UserAccountRecord>();
-
-            try
-            {
-                string json = File.ReadAllText(AccountsFile);
-                var list = JsonSerializer.Deserialize<List<UserAccountRecord>>(json) ?? new List<UserAccountRecord>();
-                foreach (var acc in list)
-                {
-                    acc.MatchHistory ??= new List<MatchHistoryRecord>();
-                    if (string.IsNullOrWhiteSpace(acc.AvatarId))
-                        acc.AvatarId = "knight";
-                }
-                return list;
-            }
-            catch
-            {
-                return new List<UserAccountRecord>();
-            }
-        }
-
-        private static void SaveAll(List<UserAccountRecord> accounts)
-        {
-            string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(AccountsFile, json);
-        }
-
-        public static void UpdateAccount(UserAccountRecord updated)
-        {
-            var accounts = LoadAll();
-            var match = accounts.FirstOrDefault(a =>
-                a.Username.Equals(updated.Username, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                match.FullName = updated.FullName;
-                match.Nationality = updated.Nationality;
-                match.AvatarId = string.IsNullOrWhiteSpace(updated.AvatarId) ? "knight" : updated.AvatarId;
-                match.Wins = updated.Wins;
-                match.Losses = updated.Losses;
-                match.Draws = updated.Draws;
-                match.MatchHistory = updated.MatchHistory ?? new List<MatchHistoryRecord>();
-                SaveAll(accounts);
-            }
-        }
-
-        public static (bool Success, string Message) Register(string fullName, string username, string password, string nationality)
-        {
-            var accounts = LoadAll();
-            if (accounts.Any(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
-            {
-                return (false, "Tên tài khoản này đã tồn tại! Vui lòng chọn tên tài khoản khác.");
-            }
-
-            accounts.Add(new UserAccountRecord
-            {
-                FullName = fullName,
-                Username = username,
-                Password = password,
-                Nationality = nationality,
-                AvatarId = "knight",
-                MatchHistory = new List<MatchHistoryRecord>()
-            });
-            SaveAll(accounts);
-            return (true, $"Chào mừng {fullName} ({nationality})!\nĐăng ký thành công, bạn có thể đăng nhập ngay bây giờ.");
-        }
-
-        public static (AuthStatus Status, string Message, UserAccountRecord? Account) Authenticate(string username, string password)
-        {
-            var accounts = LoadAll();
-            var user = accounts.FirstOrDefault(a => a.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
-
-            if (user == null)
-            {
-                return (AuthStatus.AccountNotFound,
-                    "Tài khoản chưa tồn tại! Bạn chưa đăng ký, vui lòng bấm ĐĂNG KÝ TÀI KHOẢN trước.", null);
-            }
-
-            if (user.Password != password)
-            {
-                return (AuthStatus.WrongPassword,
-                    "Nhập sai mật khẩu! Vui lòng kiểm tra lại.", null);
-            }
-
-            user.MatchHistory ??= new List<MatchHistoryRecord>();
-            if (string.IsNullOrWhiteSpace(user.AvatarId))
-                user.AvatarId = "knight";
-            return (AuthStatus.Success, "Đăng nhập thành công!", user);
-        }
-
-        public static void SaveRemembered(string? username, string? password)
-        {
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-            {
-                if (File.Exists(RememberFile)) File.Delete(RememberFile);
-                return;
-            }
-
-            var data = new UserAccountRecord { Username = username, Password = password };
-            File.WriteAllText(RememberFile, JsonSerializer.Serialize(data));
-        }
-
-        public static UserAccountRecord? LoadRemembered()
-        {
-            if (!File.Exists(RememberFile)) return null;
-            try
-            {
-                return JsonSerializer.Deserialize<UserAccountRecord>(File.ReadAllText(RememberFile));
-            }
-            catch
-            {
-                return null;
-            }
         }
     }
 }

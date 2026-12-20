@@ -1,4 +1,5 @@
-﻿using System;
+using ChessGame.App.Services;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -10,9 +11,9 @@ namespace ChessGame.App.Views
 {
     public sealed class MatchOpponentProfile
     {
-        public string DisplayName { get; init; } = "Đối thủ";
+        public string DisplayName { get; init; } = "�?i th?";
         public string Handle { get; init; } = "@opponent";
-        public string AvatarSymbol { get; init; } = "♞";
+        public string AvatarSymbol { get; init; } = "?";
         public Color AvatarAccent { get; init; } = Color.FromArgb(46, 118, 138);
     }
 
@@ -30,15 +31,15 @@ namespace ChessGame.App.Views
         private Panel pnlColLocalRoom = null!;
         private Panel pnlTipBar = null!;
 
-        // --- Điều khiển cho cột Vào nhanh (vs Bot - dùng trong Đấu Giải Trí) ---
+        // --- �i?u khi?n cho c?t V�o nhanh (vs Bot - d�ng trong �?u Gi?i Tr�) ---
         private readonly List<Button> _botDiffButtons = new();
         private readonly List<Button> _botSideButtons = new();
         private readonly List<Button> _botTimeButtons = new();
         private BotDifficulty _selectedBotDiff = BotDifficulty.Medium;
-        private string _selectedBotSide = "Trắng";
+        private string _selectedBotSide = "Tr?ng";
         private string _selectedBotTime = "10+0";
 
-        // --- Điều khiển cho cột Tạo phòng 1vs1 (Cùng máy - dùng cho cả Đấu Thường & Giải Trí) ---
+        // --- �i?u khi?n cho c?t T?o ph�ng 1vs1 (C�ng m�y - d�ng cho c? �?u Thu?ng & Gi?i Tr�) ---
         private TextBox txtWhitePlayer = null!;
         private TextBox txtBlackPlayer = null!;
         private readonly List<Button> _pvpTimeButtons = new();
@@ -46,12 +47,12 @@ namespace ChessGame.App.Views
         private Label lblRoomSummary = null!;
         private string _selectedPvpTime = "10+0";
 
-        private static readonly string[] DiffLabels = { "Dễ", "Trung bình", "Khó" };
+        private static readonly string[] DiffLabels = { "D?", "Trung b�nh", "Kh�" };
         private static readonly BotDifficulty[] DiffValues = { BotDifficulty.Easy, BotDifficulty.Medium, BotDifficulty.Hard };
 
-        private static readonly string[] SideLabels = { "♔ Trắng", "⇄ Ngẫu nhiên", "♚ Đen" };
-        private static readonly string[] SideValues = { "Trắng", "Ngẫu nhiên", "Đen" };
-        private static readonly string[] TimeValues = { "3+2", "5+0", "10+0", "Tự do" };
+        private static readonly string[] SideLabels = { "? Tr?ng", "? Ng?u nhi�n", "? �en" };
+        private static readonly string[] SideValues = { "Tr?ng", "Ng?u nhi�n", "�en" };
+        private static readonly string[] TimeValues = { "3+2", "5+0", "10+0", "T? do" };
 
         private Image? _bgImage;
         private Bitmap? _cachedBgBitmap;
@@ -126,7 +127,7 @@ namespace ChessGame.App.Views
         {
             this.SuspendLayout();
 
-            // 1. THANH TIÊU ĐỀ PHÍA TRÊN
+            // 1. THANH TI�U �? PH�A TR�N
             pnlTopBar = new Panel
             {
                 Height = 48,
@@ -136,7 +137,7 @@ namespace ChessGame.App.Views
 
             btnBack = new Button
             {
-                Text = "← QUAY LẠI",
+                Text = "? QUAY L?I",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Location = new Point(0, 5),
                 Size = new Size(148, 38),
@@ -154,7 +155,7 @@ namespace ChessGame.App.Views
 
             lblHeaderTitle = new Label
             {
-                Text = _isArcadeMode ? "♠  ĐẤU GIẢI TRÍ (52 THẺ BÀI)" : "⚔  ĐẤU THƯỜNG",
+                Text = _isArcadeMode ? "?  �?U GI?I TR� (52 TH? B�I)" : "?  �?U THU?NG",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 Size = new Size(520, 40),
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -165,7 +166,7 @@ namespace ChessGame.App.Views
 
             lblHeaderSubtitle = new Label
             {
-                Text = _isArcadeMode ? "Vào nhanh hoặc Tạo phòng 1vs1" : "Cờ vua tiêu chuẩn • 2 Người chơi",
+                Text = _isArcadeMode ? "V�o nhanh ho?c T?o ph�ng 1vs1" : "C? vua ti�u chu?n � 2 Ngu?i choi",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Size = new Size(340, 38),
                 TextAlign = ContentAlignment.MiddleRight,
@@ -174,7 +175,7 @@ namespace ChessGame.App.Views
             };
             pnlTopBar.Controls.Add(lblHeaderSubtitle);
 
-            // 2. KHUNG CHỨA NỘI DUNG CHÍNH
+            // 2. KHUNG CH?A N?I DUNG CH�NH
             pnlMainContainer = new Panel
             {
                 BackColor = Color.Transparent
@@ -199,7 +200,7 @@ namespace ChessGame.App.Views
                 BuildLocalRoomColumn(isArcade: false);
             }
 
-            // 3. THANH HƯỚNG DẪN DƯỚI ĐÁY
+            // 3. THANH HU?NG D?N DU?I ��Y
             pnlTipBar = new Panel
             {
                 Height = 56,
@@ -215,7 +216,7 @@ namespace ChessGame.App.Views
 
             var lblTipTitle = new Label
             {
-                Text = _isArcadeMode ? "♠  LUẬT ĐẤU GIẢI TRÍ 52 THẺ:" : "⚔  LUẬT ĐẤU THƯỜNG 1VS1:",
+                Text = _isArcadeMode ? "?  LU?T �?U GI?I TR� 52 TH?:" : "?  LU?T �?U THU?NG 1VS1:",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Location = new Point(20, 7),
                 Size = new Size(340, 20),
@@ -228,8 +229,8 @@ namespace ChessGame.App.Views
             var lblTipBody = new Label
             {
                 Text = _isArcadeMode
-                    ? "Mỗi 20 nước tổng trên bàn cờ, hai bên chọn 1 trong 3 thẻ chiến thuật (Cấp 1 → 4). Ở phòng 1vs1, dùng nút Ẩn/Hiện bộ thẻ trên bàn cờ để tránh lộ thẻ."
-                    : "Hai người chơi lần lượt điều khiển quân Trắng và quân Đen trên cùng một máy tính theo luật cờ vua tiêu chuẩn.",
+                    ? "M?i 20 nu?c t?ng tr�n b�n c?, hai b�n ch?n 1 trong 3 th? chi?n thu?t (C?p 1 ? 4). ? ph�ng 1vs1, d�ng n�t ?n/Hi?n b? th? tr�n b�n c? d? tr�nh l? th?."
+                    : "Hai ngu?i choi l?n lu?t di?u khi?n qu�n Tr?ng v� qu�n �en tr�n c�ng m?t m�y t�nh theo lu?t c? vua ti�u chu?n.",
                 Font = new Font("Segoe UI", 9f),
                 Location = new Point(20, 27),
                 Size = new Size(1280, 22),
@@ -242,13 +243,13 @@ namespace ChessGame.App.Views
             this.ResumeLayout(false);
         }
 
-        // ==================== CỘT 1 (GIẢI TRÍ): VÀO NHANH VS BOT ====================
+        // ==================== C?T 1 (GI?I TR�): V�O NHANH VS BOT ====================
         private void BuildBotQuickColumn()
         {
             var lblTitle = new Label
             {
                 Name = "lblBotTitle",
-                Text = "⚡  VÀO NHANH",
+                Text = "?  V�O NHANH",
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 Location = new Point(32, 24),
                 Size = new Size(440, 34),
@@ -271,22 +272,22 @@ namespace ChessGame.App.Views
                 using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 using var iconBrush = new SolidBrush(ThemeManager.Primary);
                 using var iconFont = new Font("Segoe UI Symbol", 28f, FontStyle.Bold);
-                e.Graphics.DrawString("♞", iconFont, iconBrush, new RectangleF(14, 14, 68, 68), sf);
+                e.Graphics.DrawString("?", iconFont, iconBrush, new RectangleF(14, 14, 68, 68), sf);
 
                 using var titleFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
                 using var textBrush = new SolidBrush(Color.FromArgb(44, 36, 26));
-                e.Graphics.DrawString("Bot Chiến Thuật 52 Thẻ", titleFont, textBrush, new PointF(92, 20));
+                e.Graphics.DrawString("Bot Chi?n Thu?t 52 Th?", titleFont, textBrush, new PointF(92, 20));
 
                 using var subFont = new Font("Segoe UI", 9f);
                 using var mutedBrush = new SolidBrush(ThemeManager.TextMuted);
-                e.Graphics.DrawString("AI tự động bốc thẻ và kích hoạt hiệu ứng theo thế cờ", subFont, mutedBrush, new PointF(92, 48));
+                e.Graphics.DrawString("AI t? d?ng b?c th? v� k�ch ho?t hi?u ?ng theo th? c?", subFont, mutedBrush, new PointF(92, 48));
             };
             pnlColBotQuick.Controls.Add(pnlBanner);
 
             var lblDiffCap = new Label
             {
                 Name = "lblBotDiffCap",
-                Text = "ĐỘ KHÓ CỦA BOT",
+                Text = "�? KH� C?A BOT",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Location = new Point(32, 184),
                 Size = new Size(340, 22),
@@ -311,7 +312,7 @@ namespace ChessGame.App.Views
             var lblSideCap = new Label
             {
                 Name = "lblBotSideCap",
-                Text = "BẠN CẦM QUÂN",
+                Text = "B?N C?M QU�N",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Location = new Point(32, 268),
                 Size = new Size(340, 22),
@@ -336,7 +337,7 @@ namespace ChessGame.App.Views
             var lblTimeCap = new Label
             {
                 Name = "lblBotTimeCap",
-                Text = "THỜI GIAN VÁN ĐẤU",
+                Text = "TH?I GIAN V�N �?U",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Location = new Point(32, 352),
                 Size = new Size(340, 22),
@@ -361,7 +362,7 @@ namespace ChessGame.App.Views
             var btnStartQuickBot = new Button
             {
                 Name = "btnStartQuickBot",
-                Text = "⚡ VÀO TRẬN NHANH",
+                Text = "? V�O TR?N NHANH",
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 Height = 48,
                 FlatStyle = FlatStyle.Flat,
@@ -377,18 +378,18 @@ namespace ChessGame.App.Views
             pnlColBotQuick.Controls.Add(btnStartQuickBot);
         }
 
-        // ==================== CỘT 2: TẠO PHÒNG 1VS1 TRÊN CÙNG 1 MÁY ====================
+        // ==================== C?T 2: T?O PH�NG 1VS1 TR�N C�NG 1 M�Y ====================
         private void BuildLocalRoomColumn(bool isArcade)
         {
-            var currentUser = LoginView.CurrentAccount;
+            var currentUser = UserSession.CurrentAccount;
             string defaultPlayer1 = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName
-                : (currentUser?.Username ?? "Người chơi 1");
+                : (currentUser?.Username ?? "Ngu?i choi 1");
 
             var lblTitle = new Label
             {
                 Name = "lblRoomTitle",
-                Text = isArcade ? "🏠  TẠO PHÒNG 1VS1" : "⚔  THIẾT LẬP TRẬN ĐẤU 1VS1",
+                Text = isArcade ? "??  T?O PH�NG 1VS1" : "?  THI?T L?P TR?N �?U 1VS1",
                 Font = new Font("Segoe UI", 15.5f, FontStyle.Bold),
                 Location = new Point(32, 24),
                 Size = new Size(640, 36),
@@ -410,7 +411,7 @@ namespace ChessGame.App.Views
             var lblP1 = new Label
             {
                 Name = "lblP1",
-                Text = "♔ PHE TRẮNG:",
+                Text = "? PHE TR?NG:",
                 Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
                 Location = new Point(20, 18),
                 Size = new Size(225, 32),
@@ -430,7 +431,7 @@ namespace ChessGame.App.Views
             var lblP2 = new Label
             {
                 Name = "lblP2",
-                Text = "♚ PHE ĐEN:",
+                Text = "? PHE �EN:",
                 Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
                 Location = new Point(20, 68),
                 Size = new Size(225, 32),
@@ -440,7 +441,7 @@ namespace ChessGame.App.Views
             };
             txtBlackPlayer = new TextBox
             {
-                Text = "Người chơi 2",
+                Text = "Ngu?i choi 2",
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 Location = new Point(252, 68),
                 Width = 360
@@ -452,7 +453,7 @@ namespace ChessGame.App.Views
             var lblTimeCap = new Label
             {
                 Name = "lblPvpTimeCap",
-                Text = "THỜI GIAN MỖI BÊN",
+                Text = "TH?I GIAN M?I B�N",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Location = new Point(32, 214),
                 Size = new Size(340, 24),
@@ -479,7 +480,7 @@ namespace ChessGame.App.Views
             chkAutoFlipBoard = new CheckBox
             {
                 Name = "chkAutoFlipBoard",
-                Text = "Tự động xoay chiều bàn cờ mỗi khi đổi lượt",
+                Text = "T? d?ng xoay chi?u b�n c? m?i khi d?i lu?t",
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 Location = new Point(32, 306),
                 AutoSize = true,
@@ -493,8 +494,8 @@ namespace ChessGame.App.Views
             {
                 Name = "lblPvpNote",
                 Text = isArcade
-                    ? "• Tới mốc 20, 40, 60, 80 nước: Trắng chọn thẻ trước, Đen chọn sau.\n• Sử dụng nút Ẩn/Hiện bộ thẻ trên bàn cờ để không lộ chiến thuật."
-                    : "• Hai người chơi thao tác trực tiếp trên cùng một màn hình.\n• Không tính điểm xếp hạng, thoải mái giao hữu.",
+                    ? "� T?i m?c 20, 40, 60, 80 nu?c: Tr?ng ch?n th? tru?c, �en ch?n sau.\n� S? d?ng n�t ?n/Hi?n b? th? tr�n b�n c? d? kh�ng l? chi?n thu?t."
+                    : "� Hai ngu?i choi thao t�c tr?c ti?p tr�n c�ng m?t m�n h�nh.\n� Kh�ng t�nh di?m x?p h?ng, tho?i m�i giao h?u.",
                 Font = new Font("Segoe UI", 9.5f),
                 Location = new Point(32, 344),
                 Size = new Size(640, 52),
@@ -518,7 +519,7 @@ namespace ChessGame.App.Views
             var btnStartLocalRoom = new Button
             {
                 Name = "btnStartLocalRoom",
-                Text = isArcade ? "▶ TẠO PHÒNG & VÀO TRẬN 1VS1" : "▶ BẮT ĐẦU TRẬN ĐẤU 1VS1",
+                Text = isArcade ? "? T?O PH�NG & V�O TR?N 1VS1" : "? B?T �?U TR?N �?U 1VS1",
                 Font = new Font("Segoe UI", 11f, FontStyle.Bold),
                 Height = 54,
                 FlatStyle = FlatStyle.Flat,
@@ -537,10 +538,10 @@ namespace ChessGame.App.Views
         private void UpdateRoomSummary()
         {
             if (lblRoomSummary == null) return;
-            string p1 = string.IsNullOrWhiteSpace(txtWhitePlayer?.Text) ? "Người chơi 1" : txtWhitePlayer.Text.Trim();
-            string p2 = string.IsNullOrWhiteSpace(txtBlackPlayer?.Text) ? "Người chơi 2" : txtBlackPlayer.Text.Trim();
-            string modeLabel = _isArcadeMode ? "52 Thẻ Bài" : "Cờ Tiêu Chuẩn";
-            lblRoomSummary.Text = $"{p1} (Trắng) vs {p2} (Đen) • {_selectedPvpTime} • {modeLabel}";
+            string p1 = string.IsNullOrWhiteSpace(txtWhitePlayer?.Text) ? "Ngu?i choi 1" : txtWhitePlayer.Text.Trim();
+            string p2 = string.IsNullOrWhiteSpace(txtBlackPlayer?.Text) ? "Ngu?i choi 2" : txtBlackPlayer.Text.Trim();
+            string modeLabel = _isArcadeMode ? "52 Th? B�i" : "C? Ti�u Chu?n";
+            lblRoomSummary.Text = $"{p1} (Tr?ng) vs {p2} (�en) � {_selectedPvpTime} � {modeLabel}";
         }
 
         private void StartArcadeQuickBotMatch()
@@ -573,8 +574,8 @@ namespace ChessGame.App.Views
         private void StartLocalPvPMatch()
         {
             var (mins, inc) = ParseTimeControl(_selectedPvpTime);
-            string p1 = string.IsNullOrWhiteSpace(txtWhitePlayer.Text) ? "Người chơi 1" : txtWhitePlayer.Text.Trim();
-            string p2 = string.IsNullOrWhiteSpace(txtBlackPlayer.Text) ? "Người chơi 2" : txtBlackPlayer.Text.Trim();
+            string p1 = string.IsNullOrWhiteSpace(txtWhitePlayer.Text) ? "Ngu?i choi 1" : txtWhitePlayer.Text.Trim();
+            string p2 = string.IsNullOrWhiteSpace(txtBlackPlayer.Text) ? "Ngu?i choi 2" : txtBlackPlayer.Text.Trim();
 
             var config = new MatchConfig
             {
@@ -603,9 +604,9 @@ namespace ChessGame.App.Views
 
         internal static PieceColor ResolvePlayerColor(string sideChoice)
         {
-            if (string.Equals(sideChoice, "Trắng", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(sideChoice, "Tr?ng", StringComparison.OrdinalIgnoreCase))
                 return PieceColor.White;
-            if (string.Equals(sideChoice, "Đen", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(sideChoice, "�en", StringComparison.OrdinalIgnoreCase))
                 return PieceColor.Black;
 
             return Random.Shared.Next(2) == 0 ? PieceColor.White : PieceColor.Black;

@@ -1,0 +1,18 @@
+CHESSAI - CAC FILE TONG HOP DA DUOC CHIA NHO
+Thu muc goc: C:\Users\Admin\source\repos\pnkhuong8a-source\ChessAI_Nhom80
+Tong so file nguon: 92
+So file tong hop: 9
+Muc tieu moi phan: toi da 100000 ky tu
+Luu y: Script khong cat ngang file nguon. Neu mot file nguon rieng le da vuot nguong, phan chua file do co the vuot muc tieu.
+Da bo qua: .git, .vs, bin, obj, packages, node_modules, TestResults va ChessAI_TongHop.
+
+DANH SACH CAC PHAN:
+ChessAI_Part_001.txt | 85968 ky tu | 23 file nguon
+ChessAI_Part_002.txt | 96445 ky tu | 7 file nguon
+ChessAI_Part_003.txt | 84889 ky tu | 5 file nguon
+ChessAI_Part_004.txt | 76531 ky tu | 4 file nguon
+ChessAI_Part_005.txt | 88488 ky tu | 6 file nguon
+ChessAI_Part_006.txt | 86313 ky tu | 6 file nguon
+ChessAI_Part_007.txt | 92213 ky tu | 6 file nguon
+ChessAI_Part_008.txt | 99735 ky tu | 7 file nguon
+ChessAI_Part_009.txt | 82550 ky tu | 28 file nguon

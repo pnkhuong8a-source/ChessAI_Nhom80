@@ -214,7 +214,7 @@ namespace ChessGame.App.Views
             _botColor = _humanColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
             _practiceLevel = _isPracticeMode ? Math.Clamp(_config.BotLevel, 1, 10) : 0;
 
-            var currentUser = LoginView.CurrentAccount;
+            var currentUser = UserSession.CurrentAccount;
             string accountName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName.Trim()
                 : (!string.IsNullOrWhiteSpace(currentUser?.Username) ? currentUser.Username.Trim() : "Người chơi 1");
