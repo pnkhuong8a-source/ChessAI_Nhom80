@@ -1,3 +1,4 @@
+using ChessGame.Core.Models;
 using ChessGame.Core.Helpers;
 using ChessGame.App.UI;
 using ChessGame.App.Services;
@@ -26,13 +27,6 @@ namespace ChessGame.App.Views
             public string PieceSymbol { get; init; } = "?";
             public Color AccentColor { get; init; } = Color.FromArgb(124, 98, 24);
             public bool IsExtreme { get; init; }
-        }
-
-        private sealed class LevelProgressRecord
-        {
-            public int Wins { get; set; }
-            public int TotalMatches { get; set; }
-            public int BestStars { get; set; }
         }
 
         private static readonly BotTierInfo[] BotTiers =
@@ -109,12 +103,6 @@ namespace ChessGame.App.Views
             }
         };
 
-        private static readonly object ProgressLock = new();
-        private static readonly string ProgressFilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ChessGameApp",
-            "practice_progress.json");
-
         private Panel pnlTopBar = null!;
         private Button btnBack = null!;
         private Label lblSubHeader = null!;
@@ -169,89 +157,9 @@ namespace ChessGame.App.Views
                 }
             };
         }
-
-        private static string GetAccountProgressKey()
-        {
-            string? username = UserSession.CurrentAccount?.Username;
-            return string.IsNullOrWhiteSpace(username) ? "guest" : username.Trim().ToLowerInvariant();
-        }
-
-        private static Dictionary<string, Dictionary<int, LevelProgressRecord>> LoadAllProgressStore()
-        {
-            try
-            {
-                if (!File.Exists(ProgressFilePath))
-                    return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
-
-                string json = File.ReadAllText(ProgressFilePath);
-                return JsonSerializer.Deserialize<Dictionary<string, Dictionary<int, LevelProgressRecord>>>(json)
-                       ?? new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
-            }
-        }
-
-        private static void SaveAllProgressStore(Dictionary<string, Dictionary<int, LevelProgressRecord>> store)
-        {
-            try
-            {
-                string? dir = Path.GetDirectoryName(ProgressFilePath);
-                if (!string.IsNullOrEmpty(dir))
-                    Directory.CreateDirectory(dir);
-
-                string json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(ProgressFilePath, json);
-            }
-            catch
-            {
-            }
-        }
-
         private static Dictionary<int, LevelProgressRecord> LoadCurrentUserProgress()
         {
-            lock (ProgressLock)
-            {
-                var store = LoadAllProgressStore();
-                string key = GetAccountProgressKey();
-                return store.TryGetValue(key, out var progress)
-                    ? progress
-                    : new Dictionary<int, LevelProgressRecord>();
-            }
-        }
-
-        public static void RecordPracticeMatchResult(int level, bool playerWon, int undoCount = 0)
-        {
-            if (level < 1 || level > 10) return;
-
-            lock (ProgressLock)
-            {
-                var store = LoadAllProgressStore();
-                string key = GetAccountProgressKey();
-                if (!store.TryGetValue(key, out var userMap))
-                {
-                    userMap = new Dictionary<int, LevelProgressRecord>();
-                    store[key] = userMap;
-                }
-
-                if (!userMap.TryGetValue(level, out var record))
-                {
-                    record = new LevelProgressRecord();
-                    userMap[level] = record;
-                }
-
-                record.TotalMatches++;
-                if (playerWon)
-                {
-                    record.Wins++;
-                    int earnedStars = undoCount <= 0 ? 3 : (undoCount <= 2 ? 2 : 1);
-                    if (earnedStars > record.BestStars)
-                        record.BestStars = earnedStars;
-                }
-
-                SaveAllProgressStore(store);
-            }
+            return AppServices.PracticeProgress.LoadUserProgress(UserSession.CurrentAccount?.Username);
         }
 
         protected override void OnHandleCreated(EventArgs e)

@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using ChessGame.Core.Models;
+
+namespace ChessGame.Data.Repositories
+{
+    public class JsonPracticeProgressRepository : IPracticeProgressRepository
+    {
+        private readonly object _lock = new();
+        private readonly string _progressFilePath;
+
+        public JsonPracticeProgressRepository(string? filePath = null)
+        {
+            _progressFilePath = filePath ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ChessGameApp",
+                "practice_progress.json");
+        }
+
+        private static string NormalizeKey(string? username)
+        {
+            return string.IsNullOrWhiteSpace(username) ? "guest" : username.Trim().ToLowerInvariant();
+        }
+
+        private Dictionary<string, Dictionary<int, LevelProgressRecord>> LoadAllStore()
+        {
+            try
+            {
+                if (!File.Exists(_progressFilePath))
+                    return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+
+                string json = File.ReadAllText(_progressFilePath);
+                return JsonSerializer.Deserialize<Dictionary<string, Dictionary<int, LevelProgressRecord>>>(json)
+                       ?? new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        private void SaveAllStore(Dictionary<string, Dictionary<int, LevelProgressRecord>> store)
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(_progressFilePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                string json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_progressFilePath, json);
+            }
+            catch
+            {
+            }
+        }
+
+        public Dictionary<int, LevelProgressRecord> LoadUserProgress(string? username)
+        {
+            lock (_lock)
+            {
+                var store = LoadAllStore();
+                string key = NormalizeKey(username);
+                return store.TryGetValue(key, out var progress)
+                    ? progress
+                    : new Dictionary<int, LevelProgressRecord>();
+            }
+        }
+
+        public void RecordResult(string? username, int level, bool playerWon, int undoCount = 0)
+        {
+            if (level < 1 || level > 10) return;
+
+            lock (_lock)
+            {
+                var store = LoadAllStore();
+                string key = NormalizeKey(username);
+                if (!store.TryGetValue(key, out var userMap))
+                {
+                    userMap = new Dictionary<int, LevelProgressRecord>();
+                    store[key] = userMap;
+                }
+
+                if (!userMap.TryGetValue(level, out var record))
+                {
+                    record = new LevelProgressRecord();
+                    userMap[level] = record;
+                }
+
+                record.TotalMatches++;
+                if (playerWon)
+                {
+                    record.Wins++;
+                    int earnedStars = undoCount <= 0 ? 3 : (undoCount <= 2 ? 2 : 1);
+                    if (earnedStars > record.BestStars)
+                        record.BestStars = earnedStars;
+                }
+
+                SaveAllStore(store);
+            }
+        }
+    }
+}

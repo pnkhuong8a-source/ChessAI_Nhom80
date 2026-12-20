@@ -108,19 +108,20 @@ namespace ChessGame.App.Services
 
         private static void SavePersistentRecords(MatchCompletionInput input, MatchResultSummary summary)
         {
+            var currentUser = UserSession.CurrentAccount;
+
             if (input.IsPracticeMode && input.PracticeLevel > 0)
             {
                 try
                 {
                     bool playerWon = !input.IsDraw && input.WinnerSide == input.HumanColor;
-                    BotSelectionView.RecordPracticeMatchResult(input.PracticeLevel, playerWon, input.UndoUsedCount);
+                    AppServices.PracticeProgress.RecordResult(currentUser?.Username, input.PracticeLevel, playerWon, input.UndoUsedCount);
                 }
                 catch
                 {
                 }
             }
 
-            var currentUser = UserSession.CurrentAccount;
             PieceColor accountSide = input.IsLocalPvP ? PieceColor.White : input.HumanColor;
 
             if (currentUser != null && input.IsLocalPvP)
@@ -164,13 +165,35 @@ namespace ChessGame.App.Services
 
             string opponentSub = $"Cầm {sideVn} • {totalMovesPlayed} nước";
 
-            ProfileView.RecordMatchResult(
-                modeTitle: shortModeTitle,
-                modeSub: shortModeSub,
-                opponentName: opponentName,
-                opponentSub: opponentSub,
-                outcome: outcomeCode
-            );
+            try
+            {
+                string username = !string.IsNullOrWhiteSpace(currentUser?.Username)
+                    ? currentUser.Username.Trim()
+                    : "guest";
+
+                var allMatches = AppServices.MatchHistory.RecordResult(
+                    username: username,
+                    modeTitle: shortModeTitle,
+                    modeSub: shortModeSub,
+                    opponentName: opponentName,
+                    opponentSub: opponentSub,
+                    outcome: outcomeCode
+                );
+
+                if (currentUser != null)
+                {
+                    var userMatches = allMatches
+                        .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    currentUser.Wins = userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
+                    currentUser.Losses = userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
+                    currentUser.Draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            catch
+            {
+            }
 
             if (currentUser != null)
             {
