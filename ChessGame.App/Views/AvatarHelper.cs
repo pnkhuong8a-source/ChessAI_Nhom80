@@ -1,3 +1,7 @@
+﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Models;
+using ChessGame.App.Navigation;
+using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
@@ -5,7 +9,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
-using ChessGame.Core.Models;
 
 namespace ChessGame.App.Views
 {
@@ -13,12 +16,12 @@ namespace ChessGame.App.Views
     {
         private static readonly (string Id, string Label, string Symbol)[] Presets =
         {
-            ("pawn",   "T?t",   "?"),
-            ("knight", "M�",    "?"),
-            ("bishop", "Tu?ng", "?"),
-            ("rook",   "Xe",    "?"),
-            ("queen",  "H?u",   "?"),
-            ("king",   "Vua",   "?")
+            ("pawn",   "Tốt",   "♟"),
+            ("knight", "Mã",    "♞"),
+            ("bishop", "Tượng", "♝"),
+            ("rook",   "Xe",    "♜"),
+            ("queen",  "Hậu",   "♛"),
+            ("king",   "Vua",   "♚")
         };
 
         private static readonly Dictionary<string, (DateTime WriteTime, Image Img)> _imageCache = new();
@@ -36,7 +39,7 @@ namespace ChessGame.App.Views
                 ? ColorTranslator.FromHtml("#2E2921")
                 : ColorTranslator.FromHtml("#EAE2D3");
 
-            // V�ng tr�n vi?n ngo�i v� n?n trong
+            // Vòng tròn viền ngoài và nền trong
             Rectangle outerRect = new Rectangle(bounds.X + 1, bounds.Y + 1, bounds.Width - 3, bounds.Height - 3);
             int inset = Math.Max(4, bounds.Width / 16);
             Rectangle innerRect = new Rectangle(
@@ -57,7 +60,7 @@ namespace ChessGame.App.Views
                 g.FillEllipse(innerFill, innerRect);
             }
 
-            // N?u l� ?nh ngu?i d�ng t?i l�n
+            // Nếu là ảnh người dùng tải lên
             if (avatarId.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
             {
                 string fileName = avatarId.Substring("custom:".Length);
@@ -79,7 +82,7 @@ namespace ChessGame.App.Views
                 }
             }
 
-            // V? bi?u tu?ng qu�n c? m?c d?nh
+            // Vẽ biểu tượng quân cờ mặc định
             string symbol = GetSymbol(avatarId);
             float fontSize = Math.Max(14f, innerRect.Width * 0.48f);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -117,7 +120,7 @@ namespace ChessGame.App.Views
                 if (p.Id.Equals(avatarId, StringComparison.OrdinalIgnoreCase))
                     return p.Symbol;
             }
-            return "?";
+            return "♞";
         }
 
         private static Image? LoadCustomAvatar(string fileName)
@@ -193,7 +196,7 @@ namespace ChessGame.App.Views
             {
                 var lblTitle = new Label
                 {
-                    Text = "CH?N AVATAR K? TH?",
+                    Text = "CHỌN AVATAR KỲ THỦ",
                     Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                     ForeColor = _titleColor,
                     Location = new Point(30, 26),
@@ -202,7 +205,7 @@ namespace ChessGame.App.Views
                 };
                 this.Controls.Add(lblTitle);
 
-                // V�ng tr�n xem tru?c Avatar hi?n t?i
+                // Vòng tròn xem trước Avatar hiện tại
                 _pnlPreview = new Panel
                 {
                     Size = new Size(116, 116),
@@ -216,7 +219,7 @@ namespace ChessGame.App.Views
                 };
                 this.Controls.Add(_pnlPreview);
 
-                // Lu?i 6 qu�n c? m?c d?nh (3 c?t x 2 h�ng)
+                // Lưới 6 quân cờ mặc định (3 cột x 2 hàng)
                 int startX = 48;
                 int startY = 206;
                 int cellW = 166;
@@ -270,10 +273,10 @@ namespace ChessGame.App.Views
                     this.Controls.Add(pnlItem);
                 }
 
-                // N�t t?i ?nh c� nh�n t? m�y
+                // Nút tải ảnh cá nhân từ máy
                 var btnUpload = new Button
                 {
-                    Text = "??  T?i ?nh t? m�y t�nh...",
+                    Text = "📁  Tải ảnh từ máy tính...",
                     Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
                     ForeColor = _titleColor,
                     BackColor = _cardColor,
@@ -287,10 +290,10 @@ namespace ChessGame.App.Views
                 btnUpload.Click += BtnUpload_Click;
                 this.Controls.Add(btnUpload);
 
-                // N�t H?y v� Luu Avatar
+                // Nút Hủy và Lưu Avatar
                 var btnCancel = new Button
                 {
-                    Text = "H?Y",
+                    Text = "HỦY",
                     Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
                     ForeColor = _mutedColor,
                     BackColor = _cardColor,
@@ -306,7 +309,7 @@ namespace ChessGame.App.Views
 
                 var btnSave = new Button
                 {
-                    Text = "LUU AVATAR  ?",
+                    Text = "LƯU AVATAR  ✓",
                     Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                     ForeColor = Color.White,
                     BackColor = _isDark ? ThemeManager.Primary : ColorTranslator.FromHtml("#7C5E08"),
@@ -328,8 +331,8 @@ namespace ChessGame.App.Views
             {
                 using var ofd = new OpenFileDialog
                 {
-                    Title = "Ch?n ?nh d?i di?n k? th?",
-                    Filter = "T?p h�nh ?nh (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+                    Title = "Chọn ảnh đại diện kỳ thủ",
+                    Filter = "Tệp hình ảnh (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
                 };
 
                 if (ofd.ShowDialog(this) != DialogResult.OK) return;
@@ -352,8 +355,8 @@ namespace ChessGame.App.Views
                 catch (Exception ex)
                 {
                     ChessMessageBox.Show(this,
-                        $"Kh�ng th? t?i ?nh l�n: {ex.Message}",
-                        "L?i t?i ?nh",
+                        $"Không thể tải ảnh lên: {ex.Message}",
+                        "Lỗi tải ảnh",
                         ChessMsgType.Error);
                 }
             }

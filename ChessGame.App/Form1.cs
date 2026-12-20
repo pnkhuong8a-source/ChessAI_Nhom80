@@ -1,11 +1,13 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using ChessGame.App.Navigation;
 using ChessGame.App.Views;
+using ChessGame.Core.Arcade;
 
 namespace ChessGame.App
 {
-    public partial class Form1 : Form
+    public partial class Form1 : Form, INavigator
     {
         public Form1()
         {
@@ -22,10 +24,18 @@ namespace ChessGame.App
             btnToggleTheme.Visible = false;
 
             this.WindowState = FormWindowState.Maximized;
-            NavigateTo(new LoginView());
+            ShowLogin();
         }
 
-        public void NavigateTo(UserControl nextView)
+        public void ShowLogin(string? prefillUsername = null) => NavigateTo(new LoginView(prefillUsername));
+        public void ShowRegister() => NavigateTo(new RegisterView());
+        public void ShowLobby() => NavigateTo(new LobbyView());
+        public void ShowProfile() => NavigateTo(new ProfileView());
+        public void ShowBotSelection() => NavigateTo(new BotSelectionView());
+        public void ShowCasualRoom(bool isArcadeMode = false) => NavigateTo(new CasualRoomView(isArcadeMode));
+        public void ShowGame(MatchConfig config) => NavigateTo(new GameView(config));
+
+        private void NavigateTo(UserControl nextView)
         {
             if (nextView.IsDisposed)
             {

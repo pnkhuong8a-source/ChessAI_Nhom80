@@ -1,4 +1,6 @@
-﻿using ChessGame.App.Navigation;
+﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Models;
+using ChessGame.App.Navigation;
 using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
@@ -49,7 +51,7 @@ namespace ChessGame.App.Views
 
         private void BuildRegisterUI()
         {
-            // Th? modal dang k� trung t�m (1060x940 d?ng b? v?i LoginView)
+            // Thẻ modal đăng ký trung tâm (1060x940 đồng bộ với LoginView)
             pnlCard = new Panel
             {
                 Size = new Size(1060, 940),
@@ -58,7 +60,7 @@ namespace ChessGame.App.Views
             SetRoundedRegion(pnlCard, 32);
             this.Controls.Add(pnlCard);
 
-            // Logo tr�n 172x172
+            // Logo tròn 172x172
             var pnlLogoCircle = new Panel
             {
                 Size = new Size(172, 172),
@@ -80,15 +82,15 @@ namespace ChessGame.App.Views
                     using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     using var brush = new SolidBrush(ThemeManager.Primary);
                     using var font = new Font("Segoe UI Symbol", 58f, FontStyle.Bold);
-                    e.Graphics.DrawString("?", font, brush, new RectangleF(0, 0, 172, 172), sf);
+                    e.Graphics.DrawString("♞", font, brush, new RectangleF(0, 0, 172, 172), sf);
                 }
             };
             pnlCard.Controls.Add(pnlLogoCircle);
 
-            // Ti�u d? �ANG K� T�I KHO?N
+            // Tiêu đề ĐĂNG KÝ TÀI KHOẢN
             var lblBrand = new Label
             {
-                Text = "�ANG K� T�I KHO?N",
+                Text = "ĐĂNG KÝ TÀI KHOẢN",
                 Font = new Font("Segoe UI", 33f, FontStyle.Bold),
                 Location = new Point(50, 206),
                 Size = new Size(960, 78),
@@ -98,10 +100,10 @@ namespace ChessGame.App.Views
             };
             pnlCard.Controls.Add(lblBrand);
 
-            // 1. T�n k? th?
+            // 1. Tên kỳ thủ
             var lblFullName = new Label
             {
-                Text = "T�N K? TH? (H? V� T�N)",
+                Text = "TÊN KỲ THỦ (HỌ VÀ TÊN)",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(90, 298),
                 AutoSize = true,
@@ -114,14 +116,14 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 17.5f),
                 Location = new Point(90, 330),
                 Size = new Size(880, 50),
-                PlaceholderText = "V� d?: Nguy?n Van A..."
+                PlaceholderText = "Ví dụ: Nguyễn Văn A..."
             };
             pnlCard.Controls.Add(txtFullName);
 
-            // 2. T�n t�i kho?n
+            // 2. Tên tài khoản
             var lblUser = new Label
             {
-                Text = "T�N T�I KHO?N",
+                Text = "TÊN TÀI KHOẢN",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(90, 398),
                 AutoSize = true,
@@ -134,14 +136,14 @@ namespace ChessGame.App.Views
                 Font = new Font("Segoe UI", 17.5f),
                 Location = new Point(90, 430),
                 Size = new Size(880, 50),
-                PlaceholderText = "T�n d�ng d? dang nh?p..."
+                PlaceholderText = "Tên dùng để đăng nhập..."
             };
             pnlCard.Controls.Add(txtUsername);
 
-            // 3. M?t kh?u + N�t Hi?n/?n
+            // 3. Mật khẩu + Nút Hiện/Ẩn
             var lblPass = new Label
             {
-                Text = "M?T KH?U",
+                Text = "MẬT KHẨU",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(90, 498),
                 AutoSize = true,
@@ -155,13 +157,13 @@ namespace ChessGame.App.Views
                 Location = new Point(90, 530),
                 Size = new Size(752, 50),
                 UseSystemPasswordChar = true,
-                PlaceholderText = "T?i thi?u 4 k� t?..."
+                PlaceholderText = "Tối thiểu 4 ký tự..."
             };
             pnlCard.Controls.Add(txtPassword);
 
             btnTogglePwd = new Button
             {
-                Text = "Hi?n",
+                Text = "Hiện",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(854, 530),
                 Size = new Size(116, 48),
@@ -173,14 +175,14 @@ namespace ChessGame.App.Views
             btnTogglePwd.Click += (s, e) =>
             {
                 txtPassword.UseSystemPasswordChar = !txtPassword.UseSystemPasswordChar;
-                btnTogglePwd.Text = txtPassword.UseSystemPasswordChar ? "Hi?n" : "?n";
+                btnTogglePwd.Text = txtPassword.UseSystemPasswordChar ? "Hiện" : "Ẩn";
             };
             pnlCard.Controls.Add(btnTogglePwd);
 
-            // 4. Qu?c t?ch
+            // 4. Quốc tịch
             var lblNationality = new Label
             {
-                Text = "QU?C T?CH",
+                Text = "QUỐC TỊCH",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 Location = new Point(90, 598),
                 AutoSize = true,
@@ -213,19 +215,19 @@ namespace ChessGame.App.Views
             };
             cboNationality.Items.AddRange(new object[]
             {
-                "Vi?t Nam",
-                "Nh?t B?n",
-                "H�n Qu?c",
-                "Hoa K?",
+                "Việt Nam",
+                "Nhật Bản",
+                "Hàn Quốc",
+                "Hoa Kỳ",
                 "Anh",
-                "Ph�p",
-                "�?c",
-                "Trung Qu?c",
-                "?n �?",
+                "Pháp",
+                "Đức",
+                "Trung Quốc",
+                "Ấn Độ",
                 "Nga",
                 "Singapore",
-                "Th�i Lan",
-                "Qu?c t? (Kh�c)"
+                "Thái Lan",
+                "Quốc tế (Khác)"
             });
             cboNationality.SelectedIndex = 0;
             cboNationality.DrawItem += CboNationality_DrawItem;
@@ -236,10 +238,10 @@ namespace ChessGame.App.Views
             txtUsername.ForeColorChanged += (s, e) => SyncNationalityTheme();
             SyncNationalityTheme();
 
-            // N�t Ho�n t?t dang k�
+            // Nút Hoàn tất đăng ký
             var btnSubmit = new Button
             {
-                Text = "HO�N T?T �ANG K�  ?",
+                Text = "HOÀN TẤT ĐĂNG KÝ  ✓",
                 Font = new Font("Segoe UI", 16.5f, FontStyle.Bold),
                 Location = new Point(90, 712),
                 Size = new Size(880, 74),
@@ -249,10 +251,10 @@ namespace ChessGame.App.Views
             btnSubmit.Click += BtnSubmit_Click;
             pnlCard.Controls.Add(btnSubmit);
 
-            // N�t Quay l?i �ang nh?p
+            // Nút Quay lại Đăng nhập
             var btnBackLogin = new Button
             {
-                Text = "�� c� t�i kho?n? Quay l?i �ANG NH?P",
+                Text = "Đã có tài khoản? Quay lại ĐĂNG NHẬP",
                 Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
                 Location = new Point(90, 806),
                 Size = new Size(880, 64),
@@ -318,13 +320,13 @@ namespace ChessGame.App.Views
             string fullName = txtFullName.Text.Trim();
             string username = txtUsername.Text.Trim();
             string password = txtPassword.Text;
-            string nationality = cboNationality.SelectedItem?.ToString() ?? "Vi?t Nam";
+            string nationality = cboNationality.SelectedItem?.ToString() ?? "Việt Nam";
 
             if (string.IsNullOrWhiteSpace(fullName))
             {
                 ChessMessageBox.Show(this,
-                    "Vui l�ng nh?p T�n (H? v� t�n) c?a b?n!",
-                    "Thi?u th�ng tin",
+                    "Vui lòng nhập Tên (Họ và tên) của bạn!",
+                    "Thiếu thông tin",
                     ChessMsgType.Warning);
                 txtFullName.Focus();
                 return;
@@ -333,8 +335,8 @@ namespace ChessGame.App.Views
             if (string.IsNullOrWhiteSpace(username))
             {
                 ChessMessageBox.Show(this,
-                    "Vui l�ng nh?p T�n t�i kho?n mu?n t?o!",
-                    "Thi?u th�ng tin",
+                    "Vui lòng nhập Tên tài khoản muốn tạo!",
+                    "Thiếu thông tin",
                     ChessMsgType.Warning);
                 txtUsername.Focus();
                 return;
@@ -343,8 +345,8 @@ namespace ChessGame.App.Views
             if (username.Contains(' '))
             {
                 ChessMessageBox.Show(this,
-                    "T�n t�i kho?n kh�ng du?c ch?a d?u c�ch!",
-                    "T�n t�i kho?n kh�ng h?p l?",
+                    "Tên tài khoản không được chứa dấu cách!",
+                    "Tên tài khoản không hợp lệ",
                     ChessMsgType.Warning);
                 txtUsername.Focus();
                 return;
@@ -353,8 +355,8 @@ namespace ChessGame.App.Views
             if (string.IsNullOrWhiteSpace(password))
             {
                 ChessMessageBox.Show(this,
-                    "Vui l�ng nh?p M?t kh?u!",
-                    "Thi?u th�ng tin",
+                    "Vui lòng nhập Mật khẩu!",
+                    "Thiếu thông tin",
                     ChessMsgType.Warning);
                 txtPassword.Focus();
                 return;
@@ -363,8 +365,8 @@ namespace ChessGame.App.Views
             if (password.Length < 4)
             {
                 ChessMessageBox.Show(this,
-                    "M?t kh?u ph?i c� �t nh?t 4 k� t?!",
-                    "M?t kh?u qu� ng?n",
+                    "Mật khẩu phải có ít nhất 4 ký tự!",
+                    "Mật khẩu quá ngắn",
                     ChessMsgType.Warning);
                 txtPassword.Focus();
                 return;
@@ -373,12 +375,12 @@ namespace ChessGame.App.Views
             var (success, message) = AppServices.Accounts.Register(fullName, username, password, nationality);
             if (!success)
             {
-                ChessMessageBox.Show(this, message, "Kh�ng th? dang k�", ChessMsgType.Warning);
+                ChessMessageBox.Show(this, message, "Không thể đăng ký", ChessMsgType.Warning);
                 txtUsername.Focus();
                 return;
             }
 
-            ChessMessageBox.Show(this, message, "�ang k� th�nh c�ng", ChessMsgType.Success);
+            ChessMessageBox.Show(this, message, "Đăng ký thành công", ChessMsgType.Success);
             GoToLogin(username);
         }
 
