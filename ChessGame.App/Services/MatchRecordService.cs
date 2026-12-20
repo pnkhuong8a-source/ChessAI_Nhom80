@@ -1,5 +1,4 @@
-﻿using ChessGame.App.Views;
-using ChessGame.Core.AI;
+﻿using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Models;
@@ -62,8 +61,10 @@ namespace ChessGame.App.Services
             int rightScore = (rightSide == PieceColor.White ? input.CapturedByWhite : input.CapturedByBlack)
                 .Sum(BoardAnalyzer.GetPiecePoint);
 
-            string leftAcc = $"{Math.Clamp(72 + Math.Max(0, leftScore - rightScore) * 2 + (outcome == MatchResultType.Victory ? 8 : 0), 65, 97)}.{Random.Shared.Next(1, 9)}%";
-            string rightAcc = $"{Math.Clamp(72 + Math.Max(0, rightScore - leftScore) * 2 + (outcome == MatchResultType.Defeat ? 8 : 0), 65, 97)}.{Random.Shared.Next(1, 9)}%";
+            double leftAccValue = Math.Clamp(72.0 + Math.Max(0, leftScore - rightScore) * 2.0 + (outcome == MatchResultType.Victory ? 8.0 : 0.0), 65.0, 97.0);
+            double rightAccValue = Math.Clamp(72.0 + Math.Max(0, rightScore - leftScore) * 2.0 + (outcome == MatchResultType.Defeat ? 8.0 : 0.0), 65.0, 97.0);
+            string leftAcc = $"{leftAccValue:0.0}%";
+            string rightAcc = $"{rightAccValue:0.0}%";
 
             string remainingTimeText = input.IsUnlimitedTime
                 ? "Không giới hạn"

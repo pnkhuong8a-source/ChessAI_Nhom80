@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json;
 using ChessGame.Core.Models;
 
@@ -9,6 +10,11 @@ namespace ChessGame.Data.Repositories
 {
     public class JsonAccountRepository : IAccountRepository
     {
+        private const string HashPrefix = "pbkdf2$";
+        private const int SaltSize = 16;
+        private const int KeySize = 32;
+        private const int Iterations = 100_000;
+
         private readonly string _accountsFile;
         private readonly string _rememberFile;
 
@@ -17,6 +23,56 @@ namespace ChessGame.Data.Repositories
             string root = baseDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
             _accountsFile = Path.Combine(root, "accounts.json");
             _rememberFile = Path.Combine(root, "remember_login.json");
+        }
+
+        private static string HashPassword(string password)
+        {
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
+                password,
+                salt,
+                Iterations,
+                HashAlgorithmName.SHA256,
+                KeySize);
+
+            return $"{HashPrefix}{Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        }
+
+        private static bool VerifyPassword(string inputPassword, string storedValue, out bool needsUpgrade)
+        {
+            needsUpgrade = false;
+
+            if (string.IsNullOrEmpty(storedValue))
+                return false;
+
+            if (!storedValue.StartsWith(HashPrefix, StringComparison.Ordinal))
+            {
+                bool legacyMatch = string.Equals(storedValue, inputPassword, StringComparison.Ordinal);
+                needsUpgrade = legacyMatch;
+                return legacyMatch;
+            }
+
+            string[] parts = storedValue.Split('$');
+            if (parts.Length != 3)
+                return false;
+
+            try
+            {
+                byte[] salt = Convert.FromBase64String(parts[1]);
+                byte[] expectedHash = Convert.FromBase64String(parts[2]);
+                byte[] actualHash = Rfc2898DeriveBytes.Pbkdf2(
+                    inputPassword,
+                    salt,
+                    Iterations,
+                    HashAlgorithmName.SHA256,
+                    expectedHash.Length);
+
+                return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private List<UserAccountRecord> LoadAll()
@@ -78,7 +134,7 @@ namespace ChessGame.Data.Repositories
             {
                 FullName = fullName,
                 Username = username,
-                Password = password,
+                Password = HashPassword(password),
                 Nationality = nationality,
                 AvatarId = "knight",
                 MatchHistory = new List<MatchHistoryRecord>()
@@ -98,10 +154,16 @@ namespace ChessGame.Data.Repositories
                     "Tài khoản chưa tồn tại! Bạn chưa đăng ký, vui lòng bấm ĐĂNG KÝ TÀI KHOẢN trước.", null);
             }
 
-            if (user.Password != password)
+            if (!VerifyPassword(password, user.Password, out bool needsUpgrade))
             {
                 return (AuthStatus.WrongPassword,
                     "Nhập sai mật khẩu! Vui lòng kiểm tra lại.", null);
+            }
+
+            if (needsUpgrade)
+            {
+                user.Password = HashPassword(password);
+                SaveAll(accounts);
             }
 
             user.MatchHistory ??= new List<MatchHistoryRecord>();

@@ -14,7 +14,6 @@ namespace ChessGame.Core.Entities.Pieces
         public override ChessPiece Clone() => new Bishop(Color, CurrentPosition)
         {
             HasMoved = HasMoved,
-            Buffs = Buffs.Clone()
         };
     }
 }

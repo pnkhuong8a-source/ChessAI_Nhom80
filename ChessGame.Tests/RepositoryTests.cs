@@ -37,6 +37,20 @@ namespace ChessGame.Tests
         }
 
         [Fact]
+        public void AccountRepository_StoresHashedPassword_NotPlaintext()
+        {
+            var repo = new JsonAccountRepository(_tempDir);
+            repo.Register("Hash Test", "hashuser", "MySecret!99", "Việt Nam");
+
+            string rawJson = File.ReadAllText(Path.Combine(_tempDir, "accounts.json"));
+            Assert.DoesNotContain("MySecret!99", rawJson);
+            Assert.Contains("pbkdf2$", rawJson);
+
+            var auth = repo.Authenticate("hashuser", "MySecret!99");
+            Assert.Equal(AuthStatus.Success, auth.Status);
+        }
+
+        [Fact]
         public void AccountRepository_DuplicateUsername_Fails()
         {
             var repo = new JsonAccountRepository(_tempDir);

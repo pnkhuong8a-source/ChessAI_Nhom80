@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -9,6 +10,8 @@ namespace ChessGame.App
     {
         private static readonly string SoundsFolder =
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Sounds");
+
+        private static readonly List<GCHandle> _pinnedHandles = new();
 
         private static readonly IntPtr _movePtr = LoadWavToPinnedMemory("move.wav");
         private static readonly IntPtr _capturePtr = LoadWavToPinnedMemory("capture.wav");
@@ -22,10 +25,25 @@ namespace ChessGame.App
         [DllImport("winmm.dll", SetLastError = true)]
         private static extern bool PlaySound(IntPtr pszSound, IntPtr hmod, uint fdwSound);
 
+        static AudioManager()
+        {
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => ReleaseAll();
+        }
+
         public static bool IsMuted { get; set; } = false;
 
-        // Giữ lại hàm này để tương thích nếu nơi khác đang gọi
+        // Giữ lại hàm này để kích hoạt nạp âm thanh sớm từ Program.cs / GameView.cs
         public static void PreloadAll() { }
+
+        private static void ReleaseAll()
+        {
+            foreach (var handle in _pinnedHandles)
+            {
+                if (handle.IsAllocated)
+                    handle.Free();
+            }
+            _pinnedHandles.Clear();
+        }
 
         private static IntPtr LoadWavToPinnedMemory(string fileName)
         {
@@ -39,6 +57,7 @@ namespace ChessGame.App
 
                 // Ghim vùng nhớ cố định trong RAM để phát tức thì không qua ổ cứng
                 GCHandle handle = GCHandle.Alloc(trimmedBytes, GCHandleType.Pinned);
+                _pinnedHandles.Add(handle);
                 return handle.AddrOfPinnedObject();
             }
             catch

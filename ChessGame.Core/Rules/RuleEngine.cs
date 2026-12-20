@@ -1,5 +1,4 @@
-﻿using ChessGame.Core.Arcade;
-using ChessGame.Core.Commands;
+﻿using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
@@ -8,7 +7,7 @@ namespace ChessGame.Core.Rules
     public static class RuleEngine
     {
         private static readonly (int dr, int dc)[] KnightJumps =
-    { (-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1) };
+        { (-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1) };
         private static readonly (int dr, int dc)[] StraightDirs = { (-1, 0), (1, 0), (0, -1), (0, 1) };
         private static readonly (int dr, int dc)[] DiagonalDirs = { (-1, -1), (-1, 1), (1, -1), (1, 1) };
 
@@ -72,12 +71,6 @@ namespace ChessGame.Core.Rules
         }
 
         public static List<MoveCommand> GetValidMovesForColor(BoardState board, PieceColor color)
-            => GetValidMovesForColor(board, color, null);
-
-        public static List<MoveCommand> GetValidMovesForColor(
-            BoardState board,
-            PieceColor color,
-            ArcadeMatchManager? arcadeManager)
         {
             var validMoves = new List<MoveCommand>();
             PieceColor enemyColor = (color == PieceColor.White) ? PieceColor.Black : PieceColor.White;
@@ -129,8 +122,7 @@ namespace ChessGame.Core.Rules
                     piece.CurrentPosition.Row == homeRow &&
                     piece.CurrentPosition.Col == 4 &&
                     !IsKingInCheck(board, color))
-               
-                    {
+                {
                     int row = piece.CurrentPosition.Row;
                     // Nhập thành gần (cánh Vua: cột 4 -> 6, Xe ở cột 7)
                     var kingRook = board.GetPieceAt(new Position(row, 7));
@@ -156,51 +148,7 @@ namespace ChessGame.Core.Rules
                     }
                 }
 
-                // Chế độ thường / Rank -> giữ nguyên danh sách nước đi chuẩn
-                if (arcadeManager == null)
-                {
-                    validMoves.AddRange(pieceBaseMoves);
-                    continue;
-                }
-
-                // Chế độ Giải trí -> lọc theo hiệu ứng thẻ & bổ sung các bước di chuyển đặc biệt
-                var baseTargets = pieceBaseMoves
-                    .Select(m => m.To)
-                    .Distinct()
-                    .ToList();
-
-                var arcadeTargets = ArcadeRulesEngine.GetArcadeLegalMoves(
-                    board,
-                    piece,
-                    baseTargets,
-                    arcadeManager,
-                    ArcadeMoveProcessor.IsExecutingSubMove);
-
-                foreach (var dest in arcadeTargets)
-                {
-                    var matchingBaseCmds = pieceBaseMoves
-                        .Where(m => m.To.Row == dest.Row && m.To.Col == dest.Col)
-                        .ToList();
-
-                    if (matchingBaseCmds.Count > 0)
-                    {
-                        validMoves.AddRange(matchingBaseCmds);
-                    }
-                    else
-                    {
-                        // Nước đi mới được mở khóa từ thẻ buff (Lách Chéo, Mã Nhảy Xa, Tượng Xuyên Thấu, Hậu Tàng Hình...)
-                        if (piece.Type == PieceType.Pawn && (dest.Row == 0 || dest.Row == 7))
-                        {
-                            PieceType[] promoOptions = { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight };
-                            foreach (var promo in promoOptions)
-                                validMoves.Add(new MoveCommand(piece.CurrentPosition, dest, piece, promo));
-                        }
-                        else
-                        {
-                            validMoves.Add(new MoveCommand(piece.CurrentPosition, dest, piece));
-                        }
-                    }
-                }
+                validMoves.AddRange(pieceBaseMoves);
             }
 
             return validMoves;
@@ -232,15 +180,9 @@ namespace ChessGame.Core.Rules
         }
 
         public static GameStatus EvaluateGameStatus(BoardState board, PieceColor turnColor)
-            => EvaluateGameStatus(board, turnColor, null);
-
-        public static GameStatus EvaluateGameStatus(
-            BoardState board,
-            PieceColor turnColor,
-            ArcadeMatchManager? arcadeManager)
         {
             bool inCheck = IsKingInCheck(board, turnColor);
-            var validMoves = GetValidMovesForColor(board, turnColor, arcadeManager);
+            var validMoves = GetValidMovesForColor(board, turnColor);
 
             if (validMoves.Count == 0)
                 return inCheck ? GameStatus.Checkmate : GameStatus.Stalemate;

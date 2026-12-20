@@ -43,7 +43,6 @@ namespace ChessGame.Core.Entities.Pieces
         public override ChessPiece Clone() => new Pawn(Color, CurrentPosition)
         {
             HasMoved = HasMoved,
-            Buffs = Buffs.Clone()
         };
     }
 }

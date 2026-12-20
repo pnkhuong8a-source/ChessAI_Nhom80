@@ -15,7 +15,6 @@ namespace ChessGame.Core.Entities.Pieces
         public override ChessPiece Clone() => new Queen(Color, CurrentPosition)
         {
             HasMoved = HasMoved,
-            Buffs = Buffs.Clone()
         };
     }
 }
