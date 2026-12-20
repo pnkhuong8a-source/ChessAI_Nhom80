@@ -1,3 +1,4 @@
+ï»¿using ChessGame.App.Navigation;
 using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
@@ -121,7 +122,7 @@ namespace ChessGame.App.Views
         {
             this.SuspendLayout();
 
-            // 1. THANH BÊN TRÁI (Sidebar 250px)
+            // 1. THANH Bï¿½N TRï¿½I (Sidebar 250px)
             pnlSidebar = new Panel
             {
                 Width = 250,
@@ -181,30 +182,30 @@ namespace ChessGame.App.Views
             };
             pnlSidebar.Controls.Add(lblSideSub);
 
-            // Menu di?u hu?ng bên trái
-            AddNavButton(pnlSidebar, "?  S?nh Chính", 90, isActive: true, () => { });
-            AddNavButton(pnlSidebar, "?  Ð?u Luy?n", 140, isActive: false, () =>
+            // Menu di?u hu?ng bï¿½n trï¿½i
+            AddNavButton(pnlSidebar, "?  S?nh Chï¿½nh", 90, isActive: true, () => { });
+            AddNavButton(pnlSidebar, "?  ï¿½?u Luy?n", 140, isActive: false, () =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new BotSelectionView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowBotSelection();
             });
-            AddNavButton(pnlSidebar, "?  Ð?u Thu?ng", 190, isActive: false, () =>
+            AddNavButton(pnlSidebar, "?  ï¿½?u Thu?ng", 190, isActive: false, () =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new CasualRoomView(isArcadeMode: false));
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowCasualRoom(isArcadeMode: false);
             });
-            AddNavButton(pnlSidebar, "?  Ð?u Gi?i Trí", 240, isActive: false, () =>
+            AddNavButton(pnlSidebar, "?  ï¿½?u Gi?i Trï¿½", 240, isActive: false, () =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new CasualRoomView(isArcadeMode: true));
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowCasualRoom(isArcadeMode: true);
             });
             AddNavButton(pnlSidebar, "??  H? So K? Th?", 290, isActive: false, () =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new ProfileView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowProfile();
             });
 
-            // 2. VÙNG N?I DUNG CHÍNH BÊN PH?I
+            // 2. Vï¿½NG N?I DUNG CHï¿½NH Bï¿½N PH?I
             pnlContentArea = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -214,7 +215,7 @@ namespace ChessGame.App.Views
             this.Controls.Add(pnlContentArea);
             pnlContentArea.BringToFront();
 
-            // 2a. Banner thông tin ngu?i choi phía trên
+            // 2a. Banner thï¿½ng tin ngu?i choi phï¿½a trï¿½n
             var currentUser = UserSession.CurrentAccount;
             string fullName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName
@@ -270,8 +271,8 @@ namespace ChessGame.App.Views
             };
             pnlAvatar.Click += (s, e) =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new ProfileView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowProfile();
             };
             pnlPlayerBanner.Controls.Add(pnlAvatar);
 
@@ -312,7 +313,7 @@ namespace ChessGame.App.Views
 
             btnLogout = new Button
             {
-                Text = "Ðang xu?t",
+                Text = "ï¿½ang xu?t",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Size = new Size(130, 44),
                 UseCompatibleTextRendering = true,
@@ -322,12 +323,12 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnLogout, 12);
             btnLogout.Click += (s, e) =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new LoginView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowLogin();
             };
             pnlPlayerBanner.Controls.Add(btnLogout);
 
-            // 2b. Lu?i 3 Th? Ch? Ð? Choi (Ð?u Luy?n - Ð?u Thu?ng - Ð?u Gi?i Trí)
+            // 2b. Lu?i 3 Th? Ch? ï¿½? Choi (ï¿½?u Luy?n - ï¿½?u Thu?ng - ï¿½?u Gi?i Trï¿½)
             pnlCardsGrid = new Panel
             {
                 Height = 720,
@@ -417,37 +418,37 @@ namespace ChessGame.App.Views
 
             var card0 = CreateModeCard(
                 index: 0, x: 0, width: cardW, height: cardHeight,
-                tagBadge: "C? TIÊU CHU?N V?I 10 C?P Ð?", iconSymbol: "?", title: "Ð?U LUY?N",
-                subtitle: "Luy?n t?p d?nh cao cùng AI",
-                btnText: "Ch?n C?p Ð? ?",
+                tagBadge: "C? TIï¿½U CHU?N V?I 10 C?P ï¿½?", iconSymbol: "?", title: "ï¿½?U LUY?N",
+                subtitle: "Luy?n t?p d?nh cao cï¿½ng AI",
+                btnText: "Ch?n C?p ï¿½? ?",
                 onClick: () =>
                 {
-                    if (this.FindForm() is Form1 mainForm)
-                        mainForm.NavigateTo(new BotSelectionView());
+                    if (this.FindForm() is INavigator nav)
+                        nav.ShowBotSelection();
                 }
             );
 
             var card1 = CreateModeCard(
                 index: 1, x: cardW + gap, width: cardW, height: cardHeight,
-                tagBadge: "K? PHÙNG Ð?CH TH?", iconSymbol: "?", title: "Ð?U THU?NG",
-                subtitle: "So tài c? vua c? di?n 2 ngu?i",
-                btnText: "Vào Tr?n ?",
+                tagBadge: "K? PHï¿½NG ï¿½?CH TH?", iconSymbol: "?", title: "ï¿½?U THU?NG",
+                subtitle: "So tï¿½i c? vua c? di?n 2 ngu?i",
+                btnText: "Vï¿½o Tr?n ?",
                 onClick: () =>
                 {
-                    if (this.FindForm() is Form1 mainForm)
-                        mainForm.NavigateTo(new CasualRoomView(isArcadeMode: false));
+                    if (this.FindForm() is INavigator nav)
+                        nav.ShowCasualRoom(isArcadeMode: false);
                 }
             );
 
             var card2 = CreateModeCard(
                 index: 2, x: (cardW + gap) * 2, width: cardW, height: cardHeight,
-                tagBadge: "52 TH? CHI?N THU?T", iconSymbol: "?", title: "Ð?U GI?I TRÍ",
-                subtitle: "Bi?n hóa khôn lu?ng v?i 52 th? bài",
-                btnText: "Vào S?nh Gi?i Trí ?",
+                tagBadge: "52 TH? CHI?N THU?T", iconSymbol: "?", title: "ï¿½?U GI?I TRï¿½",
+                subtitle: "Bi?n hï¿½a khï¿½n lu?ng v?i 52 th? bï¿½i",
+                btnText: "Vï¿½o S?nh Gi?i Trï¿½ ?",
                 onClick: () =>
                 {
-                    if (this.FindForm() is Form1 mainForm)
-                        mainForm.NavigateTo(new CasualRoomView(isArcadeMode: true));
+                    if (this.FindForm() is INavigator nav)
+                        nav.ShowCasualRoom(isArcadeMode: true);
                 }
             );
 

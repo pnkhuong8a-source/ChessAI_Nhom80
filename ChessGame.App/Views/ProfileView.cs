@@ -1,4 +1,5 @@
-﻿using ChessGame.Core.Models;
+﻿using ChessGame.App.Navigation;
+using ChessGame.Core.Models;
 using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
@@ -198,8 +199,8 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnBack, 10);
             btnBack.Click += (s, e) =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new LobbyView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowLobby();
             };
             pnlTopBar.Controls.Add(btnBack);
 

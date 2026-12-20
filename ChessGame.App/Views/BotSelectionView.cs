@@ -1,3 +1,4 @@
+ï»¿using ChessGame.App.Navigation;
 using ChessGame.Core.Models;
 using ChessGame.Core.Helpers;
 using ChessGame.App.UI;
@@ -34,71 +35,71 @@ namespace ChessGame.App.Views
             new()
             {
                 Level = 1, Title = "T?p S?", DifficultyLabel = "So C?p",
-                Description = "Dành cho ngu?i m?i b?t d?u làm quen cách di quân.",
-                PlayStyle = "L?i dánh co b?n, thiên v? di chuy?n t? do",
+                Description = "Dï¿½nh cho ngu?i m?i b?t d?u lï¿½m quen cï¿½ch di quï¿½n.",
+                PlayStyle = "L?i dï¿½nh co b?n, thiï¿½n v? di chuy?n t? do",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(74, 124, 89)
             },
             new()
             {
                 Level = 2, Title = "T?p S? Cao C?p", DifficultyLabel = "So C?p+",
-                Description = "Bi?t phòng th? các dòn t?n công so d?ng.",
-                PlayStyle = "Phòng th? an toàn, uu tiên gi? quân ch? l?c",
+                Description = "Bi?t phï¿½ng th? cï¿½c dï¿½n t?n cï¿½ng so d?ng.",
+                PlayStyle = "Phï¿½ng th? an toï¿½n, uu tiï¿½n gi? quï¿½n ch? l?c",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(74, 124, 89)
             },
             new()
             {
                 Level = 3, Title = "Ngu?i Choi M?i", DifficultyLabel = "Co B?n",
-                Description = "N?m v?ng nguyên lý khai cu?c và ki?m soát trung tâm.",
-                PlayStyle = "Khai cu?c chu?n m?c, phát tri?n Mã và Tu?ng s?m",
+                Description = "N?m v?ng nguyï¿½n lï¿½ khai cu?c vï¿½ ki?m soï¿½t trung tï¿½m.",
+                PlayStyle = "Khai cu?c chu?n m?c, phï¿½t tri?n Mï¿½ vï¿½ Tu?ng s?m",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(56, 118, 138)
             },
             new()
             {
                 Level = 4, Title = "Nghi?p Du", DifficultyLabel = "Co B?n+",
-                Description = "Bi?t t?n d?ng sai l?m b?t quân không du?c b?o v?.",
-                PlayStyle = "Ch?p th?i co t?t, ph?n công khi d?i th? h? su?n",
+                Description = "Bi?t t?n d?ng sai l?m b?t quï¿½n khï¿½ng du?c b?o v?.",
+                PlayStyle = "Ch?p th?i co t?t, ph?n cï¿½ng khi d?i th? h? su?n",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(56, 118, 138)
             },
             new()
             {
-                Level = 5, Title = "Bán Chuyên", DifficultyLabel = "Trung Bình",
-                Description = "B?t d?u tính toán chi?n thu?t ph?i h?p 2-3 nu?c.",
-                PlayStyle = "T?n công tr?c di?n cánh vua, d?i công c?i m?",
+                Level = 5, Title = "Bï¿½n Chuyï¿½n", DifficultyLabel = "Trung Bï¿½nh",
+                Description = "B?t d?u tï¿½nh toï¿½n chi?n thu?t ph?i h?p 2-3 nu?c.",
+                PlayStyle = "T?n cï¿½ng tr?c di?n cï¿½nh vua, d?i cï¿½ng c?i m?",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(146, 108, 28)
             },
             new()
             {
-                Level = 6, Title = "K? Th? CLB", DifficultyLabel = "Khó",
-                Description = "L?i dánh ch? d?ng, ph?i h?p Xe - Tu?ng ph?n công bén.",
-                PlayStyle = "Gây áp l?c liên t?c lên các c?t m? trung tâm",
+                Level = 6, Title = "K? Th? CLB", DifficultyLabel = "Khï¿½",
+                Description = "L?i dï¿½nh ch? d?ng, ph?i h?p Xe - Tu?ng ph?n cï¿½ng bï¿½n.",
+                PlayStyle = "Gï¿½y ï¿½p l?c liï¿½n t?c lï¿½n cï¿½c c?t m? trung tï¿½m",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(164, 96, 48)
             },
             new()
             {
-                Level = 7, Title = "Ki?n Tu?ng FIDE", DifficultyLabel = "R?t Khó",
-                Description = "Khai thác di?m y?u c?u trúc t?t và ghim quân ch?p nhoáng.",
-                PlayStyle = "Ðánh v? trí ch?t ch?, ép th? c? tàn uu th?",
+                Level = 7, Title = "Ki?n Tu?ng FIDE", DifficultyLabel = "R?t Khï¿½",
+                Description = "Khai thï¿½c di?m y?u c?u trï¿½c t?t vï¿½ ghim quï¿½n ch?p nhoï¿½ng.",
+                PlayStyle = "ï¿½ï¿½nh v? trï¿½ ch?t ch?, ï¿½p th? c? tï¿½n uu th?",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(164, 96, 48)
             },
             new()
             {
-                Level = 8, Title = "Ki?n Tu?ng Qu?c T?", DifficultyLabel = "Th? Thách",
-                Description = "Ð? chính xác cao, r?t ít so h? trong giai do?n tàn cu?c.",
-                PlayStyle = "Ki?m soát không gian toàn di?n, chuy?n hóa uu th?",
+                Level = 8, Title = "Ki?n Tu?ng Qu?c T?", DifficultyLabel = "Th? Thï¿½ch",
+                Description = "ï¿½? chï¿½nh xï¿½c cao, r?t ï¿½t so h? trong giai do?n tï¿½n cu?c.",
+                PlayStyle = "Ki?m soï¿½t khï¿½ng gian toï¿½n di?n, chuy?n hï¿½a uu th?",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(132, 76, 138)
             },
             new()
             {
-                Level = 9, Title = "Ð?i Ki?n Tu?ng", DifficultyLabel = "Huy?n Tho?i",
-                Description = "Phân tích sâu nhi?u bi?n hóa, giang b?y chi?n thu?t ng?m.",
-                PlayStyle = "Hy sinh ch?t l?y th? công, tính toán sâu",
+                Level = 9, Title = "ï¿½?i Ki?n Tu?ng", DifficultyLabel = "Huy?n Tho?i",
+                Description = "Phï¿½n tï¿½ch sï¿½u nhi?u bi?n hï¿½a, giang b?y chi?n thu?t ng?m.",
+                PlayStyle = "Hy sinh ch?t l?y th? cï¿½ng, tï¿½nh toï¿½n sï¿½u",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(132, 76, 138)
             },
             new()
             {
-                Level = 10, Title = "Siêu AI Vô Ð?ch", DifficultyLabel = "C?c H?n",
-                Description = "S?c tính t?i da, khai thác m?i sai sót nh? nh?t.",
-                PlayStyle = "Toàn di?n hoàn h?o c? khai cu?c, trung cu?c và tàn cu?c",
+                Level = 10, Title = "Siï¿½u AI Vï¿½ ï¿½?ch", DifficultyLabel = "C?c H?n",
+                Description = "S?c tï¿½nh t?i da, khai thï¿½c m?i sai sï¿½t nh? nh?t.",
+                PlayStyle = "Toï¿½n di?n hoï¿½n h?o c? khai cu?c, trung cu?c vï¿½ tï¿½n cu?c",
                 PieceSymbol = "?", AccentColor = Color.FromArgb(188, 48, 48), IsExtreme = true
             }
         };
@@ -125,8 +126,8 @@ namespace ChessGame.App.Views
         private string _selectedSide = "Tr?ng";
         private Dictionary<int, LevelProgressRecord> _userProgress = new();
 
-        private static readonly string[] SideDisplayLabels = { "? Tr?ng", "? Ng?u nhiên", "? Ðen" };
-        private static readonly string[] SideInternalValues = { "Tr?ng", "Ng?u nhiên", "Ðen" };
+        private static readonly string[] SideDisplayLabels = { "? Tr?ng", "? Ng?u nhiï¿½n", "? ï¿½en" };
+        private static readonly string[] SideInternalValues = { "Tr?ng", "Ng?u nhiï¿½n", "ï¿½en" };
 
         private Image? _bgImage;
         private Bitmap? _cachedBgBitmap;
@@ -204,7 +205,7 @@ namespace ChessGame.App.Views
         {
             this.SuspendLayout();
 
-            // 1. THANH TIÊU Ð? TRÊN CÙNG
+            // 1. THANH TIï¿½U ï¿½? TRï¿½N Cï¿½NG
             pnlTopBar = new Panel
             {
                 Height = 64,
@@ -226,14 +227,14 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnBack, 12);
             btnBack.Click += (s, e) =>
             {
-                if (this.FindForm() is Form1 mainForm)
-                    mainForm.NavigateTo(new LobbyView());
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowLobby();
             };
             pnlTopBar.Controls.Add(btnBack);
 
             lblSubHeader = new Label
             {
-                Text = "HU?N LUY?N K? PH? TRÍ TU? NHÂN T?O",
+                Text = "HU?N LUY?N K? PH? TRï¿½ TU? NHï¿½N T?O",
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                 Size = new Size(560, 22),
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -245,7 +246,7 @@ namespace ChessGame.App.Views
 
             lblMainTitle = new Label
             {
-                Text = "?  Ð?U LUY?N - LUY?N T?P AI",
+                Text = "?  ï¿½?U LUY?N - LUY?N T?P AI",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 Size = new Size(560, 40),
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -277,12 +278,12 @@ namespace ChessGame.App.Views
                 using var mutedBrush = new SolidBrush(ThemeManager.TextMuted);
                 using var primBrush = new SolidBrush(ThemeManager.Primary);
 
-                e.Graphics.DrawString("TI?N Ð? Ð?U LUY?N", capFont, mutedBrush, new RectangleF(6, 4, pnlProgressBadge.Width - 12, 20), sf);
-                e.Graphics.DrawString($"? {totalStars} / 30 Sao Vàng", valFont, primBrush, new RectangleF(6, 23, pnlProgressBadge.Width - 12, 24), sf);
+                e.Graphics.DrawString("TI?N ï¿½? ï¿½?U LUY?N", capFont, mutedBrush, new RectangleF(6, 4, pnlProgressBadge.Width - 12, 20), sf);
+                e.Graphics.DrawString($"? {totalStars} / 30 Sao Vï¿½ng", valFont, primBrush, new RectangleF(6, 23, pnlProgressBadge.Width - 12, 24), sf);
             };
             pnlTopBar.Controls.Add(pnlProgressBadge);
 
-            // 2. LU?I 10 TH? C?P Ð? AI (2 HÀNG x 5 C?T)
+            // 2. LU?I 10 TH? C?P ï¿½? AI (2 Hï¿½NG x 5 C?T)
             pnlCardsGrid = new Panel
             {
                 BackColor = Color.Transparent
@@ -309,7 +310,7 @@ namespace ChessGame.App.Views
                 pnlCardsGrid.Controls.Add(card);
             }
 
-            // 3. THANH ÐI?U KHI?N DU?I CÙNG
+            // 3. THANH ï¿½I?U KHI?N DU?I Cï¿½NG
             pnlBottomBar = new Panel
             {
                 Height = 84,
@@ -348,7 +349,7 @@ namespace ChessGame.App.Views
 
             lblSideTitle = new Label
             {
-                Text = "CH?N PHE C?M QUÂN",
+                Text = "CH?N PHE C?M QUï¿½N",
                 Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
                 Height = 20,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -388,7 +389,7 @@ namespace ChessGame.App.Views
 
             chkOptimalHint = new CheckBox
             {
-                Text = "G?i ý AI T?i Uu",
+                Text = "G?i ï¿½ AI T?i Uu",
                 Checked = true,
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Size = new Size(215, 28),
@@ -400,7 +401,7 @@ namespace ChessGame.App.Views
 
             chkBlunderWarn = new CheckBox
             {
-                Text = "C?nh Báo Nu?c Ði ?u",
+                Text = "C?nh Bï¿½o Nu?c ï¿½i ?u",
                 Checked = true,
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Size = new Size(235, 28),
@@ -412,7 +413,7 @@ namespace ChessGame.App.Views
 
             btnStartPractice = new Button
             {
-                Text = "?  B?T Ð?U",
+                Text = "?  B?T ï¿½?U",
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 Size = new Size(184, 48),
                 FlatStyle = FlatStyle.Flat,
@@ -466,20 +467,20 @@ namespace ChessGame.App.Views
             int padX = 16;
             int contentW = card.Width - padX * 2;
 
-            // 1. Dòng trên cùng: C?P XX • Ð? KHÓ + Tr?ng thái
+            // 1. Dï¿½ng trï¿½n cï¿½ng: C?P XX ï¿½ ï¿½? KHï¿½ + Tr?ng thï¿½i
             using var headerFont = new Font("Consolas", 9f, FontStyle.Bold);
             using var mutedBrush = new SolidBrush(ThemeManager.TextMuted);
             using var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
             using var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
             using var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
-            string levelHeader = $"C?P {tier.Level:D2} • {tier.DifficultyLabel.ToUpper()}";
+            string levelHeader = $"C?P {tier.Level:D2} ï¿½ {tier.DifficultyLabel.ToUpper()}";
             g.DrawString(levelHeader, headerFont, mutedBrush,
                 new RectangleF(padX, 12, contentW * 0.64f, 24), sfLeft);
 
             string badgeText = isSelected
-                ? "? Ðang ch?n"
-                : (hasPassed ? "? Ðã vu?t" : "S?n sàng");
+                ? "? ï¿½ang ch?n"
+                : (hasPassed ? "? ï¿½ï¿½ vu?t" : "S?n sï¿½ng");
             Color badgeColor = isSelected
                 ? ThemeManager.Primary
                 : (hasPassed
@@ -491,13 +492,13 @@ namespace ChessGame.App.Views
             g.DrawString(badgeText, badgeFont, badgeBrush,
                 new RectangleF(padX + contentW * 0.56f, 11, contentW * 0.44f, 24), sfRight);
 
-            // 2. Hàng sao dánh giá th?c t? (3 sao)
+            // 2. Hï¿½ng sao dï¿½nh giï¿½ th?c t? (3 sao)
             string starsStr = new string('?', starsEarned) + new string('?', 3 - starsEarned);
             using var starFont = new Font("Segoe UI Symbol", 11.5f, FontStyle.Bold);
             using var starBrush = new SolidBrush(starsEarned > 0 ? Color.FromArgb(204, 152, 24) : Color.FromArgb(180, 170, 154));
             g.DrawString(starsStr, starFont, starBrush, new RectangleF(padX, 36, contentW, 24), sfLeft);
 
-            // 3. Huy hi?u quân c? AI ? vùng gi?a th?
+            // 3. Huy hi?u quï¿½n c? AI ? vï¿½ng gi?a th?
             int footerH = 36;
             int textBlockH = 78;
             int middleTop = 64;
@@ -520,7 +521,7 @@ namespace ChessGame.App.Views
             g.DrawString(tier.PieceSymbol, symbolFont, symbolBrush,
                 new RectangleF(emblemX, emblemY + 1, emblemSize, emblemSize), sfCenter);
 
-            // 4. Tên c?p d? AI & Mô t? ng?n
+            // 4. Tï¿½n c?p d? AI & Mï¿½ t? ng?n
             int titleY = card.Height - footerH - textBlockH;
             using var titleFont = new Font("Segoe UI", 12f, FontStyle.Bold);
             Color titleColor = isSelected
@@ -540,7 +541,7 @@ namespace ChessGame.App.Views
             g.DrawString(tier.Description, descFont, mutedBrush,
                 new RectangleF(padX, titleY + 30, contentW, 44), descFormat);
 
-            // 5. Chân th?: Th?ng kê th?c t?
+            // 5. Chï¿½n th?: Th?ng kï¿½ th?c t?
             int footerY = card.Height - footerH;
             using var linePen = new Pen(Color.FromArgb(45, ThemeManager.Primary), 1f);
             g.DrawLine(linePen, padX, footerY, card.Width - padX, footerY);
@@ -548,12 +549,12 @@ namespace ChessGame.App.Views
             string footerText;
             if (totalMatches == 0)
             {
-                footerText = $"Chua thi d?u • {starsEarned}/3 Sao";
+                footerText = $"Chua thi d?u ï¿½ {starsEarned}/3 Sao";
             }
             else
             {
                 int winRate = (int)Math.Round(wins * 100.0 / totalMatches);
-                footerText = $"T? l? th?ng: {winRate}% ({wins}/{totalMatches}) • {starsEarned}/3 Sao";
+                footerText = $"T? l? th?ng: {winRate}% ({wins}/{totalMatches}) ï¿½ {starsEarned}/3 Sao";
             }
 
             using var footerFont = new Font("Segoe UI", 8.5f, FontStyle.Bold);
@@ -567,14 +568,14 @@ namespace ChessGame.App.Views
         {
             if (_selectedLevelIndex < 0 || _selectedLevelIndex >= BotTiers.Length)
             {
-                lblSelectedEnemy.Text = "CHUA CH?N C?P Ð? AI — Nh?n vào m?t ô bên trên d? ch?n";
-                lblSelectedStyle.Text = "Ch?n m?t trong 10 c?p d? AI d? xem phong cách thi d?u chi ti?t";
+                lblSelectedEnemy.Text = "CHUA CH?N C?P ï¿½? AI ï¿½ Nh?n vï¿½o m?t ï¿½ bï¿½n trï¿½n d? ch?n";
+                lblSelectedStyle.Text = "Ch?n m?t trong 10 c?p d? AI d? xem phong cï¿½ch thi d?u chi ti?t";
             }
             else
             {
                 var tier = BotTiers[_selectedLevelIndex];
-                lblSelectedEnemy.Text = $"Ð?I TH?: C?P {tier.Level:D2} - {tier.Title.ToUpper()} ({tier.DifficultyLabel})";
-                lblSelectedStyle.Text = $"Phong cách: {tier.PlayStyle}";
+                lblSelectedEnemy.Text = $"ï¿½?I TH?: C?P {tier.Level:D2} - {tier.Title.ToUpper()} ({tier.DifficultyLabel})";
+                lblSelectedStyle.Text = $"Phong cï¿½ch: {tier.PlayStyle}";
             }
 
             for (int i = 0; i < _tierCards.Length; i++)
@@ -623,7 +624,7 @@ namespace ChessGame.App.Views
             {
                 ChessMessageBox.Show(
                     this,
-                    "Vui lòng ?n chu?t ch?n m?t ô c?p d? AI ? phía trên tru?c khi b?t d?u Ð?u Luy?n!",
+                    "Vui lï¿½ng ?n chu?t ch?n m?t ï¿½ c?p d? AI ? phï¿½a trï¿½n tru?c khi b?t d?u ï¿½?u Luy?n!",
                     "Chua ch?n c?p d? AI",
                     ChessMsgType.Warning
                 );
@@ -652,9 +653,9 @@ namespace ChessGame.App.Views
                 EnableBlunderWarning = chkBlunderWarn.Checked
             };
 
-            if (this.FindForm() is Form1 mainForm)
+            if (this.FindForm() is INavigator nav)
             {
-                mainForm.NavigateTo(new GameView(config));
+                nav.ShowGame(config);
             }
         }
 
@@ -710,7 +711,7 @@ namespace ChessGame.App.Views
             lblSelectedEnemy.Bounds = new Rectangle(pad, 13, leftTextW, 28);
             lblSelectedStyle.Bounds = new Rectangle(pad, 44, leftTextW, 24);
 
-            // 3. Lu?i 10 th? c?p d? (2 hàng x 5 c?t)
+            // 3. Lu?i 10 th? c?p d? (2 hï¿½ng x 5 c?t)
             int gridTop = pnlTopBar.Bottom + 10;
             int gridH = Math.Max(420, pnlBottomBar.Top - gridTop - 12);
             pnlCardsGrid.Bounds = new Rectangle(shellX, gridTop, shellW, gridH);

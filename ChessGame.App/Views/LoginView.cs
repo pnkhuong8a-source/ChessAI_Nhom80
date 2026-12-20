@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ChessGame.App.Navigation;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -301,17 +302,17 @@ namespace ChessGame.App.Views
 
         private void GoToRegister()
         {
-            if (this.FindForm() is Form1 mainForm)
+            if (this.FindForm() is INavigator nav)
             {
-                mainForm.NavigateTo(new RegisterView());
+                nav.ShowRegister();
             }
         }
 
         private void GoToLobby()
         {
-            if (this.FindForm() is Form1 mainForm)
+            if (this.FindForm() is INavigator nav)
             {
-                mainForm.NavigateTo(new LobbyView());
+                nav.ShowLobby();
             }
         }
 
