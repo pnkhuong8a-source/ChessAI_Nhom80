@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ChessGame.App.UI;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -686,19 +687,7 @@ namespace ChessGame.App.Views
             }
         }
 
-        private static void ApplyRoundedCorners(Control ctrl, int radius)
-        {
-            if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
-            using var path = new GraphicsPath();
-            int d = radius * 2;
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
-            path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
-            path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
-            path.CloseFigure();
-            ctrl.Region?.Dispose();
-            ctrl.Region = new Region(path);
-        }
+        private static void ApplyRoundedCorners(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private void GameResultForm_Load(object sender, EventArgs e)
         {

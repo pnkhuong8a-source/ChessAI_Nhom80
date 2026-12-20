@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ChessGame.App.UI;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -179,13 +180,7 @@ namespace ChessGame.App.Views
             e.Graphics.DrawLine(topAccentPen, (this.Width / 2) - 65, 14, (this.Width / 2) + 65, 14);
         }
 
-        private static void ApplyRoundedRegion(Control ctrl, int radius)
-        {
-            if (ctrl.Width <= 0 || ctrl.Height <= 0) return;
-            using var path = CreateRoundedPath(new Rectangle(0, 0, ctrl.Width, ctrl.Height), radius);
-            ctrl.Region?.Dispose();
-            ctrl.Region = new Region(path);
-        }
+        private static void ApplyRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private static GraphicsPath CreateRoundedPath(Rectangle rect, int radius)
         {
