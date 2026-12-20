@@ -1,3 +1,5 @@
+using ChessGame.Core.Helpers;
+using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
@@ -67,7 +69,7 @@ namespace ChessGame.App.Views
             _isArcadeMode = isArcadeMode;
             InitializeComponent();
             this.DoubleBuffered = true;
-            _bgImage = LoginView.LoadBackgroundImage();
+            _bgImage = AssetLoader.LoadBackgroundImage();
 
             BuildUI();
 
@@ -118,7 +120,7 @@ namespace ChessGame.App.Views
             _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
 
             using var g = Graphics.FromImage(_cachedBgBitmap);
-            LoginView.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
+            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
             using var veilBrush = new SolidBrush(Color.FromArgb(165, 248, 244, 236));
             g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
@@ -547,7 +549,7 @@ namespace ChessGame.App.Views
         private void StartArcadeQuickBotMatch()
         {
             var (mins, inc) = ParseTimeControl(_selectedBotTime);
-            PieceColor humanColor = ResolvePlayerColor(_selectedBotSide);
+            PieceColor humanColor = PlayerColorHelper.ResolvePlayerColor(_selectedBotSide);
 
             var config = new MatchConfig
             {
@@ -601,16 +603,6 @@ namespace ChessGame.App.Views
             "10+0" => (10, 0),
             _ => (0, 0)
         };
-
-        internal static PieceColor ResolvePlayerColor(string sideChoice)
-        {
-            if (string.Equals(sideChoice, "Tr?ng", StringComparison.OrdinalIgnoreCase))
-                return PieceColor.White;
-            if (string.Equals(sideChoice, "Ðen", StringComparison.OrdinalIgnoreCase))
-                return PieceColor.Black;
-
-            return Random.Shared.Next(2) == 0 ? PieceColor.White : PieceColor.Black;
-        }
 
         private static Button CreateOptionButton(string text, float fontSize)
         {

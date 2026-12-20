@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.IO;
 using System.Windows.Forms;
 using ChessGame.App.Services;
+using ChessGame.App.UI;
 using ChessGame.Core.Models;
 
 namespace ChessGame.App.Views
@@ -26,8 +26,8 @@ namespace ChessGame.App.Views
         {
             InitializeComponent();
             this.DoubleBuffered = true;
-            _logoImage = LoadLogoImage();
-            _bgImage = LoadBackgroundImage();
+            _logoImage = AssetLoader.LoadLogoImage();
+            _bgImage = AssetLoader.LoadBackgroundImage();
             BuildLoginUI();
 
             if (!string.IsNullOrWhiteSpace(prefillUsername))
@@ -56,63 +56,11 @@ namespace ChessGame.App.Views
             UpdateLayout();
         }
 
-        internal static Image? LoadLogoImage()
-        {
-            return LoadAssetImage(new[] { "logo.png", "logo.jpg", "logo.jpeg" });
-        }
-
-        internal static Image? LoadBackgroundImage()
-        {
-            return LoadAssetImage(new[] { "bg_login.png", "bg_login.jpg", "bg_login.jpeg", "background.png", "background.jpg" });
-        }
-
-        private static Image? LoadAssetImage(string[] candidates)
-        {
-            string assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets");
-            foreach (string fileName in candidates)
-            {
-                string fullPath = Path.Combine(assetsDir, fileName);
-                if (File.Exists(fullPath))
-                {
-                    try
-                    {
-                        byte[] bytes = File.ReadAllBytes(fullPath);
-                        using var ms = new MemoryStream(bytes);
-                        return Image.FromStream(ms);
-                    }
-                    catch
-                    {
-                        return null;
-                    }
-                }
-            }
-            return null;
-        }
-
-        internal static void DrawCoverBackground(Graphics g, Rectangle bounds, Image bgImage)
-        {
-            if (bounds.Width <= 0 || bounds.Height <= 0) return;
-
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.SmoothingMode = SmoothingMode.HighQuality;
-
-            float scaleX = (float)bounds.Width / bgImage.Width;
-            float scaleY = (float)bounds.Height / bgImage.Height;
-            float scale = Math.Max(scaleX, scaleY);
-
-            int drawWidth = (int)Math.Ceiling(bgImage.Width * scale);
-            int drawHeight = (int)Math.Ceiling(bgImage.Height * scale);
-            int offsetX = (bounds.Width - drawWidth) / 2;
-            int offsetY = (bounds.Height - drawHeight) / 2;
-
-            g.DrawImage(bgImage, new Rectangle(offsetX, offsetY, drawWidth, drawHeight));
-        }
-
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             if (_bgImage != null)
             {
-                DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
+                AssetLoader.DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
             }
             else
             {

@@ -1,3 +1,4 @@
+using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
 using System.Drawing;
@@ -21,8 +22,8 @@ namespace ChessGame.App.Views
         public RegisterView()
         {
             this.DoubleBuffered = true;
-            _logoImage = LoginView.LoadLogoImage();
-            _bgImage = LoginView.LoadBackgroundImage();
+            _logoImage = AssetLoader.LoadLogoImage();
+            _bgImage = AssetLoader.LoadBackgroundImage();
             BuildRegisterUI();
 
             this.Resize += (s, e) =>
@@ -37,7 +38,7 @@ namespace ChessGame.App.Views
         {
             if (_bgImage != null)
             {
-                LoginView.DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
+                AssetLoader.DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
             }
             else
             {

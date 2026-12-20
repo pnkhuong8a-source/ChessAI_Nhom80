@@ -1,3 +1,4 @@
+using ChessGame.App.UI;
 using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
@@ -96,7 +97,7 @@ namespace ChessGame.App.Views
         {
             InitializeComponent();
             this.DoubleBuffered = true;
-            _bgImage = LoginView.LoadBackgroundImage();
+            _bgImage = AssetLoader.LoadBackgroundImage();
 
             BuildProfileUI();
             ReloadProfileData();
@@ -255,7 +256,7 @@ namespace ChessGame.App.Views
             _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
 
             using var g = Graphics.FromImage(_cachedBgBitmap);
-            LoginView.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
+            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
             using var veilBrush = new SolidBrush(Color.FromArgb(168, 248, 244, 236));
             g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
