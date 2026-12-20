@@ -13,6 +13,7 @@ namespace ChessGame.Core.Entities
         private readonly Dictionary<string, int> _fenRepetitionCount = new();
 
         public PieceColor CurrentTurn { get; private set; } = PieceColor.White;
+        public void SetCurrentTurn(PieceColor turn) => CurrentTurn = turn;
         public MoveCommand? LastMove => _moveHistory.Count > 0 ? _moveHistory.Peek() : null;
         public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
 

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Linq;
-using System.Reflection;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
@@ -10,18 +9,7 @@ namespace ChessGame.Core.Rules
 {
     public static class BoardAnalyzer
     {
-        public static (int r, int c) ResolveCoords(Position targetPos)
-        {
-            for (int r = 0; r < 8; r++)
-            {
-                for (int c = 0; c < 8; c++)
-                {
-                    if (new Position(r, c) == targetPos)
-                        return (r, c);
-                }
-            }
-            return (0, 0);
-        }
+        public static (int r, int c) ResolveCoords(Position targetPos) => (targetPos.Row, targetPos.Col);
 
         public static string ToUci(MoveCommand move)
         {
@@ -69,30 +57,22 @@ namespace ChessGame.Core.Rules
             return Math.Round(score, 1);
         }
 
-        public static ChessPiece ClonePieceAt(ChessPiece source, Position newPos) => source.Type switch
+        public static ChessPiece ClonePieceAt(ChessPiece source, Position newPos)
         {
-            PieceType.Queen => new Queen(source.Color, newPos),
-            PieceType.Rook => new Rook(source.Color, newPos),
-            PieceType.Bishop => new Bishop(source.Color, newPos),
-            PieceType.Knight => new Knight(source.Color, newPos),
-            PieceType.King => new King(source.Color, newPos),
-            _ => new Pawn(source.Color, newPos)
-        };
-
-        public static void SetBoardCurrentTurn(BoardState board, PieceColor turn)
-        {
-            var prop = typeof(BoardState).GetProperty(nameof(BoardState.CurrentTurn));
-            if (prop != null && prop.CanWrite)
+            ChessPiece cloned = source.Type switch
             {
-                prop.SetValue(board, turn);
-                return;
-            }
-
-            var backingField = typeof(BoardState).GetField(
-                $"<{nameof(BoardState.CurrentTurn)}>k__BackingField",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            backingField?.SetValue(board, turn);
+                PieceType.Queen => new Queen(source.Color, newPos),
+                PieceType.Rook => new Rook(source.Color, newPos),
+                PieceType.Bishop => new Bishop(source.Color, newPos),
+                PieceType.Knight => new Knight(source.Color, newPos),
+                PieceType.King => new King(source.Color, newPos),
+                _ => new Pawn(source.Color, newPos)
+            };
+            cloned.HasMoved = source.HasMoved;
+            return cloned;
         }
+
+        public static void SetBoardCurrentTurn(BoardState board, PieceColor turn) => board.SetCurrentTurn(turn);
 
         public static BoardState CloneBoardForSimulation(BoardState source)
         {
