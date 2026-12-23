@@ -111,5 +111,23 @@ namespace ChessGame.Tests
         {
             Assert.True(ArcadeCardEngine.IsInstantEffect(TacticalCardEffect.DoubleTurn));
         }
+
+        [Fact]
+        public void SummonRook_CannotBeUsedForCastling()
+        {
+            // Hàng 1 chỉ còn trống ô h1 -> Xe triệu hồi xuất hiện ở h1
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/RNBQKBN1");
+            var card = new TacticalCard { Effect = TacticalCardEffect.SummonRook };
+            ArcadeCardEngine.ExecuteInstantCard(board, PieceColor.White, card);
+            Assert.Equal(PieceType.Rook, board.GetPieceAt(new Position(7, 7))?.Type);
+
+            // Giả sử Tượng f1 và Mã g1 đã đi chỗ khác -> đường nhập thành trống
+            board.SetPieceAt(new Position(7, 5), null);
+            board.SetPieceAt(new Position(7, 6), null);
+
+            // Vẫn KHÔNG được nhập thành với Xe vừa triệu hồi
+            Assert.DoesNotContain(board.GetAllValidMoves(PieceColor.White), m => m.IsCastling);
+        }
+
     }
 }

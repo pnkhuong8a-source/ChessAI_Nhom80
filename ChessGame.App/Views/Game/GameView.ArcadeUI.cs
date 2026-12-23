@@ -336,6 +336,16 @@ namespace ChessGame.App.Views
                 return;
             }
 
+            // Thử thẻ trên bản nháp trước: nếu làm Vua của mình bị chiếu thì không cho dùng
+            var banNhap = BoardAnalyzer.CloneBoardForSimulation(_board);
+            ArcadeCardEngine.ExecuteTargetedCard(banNhap, casterColor, card, clickedPos, _cardFirstTargetPos);
+            if (RuleEngine.IsKingInCheck(banNhap, casterColor))
+            {
+                UpdateTurnStatusPanel("⚠ KHÔNG DÙNG THẺ Ở ĐÂY ĐƯỢC", "Vua của bạn sẽ bị chiếu. Hãy chọn ô khác.");
+                return;
+            }
+
+
             var execResult = ArcadeCardEngine.ExecuteTargetedCard(_board, casterColor, card, clickedPos, _cardFirstTargetPos);
             if (execResult.Success)
             {

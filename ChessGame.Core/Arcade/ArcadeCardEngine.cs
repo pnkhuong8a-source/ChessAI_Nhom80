@@ -601,6 +601,7 @@ namespace ChessGame.Core.Arcade
                         PieceType.Bishop => new Bishop(color, pos),
                         _ => new Pawn(color, pos)
                     };
+                    newPiece.HasMoved = true;   // quân triệu hồi coi như đã đi -> Xe này không được nhập thành
                     board.SetPieceAt(pos, newPiece);
                     return true;
                 }
