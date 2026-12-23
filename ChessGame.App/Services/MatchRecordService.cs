@@ -174,7 +174,7 @@ namespace ChessGame.App.Services
                     ? currentUser.Username.Trim()
                     : "guest";
 
-                var allMatches = AppServices.MatchHistory.RecordResult(
+                AppServices.MatchHistory.RecordResult(
                     username: username,
                     modeTitle: shortModeTitle,
                     modeSub: shortModeSub,
@@ -183,15 +183,13 @@ namespace ChessGame.App.Services
                     outcome: outcomeCode
                 );
 
+                // Cộng thêm 1 vào bộ đếm của tài khoản.
+                // Không đếm lại từ lịch sử, vì lịch sử chỉ giữ 200 trận gần nhất của TẤT CẢ người chơi.
                 if (currentUser != null)
                 {
-                    var userMatches = allMatches
-                        .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    currentUser.Wins = userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
-                    currentUser.Losses = userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
-                    currentUser.Draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
+                    if (outcomeCode == "Win") currentUser.Wins++;
+                    else if (outcomeCode == "Loss") currentUser.Losses++;
+                    else currentUser.Draws++;
                 }
             }
             catch (Exception ex)

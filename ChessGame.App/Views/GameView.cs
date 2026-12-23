@@ -778,7 +778,7 @@ namespace ChessGame.App.Views
             btnHint.Text = "⏳ Đang phân tích...";
 
             // Nghĩ ở luồng nền (cửa sổ không bị đứng), lâu hơn và không giới hạn độ sâu 6 nữa
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board),, targetSide, timeLimitMs: 5000, maxDepth: 30));
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), targetSide, timeLimitMs: 5000, maxDepth: 30));
 
             _isAiThinking = false;
             UpdateUndoButtonState();

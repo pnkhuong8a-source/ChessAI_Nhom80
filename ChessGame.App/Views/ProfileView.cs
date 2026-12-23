@@ -682,18 +682,11 @@ namespace ChessGame.App.Views
                 SaveAllMatches(allMatches);
             }
 
-            int totalMatches = _userMatches.Count;
-            int wins = _userMatches.Count(m => string.Equals(m.Outcome, "Win", StringComparison.OrdinalIgnoreCase));
-            int losses = _userMatches.Count(m => string.Equals(m.Outcome, "Loss", StringComparison.OrdinalIgnoreCase));
-            int draws = _userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
-
-            if (user != null && (user.Wins != wins || user.Losses != losses || user.Draws != draws))
-            {
-                user.Wins = wins;
-                user.Losses = losses;
-                user.Draws = draws;
-                AppServices.Accounts.UpdateAccount(user);
-            }
+            // Có tài khoản: dùng bộ đếm đã lưu. Khách (chưa đăng nhập): đếm từ lịch sử.
+            int wins = user?.Wins ?? _userMatches.Count(m => m.Outcome == "Win");
+            int losses = user?.Losses ?? _userMatches.Count(m => m.Outcome == "Loss");
+            int draws = user?.Draws ?? _userMatches.Count(m => m.Outcome == "Draw");
+            int totalMatches = wins + losses + draws;
 
             double winRate = totalMatches > 0 ? (wins * 100.0 / totalMatches) : 0.0;
 
