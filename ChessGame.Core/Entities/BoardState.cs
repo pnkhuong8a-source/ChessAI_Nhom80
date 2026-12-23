@@ -17,6 +17,16 @@ namespace ChessGame.Core.Entities
         public MoveCommand? LastMove => _moveHistory.Count > 0 ? _moveHistory.Peek() : null;
         public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
 
+
+        // Chép lượt đi, luật 50 nước và nước vừa đi từ bàn cờ khác (dùng khi photo bàn cờ)
+        public void CopyStateFrom(BoardState source)
+        {
+            CurrentTurn = source.CurrentTurn;
+            HalfMoveClock = source.HalfMoveClock;
+            if (source.LastMove != null)
+                _moveHistory.Push(source.LastMove);   // cần cho luật bắt tốt qua đường
+        }
+
         public ChessPiece? GetPieceAt(Position pos) => pos.IsValid() ? _grid[pos.Row, pos.Col] : null;
 
         public void SetPieceAt(Position pos, ChessPiece? piece)

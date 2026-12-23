@@ -174,7 +174,7 @@ namespace ChessGame.App.Views
             btnAnaBestMove.Enabled = false;
             btnAnaBestMove.Text = "⏳ Đang tính nước tối ưu...";
 
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(_board, sideToMove, timeLimitMs: 7000, maxDepth: 30));
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), sideToMove, timeLimitMs: 7000, maxDepth: 30));
 
             _isAiThinking = false;
             if (!btnAnaBestMove.IsDisposed)

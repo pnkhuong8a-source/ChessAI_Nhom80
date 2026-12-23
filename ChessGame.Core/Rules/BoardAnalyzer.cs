@@ -86,7 +86,7 @@ namespace ChessGame.Core.Rules
                     copy.SetPieceAt(pos, p != null ? ClonePieceAt(p, pos) : null!);
                 }
             }
-            SetBoardCurrentTurn(copy, source.CurrentTurn);
+            copy.CopyStateFrom(source);
             return copy;
         }
 

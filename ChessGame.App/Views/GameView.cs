@@ -715,8 +715,8 @@ namespace ChessGame.App.Views
             // Bot cấp cao nghĩ tới vài giây -> chạy ở luồng nền (Task.Run) để cửa sổ game không bị đứng
             var gameStatus = _gameStatus;
             int snapshotsCount = _moveSnapshots.Count;
-            var aiMove = await Task.Run(() => BotMoveSelector.SelectBotMove(
-                _board,
+            var nuocTrenBanNhap = await Task.Run(() => BotMoveSelector.SelectBotMove(
+                BoardAnalyzer.CloneBoardForSimulation(_board),  // AI tính trên bản nháp
                 _aiSolver,
                 _botColor,
                 skillTier,
@@ -729,6 +729,12 @@ namespace ChessGame.App.Views
 
             if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                 return;
+
+            // Tìm nước giống hệt trên bàn cờ thật (cùng ô đi, ô đến, quân phong cấp)
+            var aiMove = nuocTrenBanNhap == null ? null : _board.GetAllValidMoves(_botColor)
+                .FirstOrDefault(m => m.From == nuocTrenBanNhap.From
+                                  && m.To == nuocTrenBanNhap.To
+                                  && m.PromotionType == nuocTrenBanNhap.PromotionType);
 
             if (aiMove != null)
             {
@@ -772,7 +778,7 @@ namespace ChessGame.App.Views
             btnHint.Text = "⏳ Đang phân tích...";
 
             // Nghĩ ở luồng nền (cửa sổ không bị đứng), lâu hơn và không giới hạn độ sâu 6 nữa
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(_board, targetSide, timeLimitMs: 5000, maxDepth: 30));
+            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board),, targetSide, timeLimitMs: 5000, maxDepth: 30));
 
             _isAiThinking = false;
             UpdateUndoButtonState();

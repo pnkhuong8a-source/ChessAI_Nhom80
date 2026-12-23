@@ -200,5 +200,28 @@ namespace ChessGame.Tests
             Assert.DoesNotContain(whiteMoves, m => m.IsEnPassant);
         }
 
+
+        [Fact]
+        public void Test28_CloneBoard_KeepsTurnAndEnPassant_AndDoesNotTouchOriginal()
+        {
+            // Đen đi d7-d5 cạnh Tốt e5 của Trắng -> Trắng được bắt tốt qua đường
+            var board = PieceFactory.CreateBoardFromFen("4k3/3p4/8/4P3/8/8/8/4K3");
+            board.SetCurrentTurn(PieceColor.Black);
+            var d7d5 = board.GetAllValidMoves(PieceColor.Black)
+                .First(m => m.From == new Position(1, 3) && m.To == new Position(3, 3));
+            board.ApplyMove(d7d5);
+
+            // Bản sao giữ đúng lượt đi và vẫn thấy nước bắt tốt qua đường
+            var copy = BoardAnalyzer.CloneBoardForSimulation(board);
+            Assert.Equal(PieceColor.White, copy.CurrentTurn);
+            var ep = copy.GetAllValidMoves(PieceColor.White).FirstOrDefault(m => m.IsEnPassant);
+            Assert.NotNull(ep);
+
+            // Đi thử trên bản sao không làm thay đổi bàn cờ gốc
+            string before = board.ToFenString();
+            copy.ApplyMove(ep!);
+            Assert.Equal(before, board.ToFenString());
+        }
+
     }
 }
