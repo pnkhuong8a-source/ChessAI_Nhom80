@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using ChessGame.Core.Models;
@@ -35,8 +36,14 @@ namespace ChessGame.Data.Repositories
                 return JsonSerializer.Deserialize<Dictionary<string, Dictionary<int, LevelProgressRecord>>>(json)
                        ?? new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
             }
-            catch
+            catch (JsonException ex)
             {
+                Debug.WriteLine($"[PracticeProgress] File JSON bị hỏng: {ex.Message}");
+                return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (IOException ex)
+            {
+                Debug.WriteLine($"[PracticeProgress] Lỗi đọc file: {ex.Message}");
                 return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
             }
         }
@@ -52,8 +59,13 @@ namespace ChessGame.Data.Repositories
                 string json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(_progressFilePath, json);
             }
-            catch
+            catch (IOException ex)
             {
+                Debug.WriteLine($"[PracticeProgress] Lỗi ghi file: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Debug.WriteLine($"[PracticeProgress] Không có quyền ghi file: {ex.Message}");
             }
         }
 

@@ -1,11 +1,12 @@
-﻿using ChessGame.Core.AI;
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Models;
 using ChessGame.Core.Rules;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace ChessGame.App.Services
 {
@@ -61,8 +62,8 @@ namespace ChessGame.App.Services
             int rightScore = (rightSide == PieceColor.White ? input.CapturedByWhite : input.CapturedByBlack)
                 .Sum(BoardAnalyzer.GetPiecePoint);
 
-            double leftAccValue = Math.Clamp(72.0 + Math.Max(0, leftScore - rightScore) * 2.0 + (outcome == MatchResultType.Victory ? 8.0 : 0.0), 65.0, 97.0);
-            double rightAccValue = Math.Clamp(72.0 + Math.Max(0, rightScore - leftScore) * 2.0 + (outcome == MatchResultType.Defeat ? 8.0 : 0.0), 65.0, 97.0);
+            double leftAccValue = Math.Clamp(72.0 + Math.Max(0, leftScore - rightScore) * 2.0 + (outcome == MatchResultType.Victory ? 8.0 : 0.0), 65.0, 97.5);
+            double rightAccValue = Math.Clamp(72.0 + Math.Max(0, rightScore - leftScore) * 2.0 + (outcome == MatchResultType.Defeat ? 8.0 : 0.0), 65.0, 97.5);
             string leftAcc = $"{leftAccValue:0.0}%";
             string rightAcc = $"{rightAccValue:0.0}%";
 
@@ -118,8 +119,9 @@ namespace ChessGame.App.Services
                     bool playerWon = !input.IsDraw && input.WinnerSide == input.HumanColor;
                     AppServices.PracticeProgress.RecordResult(currentUser?.Username, input.PracticeLevel, playerWon, input.UndoUsedCount);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Debug.WriteLine($"[MatchRecordService] Lỗi lưu tiến trình luyện tập: {ex.Message}");
                 }
             }
 
@@ -192,8 +194,9 @@ namespace ChessGame.App.Services
                     currentUser.Draws = userMatches.Count(m => string.Equals(m.Outcome, "Draw", StringComparison.OrdinalIgnoreCase));
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                Debug.WriteLine($"[MatchRecordService] Lỗi lưu lịch sử trận đấu: {ex.Message}");
             }
 
             if (currentUser != null)
