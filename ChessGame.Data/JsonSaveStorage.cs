@@ -27,8 +27,8 @@ namespace ChessGame.Data
             {
                 string json = File.ReadAllText(filePath);
                 var data = JsonSerializer.Deserialize<GameSaveDto>(json);
-                if (data == null || string.IsNullOrWhiteSpace(data.FenString))
-                    throw new SaveCorruptedException("Dữ liệu ván đấu trong file JSON bị trống hoặc thiếu FEN.");
+                if(data == null || data.Config == null || data.Moves == null)
+                    throw new SaveCorruptedException("Dữ liệu ván đấu trong file JSON bị trống hoặc thiếu trường.");
                 return data;
             }
             catch (JsonException ex)

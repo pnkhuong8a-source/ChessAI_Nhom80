@@ -17,6 +17,7 @@ using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Patterns;
 using ChessGame.Core.Rules;
 
 namespace ChessGame.App.Views
@@ -430,31 +431,7 @@ namespace ChessGame.App.Views
 
         private void SetupInitialBoard()
         {
-            _board.SetPieceAt(new Position(0, 0), new Rook(PieceColor.Black, new Position(0, 0)));
-            _board.SetPieceAt(new Position(0, 1), new Knight(PieceColor.Black, new Position(0, 1)));
-            _board.SetPieceAt(new Position(0, 2), new Bishop(PieceColor.Black, new Position(0, 2)));
-            _board.SetPieceAt(new Position(0, 3), new Queen(PieceColor.Black, new Position(0, 3)));
-            _board.SetPieceAt(new Position(0, 4), new King(PieceColor.Black, new Position(0, 4)));
-            _board.SetPieceAt(new Position(0, 5), new Bishop(PieceColor.Black, new Position(0, 5)));
-            _board.SetPieceAt(new Position(0, 6), new Knight(PieceColor.Black, new Position(0, 6)));
-            _board.SetPieceAt(new Position(0, 7), new Rook(PieceColor.Black, new Position(0, 7)));
-            for (int c = 0; c < 8; c++)
-                _board.SetPieceAt(new Position(1, c), new Pawn(PieceColor.Black, new Position(1, c)));
-
-            for (int r = 2; r <= 5; r++)
-                for (int c = 0; c < 8; c++)
-                    _board.SetPieceAt(new Position(r, c), null!);
-
-            for (int c = 0; c < 8; c++)
-                _board.SetPieceAt(new Position(6, c), new Pawn(PieceColor.White, new Position(6, c)));
-            _board.SetPieceAt(new Position(7, 0), new Rook(PieceColor.White, new Position(7, 0)));
-            _board.SetPieceAt(new Position(7, 1), new Knight(PieceColor.White, new Position(7, 1)));
-            _board.SetPieceAt(new Position(7, 2), new Bishop(PieceColor.White, new Position(7, 2)));
-            _board.SetPieceAt(new Position(7, 3), new Queen(PieceColor.White, new Position(7, 3)));
-            _board.SetPieceAt(new Position(7, 4), new King(PieceColor.White, new Position(7, 4)));
-            _board.SetPieceAt(new Position(7, 5), new Bishop(PieceColor.White, new Position(7, 5)));
-            _board.SetPieceAt(new Position(7, 6), new Knight(PieceColor.White, new Position(7, 6)));
-            _board.SetPieceAt(new Position(7, 7), new Rook(PieceColor.White, new Position(7, 7)));
+            _board = PieceFactory.CreateBoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR");
         }
 
         private async void OnCellClick(object? sender, EventArgs e)

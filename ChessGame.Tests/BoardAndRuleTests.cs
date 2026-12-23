@@ -1,4 +1,5 @@
-﻿using ChessGame.Core.Commands;
+﻿using ChessGame.Core.Arcade;
+using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
@@ -110,12 +111,25 @@ namespace ChessGame.Tests
             var storage = new JsonSaveStorage();
             string tempFile = Path.Combine(Path.GetTempPath(), $"test_save_{Guid.NewGuid()}.json");
 
-            var dto = new GameSaveDto("LV01", StandardStartFen, 45, 1, DateTime.UtcNow);
+            // Lưu một ván có 2 nước đi
+            var config = new MatchConfig { Mode = GameMode.StandardLocalPvP, WhitePlayerName = "An" };
+            var dto = new GameSaveDto(config, new List<string> { "e2e4", "e7e5" }, 300, 280, 1, DateTime.Now);
             storage.SaveGame(tempFile, dto);
 
+            // Mở lại: thông tin phải còn đủ
             var loaded = storage.LoadGame(tempFile);
-            Assert.Equal(StandardStartFen, loaded.FenString);
-            Assert.Equal(45, loaded.ElapsedSeconds);
+            Assert.Equal("An", loaded.Config.WhitePlayerName);
+            Assert.Equal(280, loaded.BlackSeconds);
+
+            // Đi lại các nước đã lưu thì ra đúng thế cờ và đúng lượt
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            foreach (string text in loaded.Moves)
+                board.ApplyMove(BoardAnalyzer.FindMove(board, text));
+            Assert.Equal("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR", board.ToFenString());
+            Assert.Equal(PieceColor.White, board.CurrentTurn);
+
+            // Nước đi sai luật trong file thì phải báo file hỏng
+            Assert.Throws<SaveCorruptedException>(() => BoardAnalyzer.FindMove(board, "a1a8"));
 
             File.WriteAllText(tempFile, "{ invalid_json ");
             Assert.Throws<SaveCorruptedException>(() => storage.LoadGame(tempFile));

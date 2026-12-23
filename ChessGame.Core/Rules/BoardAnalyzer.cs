@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ChessGame.Core.Exceptions;
+using System;
 using System.Linq;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
@@ -16,6 +17,16 @@ namespace ChessGame.Core.Rules
             var (fr, fc) = ResolveCoords(move.From);
             var (tr, tc) = ResolveCoords(move.To);
             return $"{(char)('a' + fc)}{8 - fr}{(char)('a' + tc)}{8 - tr}";
+        }
+
+        // Đổi nước đi thành chữ để ghi vào file, ví dụ "e2e4" hoặc "a7a8Queen" (phong cấp)
+        public static string MoveToText(MoveCommand move) => ToUci(move) + move.PromotionType;
+
+        // Đọc ngược: tìm nước đi HỢP LỆ khớp với chữ trong file, không có thì coi như file hỏng
+        public static MoveCommand FindMove(BoardState board, string text)
+        {
+            return board.GetAllValidMoves(board.CurrentTurn).FirstOrDefault(m => MoveToText(m) == text)
+                   ?? throw new SaveCorruptedException($"Nước đi '{text}' trong file lưu không hợp lệ.");
         }
 
         public static int GetPiecePoint(PieceType type) => type switch
@@ -59,16 +70,8 @@ namespace ChessGame.Core.Rules
 
         public static ChessPiece ClonePieceAt(ChessPiece source, Position newPos)
         {
-            ChessPiece cloned = source.Type switch
-            {
-                PieceType.Queen => new Queen(source.Color, newPos),
-                PieceType.Rook => new Rook(source.Color, newPos),
-                PieceType.Bishop => new Bishop(source.Color, newPos),
-                PieceType.Knight => new Knight(source.Color, newPos),
-                PieceType.King => new King(source.Color, newPos),
-                _ => new Pawn(source.Color, newPos)
-            };
-            cloned.HasMoved = source.HasMoved;
+            ChessPiece cloned = source.Clone();   // quân cờ tự tạo bản sao của chính nó
+            cloned.CurrentPosition = newPos;      // đặt bản sao vào ô mới
             return cloned;
         }
 

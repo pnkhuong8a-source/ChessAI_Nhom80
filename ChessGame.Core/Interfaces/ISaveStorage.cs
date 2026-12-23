@@ -1,6 +1,7 @@
-﻿namespace ChessGame.Core.Interfaces
+﻿using ChessGame.Core.Arcade;
+namespace ChessGame.Core.Interfaces
 {
-    public record GameSaveDto(string LevelId, string FenString, int ElapsedSeconds, int HintUsedCount, DateTime SavedAt);
+    public record GameSaveDto(MatchConfig Config, List<string> Moves, int WhiteSeconds, int BlackSeconds, int UndoUsedCount, DateTime SavedAt);
     public record LevelConfigDto(string LevelId, string Title, string Difficulty, string InitialFen, int BaseScore, int TimeLimitSeconds);
     public record HighScoreEntryDto(string PlayerName, string LevelId, int Score, DateTime AchievedAt);
 
