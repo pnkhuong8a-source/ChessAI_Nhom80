@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -29,22 +30,44 @@ namespace ChessGame.Data.Repositories
                 string json = File.ReadAllText(_historyFilePath);
                 return JsonSerializer.Deserialize<List<RecordedMatchItem>>(json) ?? new List<RecordedMatchItem>();
             }
-            catch
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
+                Debug.WriteLine($"[MatchHistory] Không đọc được lịch sử trận: {ex.Message}");
+                BackupBrokenFile(_historyFilePath);   // giữ lại dữ liệu cũ trước khi bị ghi đè
                 return new List<RecordedMatchItem>();
             }
         }
 
         public void SaveAll(List<RecordedMatchItem> items)
         {
-            string? dir = Path.GetDirectoryName(_historyFilePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            try
             {
-                Directory.CreateDirectory(dir);
-            }
+                string? dir = Path.GetDirectoryName(_historyFilePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
 
-            string json = JsonSerializer.Serialize(items, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_historyFilePath, json);
+                string json = JsonSerializer.Serialize(items, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_historyFilePath + ".tmp", json);                       // ghi ra file tạm trước
+                File.Move(_historyFilePath + ".tmp", _historyFilePath, overwrite: true); // xong mới thay file thật
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[MatchHistory] Không ghi được lịch sử trận: {ex.Message}");
+            }
+        }
+
+        // File đọc bị lỗi -> chép sang file .bak để không mất dữ liệu cũ
+        private static void BackupBrokenFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Copy(path, $"{path}.loi_{DateTime.Now:yyyyMMdd_HHmmss}.bak", overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[MatchHistory] Không sao lưu được file lỗi: {ex.Message}");
+            }
         }
 
         public List<RecordedMatchItem> RecordResult(

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -92,16 +93,42 @@ namespace ChessGame.Data.Repositories
                 }
                 return list;
             }
-            catch
+                        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
+                Debug.WriteLine($"[Accounts] Không đọc được accounts.json: {ex.Message}");
+                BackupBrokenFile(_accountsFile);   // giữ lại dữ liệu cũ trước khi bị ghi đè
                 return new List<UserAccountRecord>();
             }
         }
 
-        private void SaveAll(List<UserAccountRecord> accounts)
+        private bool SaveAll(List<UserAccountRecord> accounts)
         {
-            string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_accountsFile, json);
+            try
+            {
+                string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_accountsFile + ".tmp", json);                   // ghi ra file tạm trước
+                File.Move(_accountsFile + ".tmp", _accountsFile, overwrite: true); // xong mới thay file thật
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[Accounts] Không ghi được accounts.json: {ex.Message}");
+                return false;
+            }
+        }
+
+        // File đọc bị lỗi -> chép sang file .bak để không mất dữ liệu cũ
+        private static void BackupBrokenFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Copy(path, $"{path}.loi_{DateTime.Now:yyyyMMdd_HHmmss}.bak", overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[Accounts] Không sao lưu được file lỗi: {ex.Message}");
+            }
         }
 
         public void UpdateAccount(UserAccountRecord updated)
@@ -139,7 +166,8 @@ namespace ChessGame.Data.Repositories
                 AvatarId = "knight",
                 MatchHistory = new List<MatchHistoryRecord>()
             });
-            SaveAll(accounts);
+            if (!SaveAll(accounts))
+                return (false, "Không lưu được tài khoản (lỗi ghi file). Vui lòng thử lại.");
             return (true, $"Chào mừng {fullName} ({nationality})!\nĐăng ký thành công, bạn có thể đăng nhập ngay bây giờ.");
         }
 

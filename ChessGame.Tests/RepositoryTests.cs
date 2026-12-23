@@ -125,5 +125,22 @@ namespace ChessGame.Tests
             Assert.Equal("Loss", all[0].Outcome);
             Assert.Equal("Win", all[1].Outcome);
         }
+
+        [Fact]
+        public void AccountRepository_CorruptedFile_IsBackedUp_NotLost()
+        {
+            // File tài khoản bị hỏng
+            string accountsFile = Path.Combine(_tempDir, "accounts.json");
+            File.WriteAllText(accountsFile, "{ du lieu bi hong");
+
+            var repo = new JsonAccountRepository(_tempDir);
+            var reg = repo.Register("Nguoi Moi", "newbie", "secret123", "Việt Nam");
+
+            // Đăng ký vẫn được, và dữ liệu cũ được giữ lại trong file .bak
+            Assert.True(reg.Success);
+            var backups = Directory.GetFiles(_tempDir, "accounts.json.loi_*.bak");
+            Assert.Single(backups);
+            Assert.Equal("{ du lieu bi hong", File.ReadAllText(backups[0]));
+        }
     }
 }
