@@ -177,7 +177,22 @@ namespace ChessGame.Core.Rules
             if (blackPieces.Count == 1 && whitePieces.Count == 2 &&
                 whitePieces.Any(p => p.Type == PieceType.Bishop || p.Type == PieceType.Knight)) return true;
 
+            // Ngoài 2 Vua chỉ còn Tượng, và mọi Tượng đứng cùng màu ô -> không bên nào chiếu hết được
+            var others = whitePieces.Concat(blackPieces).Where(p => p.Type != PieceType.King).ToList();
+            if (others.Count > 0 && others.All(p => p.Type == PieceType.Bishop))
+            {
+                int firstColor = SquareColor(others[0]);
+                if (others.All(p => SquareColor(p) == firstColor))
+                    return true;
+            }
+
             return false;
+        }
+
+        // Màu ô của quân cờ: 0 hoặc 1 (hai ô cạnh nhau luôn khác màu)
+        private static int SquareColor(ChessPiece piece)
+        {
+            return (piece.CurrentPosition.Row + piece.CurrentPosition.Col) % 2;
         }
 
         public static GameStatus EvaluateGameStatus(BoardState board, PieceColor turnColor)

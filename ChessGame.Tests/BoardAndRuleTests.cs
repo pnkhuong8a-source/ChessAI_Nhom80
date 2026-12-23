@@ -251,5 +251,22 @@ namespace ChessGame.Tests
             Assert.False(board.IsThreefoldRepetition());
         }
 
+        [Fact]
+        public void Test31_KingBishop_vs_KingBishop_SameSquareColor_IsDraw()
+        {
+            // Tượng Trắng c1 và Tượng Đen c5 cùng màu ô -> hòa
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/2b5/8/8/8/2B1K3");
+            Assert.True(RuleEngine.HasInsufficientMaterial(board));
+            Assert.Equal(GameStatus.Draw, RuleEngine.EvaluateGameStatus(board, PieceColor.White));
+        }
+
+        [Fact]
+        public void Test32_KingBishop_vs_KingBishop_DifferentSquareColor_IsNotDraw()
+        {
+            // Tượng Trắng c1 và Tượng Đen c4 khác màu ô -> vẫn chơi tiếp
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/2b5/8/8/2B1K3");
+            Assert.False(RuleEngine.HasInsufficientMaterial(board));
+        }
+
     }
 }
