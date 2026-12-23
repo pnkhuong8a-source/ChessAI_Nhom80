@@ -184,5 +184,21 @@ namespace ChessGame.Tests
             var blackMoves = board.GetAllValidMoves(PieceColor.Black);
             Assert.DoesNotContain(blackMoves, m => board.GetPieceAt(m.To)?.Type == PieceType.King);
         }
+
+        [Fact]
+        public void Test27_EnPassant_CannotCaptureOwnPawn_AfterExtraTurn()
+        {
+            // Trắng đi e2-e4, rồi được đi tiếp (giống thẻ Lượt Đi Kép)
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/3P4/8/4P3/4K3");
+            var e2e4 = board.GetAllValidMoves(PieceColor.White)
+                .First(m => m.From == new Position(6, 4) && m.To == new Position(4, 4));
+            board.ApplyMove(e2e4);
+            board.SetCurrentTurn(PieceColor.White);
+
+            // Tốt d4 KHÔNG được "bắt qua đường" Tốt e4 của chính mình
+            var whiteMoves = board.GetAllValidMoves(PieceColor.White);
+            Assert.DoesNotContain(whiteMoves, m => m.IsEnPassant);
+        }
+
     }
 }

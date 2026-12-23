@@ -103,7 +103,8 @@ namespace ChessGame.Core.Rules
                 if (piece.Type == PieceType.Pawn && board.LastMove != null)
                 {
                     var last = board.LastMove;
-                    if (last.MovedPiece.Type == PieceType.Pawn &&
+                      if (last.MovedPiece.Type == PieceType.Pawn &&
+                        last.MovedPiece.Color != color &&          // phải là Tốt của ĐỐI PHƯƠNG
                         Math.Abs(last.From.Row - last.To.Row) == 2 &&
                         last.To.Row == piece.CurrentPosition.Row &&
                         Math.Abs(last.To.Col - piece.CurrentPosition.Col) == 1)
