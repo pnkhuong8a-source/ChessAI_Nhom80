@@ -268,5 +268,13 @@ namespace ChessGame.Tests
             Assert.False(RuleEngine.HasInsufficientMaterial(board));
         }
 
+        [Fact]
+        public void Test33_SquareDefendedByKing_IsDetected()
+        {
+            // Ô d7 nằm cạnh Vua Đen e8 -> được Vua Đen bảo vệ
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
+            Assert.True(BoardAnalyzer.IsSquareDefendedByColor(board, new Position(1, 3), PieceColor.Black));
+        }
+
     }
 }

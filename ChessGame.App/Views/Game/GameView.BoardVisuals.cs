@@ -176,34 +176,46 @@ namespace ChessGame.App.Views
                 if (_whiteSeconds > 0) _whiteSeconds--;
                 UpdateClockLabels();
                 if (_whiteSeconds == 0)
-                {
-                    _gameStatus = GameStatus.Checkmate;
-                    _clockTimer?.Stop();
-                    AudioManager.PlayGameOver();
-                    UpdateTurnStatusPanel($"⌛ HẾT GIỜ! {_blackDisplayName.ToUpper()} THẮNG", $"{_whiteDisplayName} đã hết thời gian suy nghĩ.");
-                    ConcludeMatch(
-                        winnerSide: PieceColor.Black,
-                        reason: $"Hết giờ! {_blackDisplayName} giành chiến thắng ván đấu.",
-                        isDraw: false);
-                }
+                    HandleTimeout(PieceColor.White);
             }
             else
             {
                 if (_blackSeconds > 0) _blackSeconds--;
                 UpdateClockLabels();
                 if (_blackSeconds == 0)
-                {
-                    _gameStatus = GameStatus.Checkmate;
-                    _clockTimer?.Stop();
-                    AudioManager.PlayGameOver();
-                    UpdateTurnStatusPanel($"⌛ HẾT GIỜ! {_whiteDisplayName.ToUpper()} THẮNG", $"{_blackDisplayName} đã hết thời gian suy nghĩ.");
-                    ConcludeMatch(
-                        winnerSide: PieceColor.White,
-                        reason: $"Hết giờ! {_whiteDisplayName} giành chiến thắng ván đấu.",
-                        isDraw: false);
-                }
+                    HandleTimeout(PieceColor.Black);
             }
         }
+
+        // Một bên hết giờ. Theo luật FIDE: nếu bên kia không đủ quân để chiếu hết thì HÒA, ngược lại bên kia THẮNG.
+        private void HandleTimeout(PieceColor flaggedSide)
+        {
+            PieceColor otherSide = flaggedSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            _clockTimer?.Stop();
+            AudioManager.PlayGameOver();
+
+            if (!CanStillCheckmate(otherSide))
+            {
+                _gameStatus = GameStatus.Draw;
+                UpdateTurnStatusPanel("⌛ HẾT GIỜ - HÒA", $"{GetPlayerName(otherSide)} không đủ quân để chiếu hết.");
+                ConcludeMatch(null, $"{GetPlayerName(flaggedSide)} hết giờ nhưng đối thủ không đủ quân chiếu hết. Ván cờ hòa!", isDraw: true);
+                return;
+            }
+
+            _gameStatus = GameStatus.Checkmate;
+            UpdateTurnStatusPanel($"⌛ HẾT GIỜ! {GetPlayerName(otherSide).ToUpper()} THẮNG", $"{GetPlayerName(flaggedSide)} đã hết thời gian suy nghĩ.");
+            ConcludeMatch(otherSide, $"Hết giờ! {GetPlayerName(otherSide)} giành chiến thắng ván đấu.", isDraw: false);
+        }
+
+        // Chỉ còn Vua, hoặc Vua + 1 Mã/Tượng -> không thể chiếu hết
+        private bool CanStillCheckmate(PieceColor side)
+        {
+            var pieces = _board.GetAllPieces(side).Where(p => p.Type != PieceType.King).ToList();
+            if (pieces.Count == 0) return false;
+            if (pieces.Count == 1 && pieces[0].Type is PieceType.Bishop or PieceType.Knight) return false;
+            return true;
+        }
+
 
         private void UpdateClockLabels()
         {

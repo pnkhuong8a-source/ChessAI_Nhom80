@@ -70,7 +70,14 @@ namespace ChessGame.Data.Repositories
 
                 return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
             }
-            catch
+
+            catch (Exception ex) when (ex is FormatException or ArgumentException)
+            {
+                // Chuỗi mật khẩu đã lưu bị sai định dạng -> coi như sai mật khẩu
+                Debug.WriteLine($"[Accounts] Mật khẩu đã lưu sai định dạng: {ex.Message}");
+                return false;
+            }
+
             {
                 return false;
             }
@@ -219,7 +226,13 @@ namespace ChessGame.Data.Repositories
             {
                 return JsonSerializer.Deserialize<UserAccountRecord>(File.ReadAllText(_rememberFile));
             }
-            catch
+
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[Accounts] Không đọc được file nhớ đăng nhập: {ex.Message}");
+                return null;
+            }
+
             {
                 return null;
             }

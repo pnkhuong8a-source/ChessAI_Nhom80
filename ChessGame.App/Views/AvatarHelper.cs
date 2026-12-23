@@ -142,7 +142,13 @@ namespace ChessGame.App.Views
                 _imageCache[fullPath] = (lastWrite, img);
                 return img;
             }
-            catch
+
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Avatar] Không đọc được ảnh '{fileName}': {ex.Message}");
+                return null;
+            }
+
             {
                 return null;
             }

@@ -136,6 +136,19 @@ namespace ChessGame.Core.Rules
                 }
             }
 
+            // Vua cũng bảo vệ được 8 ô xung quanh nó
+            for (int dr = -1; dr <= 1; dr++)
+            {
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    if (dr == 0 && dc == 0) continue;
+                    var p = board.GetPieceAt(new Position(tr + dr, tc + dc));
+                    if (p != null && p.Color == defenderColor && p.Type == PieceType.King)
+                        return true;
+                }
+            }
+
+
             int[,] ortho = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
             for (int d = 0; d < 4; d++)
             {
