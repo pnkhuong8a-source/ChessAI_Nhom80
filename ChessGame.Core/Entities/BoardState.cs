@@ -12,6 +12,8 @@ namespace ChessGame.Core.Entities
         private readonly Stack<MoveCommand> _moveHistory = new();
         private readonly Dictionary<string, int> _fenRepetitionCount = new();
 
+        private string? _startPositionKey;   // thế cờ lúc bắt đầu ván
+
         public PieceColor CurrentTurn { get; private set; } = PieceColor.White;
         public void SetCurrentTurn(PieceColor turn) => CurrentTurn = turn;
         public MoveCommand? LastMove => _moveHistory.Count > 0 ? _moveHistory.Peek() : null;
@@ -58,6 +60,10 @@ namespace ChessGame.Core.Entities
         /// </param>
         public void ApplyMove(MoveCommand move, bool trackRepetition = true)
         {
+            // Ghi nhớ thế cờ xuất phát (chỉ 1 lần, TRƯỚC khi đi nước đầu tiên)
+            if (trackRepetition && _startPositionKey == null)
+                _startPositionKey = PositionKey();
+
             move.WasFirstMove = move.MovedPiece.HasMoved;
             move.PreviousHalfMoveClock = HalfMoveClock;
 
@@ -119,13 +125,14 @@ namespace ChessGame.Core.Entities
                 HalfMoveClock++;
 
             _moveHistory.Push(move);
+            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+
+            // Đếm thế cờ SAU khi đổi lượt, để khóa có cả "lượt của ai"
             if (trackRepetition)
             {
-                string fen = ToFenString();
-                _fenRepetitionCount[fen] = _fenRepetitionCount.GetValueOrDefault(fen, 0) + 1;
+                string key = PositionKey();
+                _fenRepetitionCount[key] = _fenRepetitionCount.GetValueOrDefault(key, 0) + 1;
             }
-
-            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
         }
 
         public void UndoMove(MoveCommand move, bool trackRepetition = true)
@@ -135,7 +142,7 @@ namespace ChessGame.Core.Entities
 
             if (trackRepetition)
             {
-                string currentFen = ToFenString();
+                string currentFen = PositionKey();
                 if (_fenRepetitionCount.TryGetValue(currentFen, out int count))
                 {
                     if (count <= 1)
@@ -185,7 +192,16 @@ namespace ChessGame.Core.Entities
 
         public int TrackedPositionCount => _fenRepetitionCount.Count;
 
-        public bool IsThreefoldRepetition() => _fenRepetitionCount.GetValueOrDefault(ToFenString(), 0) >= 3;
+        public bool IsThreefoldRepetition()
+        {
+            string key = PositionKey();
+            int count = _fenRepetitionCount.GetValueOrDefault(key, 0);
+            if (key == _startPositionKey) count++;   // thế cờ xuất phát được tính là 1 lần xuất hiện
+            return count >= 3;
+        }
+
+        // Hai thế cờ chỉ "giống nhau" khi cùng vị trí quân VÀ cùng đến lượt một bên
+        private string PositionKey() => ToFenString() + (CurrentTurn == PieceColor.White ? " w" : " b");
 
         public string ToFenString()
         {

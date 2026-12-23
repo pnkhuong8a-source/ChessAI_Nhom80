@@ -223,5 +223,33 @@ namespace ChessGame.Tests
             Assert.Equal(before, board.ToFenString());
         }
 
+        // Hàm phụ: đi lần lượt các nước theo kiểu "g1f3"
+        private static void PlayUci(BoardState board, params string[] moves)
+        {
+            foreach (var uci in moves)
+            {
+                var move = board.GetAllValidMoves(board.CurrentTurn).First(m => BoardAnalyzer.ToUci(m) == uci);
+                board.ApplyMove(move);
+            }
+        }
+
+        [Fact]
+        public void Test29_Threefold_CountsStartingPosition()
+        {
+            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
+            // Mã ra rồi về 2 lần -> thế cờ xuất phát xuất hiện lần thứ 3
+            PlayUci(board, "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8");
+            Assert.True(board.IsThreefoldRepetition());
+        }
+
+        [Fact]
+        public void Test30_Threefold_SamePiecesButDifferentSideToMove_IsNotRepetition()
+        {
+            // Xe Trắng đi qua lại 2 ô, Vua Đen đi vòng 3 ô -> cùng vị trí quân nhưng khác lượt đi
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/R3K3");
+            PlayUci(board, "a1a2", "e8d8", "a2a1", "d8d7", "a1a2", "d7e8", "a2a1", "e8d8", "a1a2", "d8d7", "a2a1", "d7e8", "a1a2");
+            Assert.False(board.IsThreefoldRepetition());
+        }
+
     }
 }
