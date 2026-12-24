@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
+using ChessGame.App.Views.Dialogs;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Rules;
@@ -185,6 +186,31 @@ namespace ChessGame.App.Views
                 if (_blackSeconds == 0)
                     HandleTimeout(PieceColor.Black);
             }
+        }
+
+        // ==================== TẠM DỪNG ====================
+        private bool _isPaused;
+
+        private void BtnPause_Click(object? sender, EventArgs e)
+        {
+            if (_isPaused || _gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
+
+            _isPaused = true;
+            _clockTimer?.Stop();
+            pnlBoardGrid.Visible = false;   // che bàn cờ để không ai ngồi nghĩ khi đồng hồ đã dừng
+
+            GameModalDialogs.ShowGameDialog(this.FindForm(), "Đã tạm dừng",
+                "Đồng hồ đang dừng và bàn cờ được che lại.", isConfirm: false, confirmText: "Chơi tiếp");
+
+            pnlBoardGrid.Visible = true;
+            _isPaused = false;
+            StartMatchClock();
+        }
+
+        // Bot nghĩ xong lúc đang tạm dừng thì chờ, bấm Chơi tiếp mới đi
+        private async Task WaitWhilePaused()
+        {
+            while (_isPaused) await Task.Delay(100);
         }
 
         // Một bên hết giờ. Theo luật FIDE: nếu bên kia không đủ quân để chiếu hết thì HÒA, ngược lại bên kia THẮNG.

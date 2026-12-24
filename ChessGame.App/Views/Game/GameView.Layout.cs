@@ -517,7 +517,7 @@ namespace ChessGame.App.Views
 
             btnFlipBoard = new Button
             {
-                Text = "⇅ Xoay bàn cờ",
+                Text = "⇅ Xoay bàn",
                 Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
                 Height = 40,
                 UseCompatibleTextRendering = true,
@@ -535,7 +535,7 @@ namespace ChessGame.App.Views
 
             btnSound = new Button
             {
-                Text = AudioManager.IsMuted ? "✕ Âm thanh: TẮT" : "♪ Âm thanh: BẬT",
+                Text = AudioManager.IsMuted ? "✕ Tiếng: TẮT" : "♪ Tiếng: BẬT",
                 Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
                 Height = 40,
                 UseCompatibleTextRendering = true,
@@ -545,10 +545,40 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnSound, 12);
             btnSound.Click += (s, e) =>
             {
-                AudioManager.IsMuted = !AudioManager.IsMuted;
-                btnSound.Text = AudioManager.IsMuted ? "✕ Âm thanh: TẮT" : "♪ Âm thanh: BẬT";
+                AudioManager.ToggleSound();
+                btnSound.Text = AudioManager.IsMuted ? "✕ Tiếng: TẮT" : "♪ Tiếng: BẬT";
             };
             pnlSideCard.Controls.Add(btnSound);
+
+            btnMusic = new Button
+            {
+                Text = AudioManager.IsMusicOn ? "♫ Nhạc: BẬT" : "✕ Nhạc: TẮT",
+                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
+                Height = 40,
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnMusic, 12);
+            btnMusic.Click += (s, e) =>
+            {
+                AudioManager.ToggleMusic();
+                btnMusic.Text = AudioManager.IsMusicOn ? "♫ Nhạc: BẬT" : "✕ Nhạc: TẮT";
+            };
+            pnlSideCard.Controls.Add(btnMusic);
+
+            btnPause = new Button
+            {
+                Text = "Ⅱ Tạm dừng",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Height = 40,
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnPause, 12);
+            btnPause.Click += BtnPause_Click;
+            pnlSideCard.Controls.Add(btnPause);
 
             btnResign = new Button
             {
@@ -861,11 +891,15 @@ namespace ChessGame.App.Views
             int row1Y = resignY - btnGap - 40;
 
             btnBackLobby.Bounds = new Rectangle(18, leaveY, sideInnerW, 44);
-            btnResign.Bounds = new Rectangle(18, resignY, sideInnerW, 40);
 
             int halfBtnW = (sideInnerW - btnGap) / 2;
-            btnFlipBoard.Bounds = new Rectangle(18, row1Y, halfBtnW, 40);
-            btnSound.Bounds = new Rectangle(18 + halfBtnW + btnGap, row1Y, sideInnerW - halfBtnW - btnGap, 40);
+            btnPause.Bounds = new Rectangle(18, resignY, halfBtnW, 40);
+            btnResign.Bounds = new Rectangle(18 + halfBtnW + btnGap, resignY, halfBtnW, 40);
+
+            int thirdBtnW = (sideInnerW - btnGap * 2) / 3;
+            btnFlipBoard.Bounds = new Rectangle(18, row1Y, thirdBtnW, 40);
+            btnSound.Bounds = new Rectangle(18 + thirdBtnW + btnGap, row1Y, thirdBtnW, 40);
+            btnMusic.Bounds = new Rectangle(18 + (thirdBtnW + btnGap) * 2, row1Y, thirdBtnW, 40);
 
             int topOfControlsY = row1Y;
             if (btnUndoMove != null && btnUndoMove.Visible)

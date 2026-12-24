@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using ChessGame.Data;
 
 namespace ChessGame.App
 {
@@ -26,7 +27,14 @@ namespace ChessGame.App
         [DllImport("winmm.dll", SetLastError = true)]
         private static extern bool PlaySound(IntPtr pszSound, IntPtr hmod, uint fdwSound);
 
+        // Dùng riêng cho nhạc nền: PlaySound chỉ phát được 1 tiếng một lúc, nên nhạc phải đi đường khác
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+        private static extern int mciSendString(string command, StringBuilder? result, int resultLength, IntPtr callback);
+
+        private static readonly string SettingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
+
         public static bool IsMuted { get; set; } = false;
+        public static bool IsMusicOn { get; private set; } = true;
 
         static AudioManager()
         {
@@ -161,6 +169,38 @@ namespace ChessGame.App
                 Debug.WriteLine($"[AudioManager] Lỗi phát âm thanh: {ex.Message}");
             }
         }
+
+        // Gọi 1 lần khi mở game: đọc cài đặt cũ rồi bật nhạc
+        public static void LoadSettings()
+        {
+            var settings = JsonSettings.Load(SettingsPath);
+            IsMuted = !settings.SoundOn;
+            IsMusicOn = settings.MusicOn;
+
+            string path = Path.Combine(SoundsFolder, "music.mp3");
+            mciSendString($"open \"{path}\" type mpegvideo alias music", null, 0, IntPtr.Zero);
+            mciSendString("setaudio music volume to 250", null, 0, IntPtr.Zero);   // tối đa là 1000
+            UpdateMusic();
+        }
+
+        public static void ToggleSound()
+        {
+            IsMuted = !IsMuted;
+            SaveSettings();
+        }
+
+        public static void ToggleMusic()
+        {
+            IsMusicOn = !IsMusicOn;
+            UpdateMusic();
+            SaveSettings();
+        }
+
+        private static void UpdateMusic() =>
+            mciSendString(IsMusicOn ? "play music repeat" : "pause music", null, 0, IntPtr.Zero);
+
+        private static void SaveSettings() =>
+            JsonSettings.Save(SettingsPath, new GameSettings(SoundOn: !IsMuted, MusicOn: IsMusicOn));
 
         public static void PlayMove() => PlayPtr(_movePtr);
         public static void PlayCapture() => PlayPtr(_capturePtr != IntPtr.Zero ? _capturePtr : _movePtr);

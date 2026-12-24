@@ -193,6 +193,8 @@ namespace ChessGame.App.Views
         private Button? btnUndoMove;
         private Button btnFlipBoard = null!;
         private Button btnSound = null!;
+        private Button btnMusic = null!;
+        private Button btnPause = null!;
         private Button btnResign = null!;
         private Button btnBackLobby = null!;
 
@@ -647,6 +649,7 @@ namespace ChessGame.App.Views
                     }
 
                     await Task.Delay(1200);
+                    await WaitWhilePaused();
                     if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                     {
                         _isAiThinking = false;
@@ -666,6 +669,7 @@ namespace ChessGame.App.Views
                 GiveExtraTurn(_botColor);
                 UpdateTurnStatusPanel($"⏳ {botName.ToUpper()} — LƯỢT ĐI KÉP!", "Đối thủ được đi thêm 1 nước liên tiếp...");
                 await Task.Delay(750);
+                await WaitWhilePaused();
                 if (!this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
                 {
                     await ExecuteSingleBotMoveAsync(isOpeningFirstMove: false);
@@ -708,6 +712,7 @@ namespace ChessGame.App.Views
                 botOwnMoves));
 
             await thinkDelayTask;
+            await WaitWhilePaused();
 
             if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                 return;

@@ -35,5 +35,28 @@ namespace ChessGame.Tests
         {
             Assert.Throws<SaveCorruptedException>(() => JsonGameData.LoadAll("thu-muc-khong-ton-tai"));
         }
+
+        [Fact]
+        public void Settings_SaveThenLoad_KeepsBothChoices()
+        {
+            string path = Path.GetTempFileName();
+
+            JsonSettings.Save(path, new GameSettings(SoundOn: false, MusicOn: true));
+            Assert.Equal(new GameSettings(SoundOn: false, MusicOn: true), JsonSettings.Load(path));
+
+            JsonSettings.Save(path, new GameSettings(SoundOn: true, MusicOn: false));
+            Assert.Equal(new GameSettings(SoundOn: true, MusicOn: false), JsonSettings.Load(path));
+            File.Delete(path);
+        }
+
+        [Fact]
+        public void Settings_BrokenFile_UsesDefault()
+        {
+            string path = Path.GetTempFileName();
+            File.WriteAllText(path, "{ hong");
+
+            Assert.Equal(new GameSettings(), JsonSettings.Load(path));
+            File.Delete(path);
+        }
     }
 }

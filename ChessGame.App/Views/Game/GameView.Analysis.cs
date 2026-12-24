@@ -80,6 +80,7 @@ namespace ChessGame.App.Views
             if (btnUndoMove != null) btnUndoMove.Visible = false;
             btnHint.Visible = false;
             btnResign.Enabled = false;
+            btnPause.Enabled = false;
 
             if (pnlAnalysisBox != null) pnlAnalysisBox.Visible = true;
             if (btnAnaBestMove != null) btnAnaBestMove.Visible = !_isEntertainmentMode;

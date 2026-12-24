@@ -16,6 +16,7 @@ namespace ChessGame.App
             ApplicationConfiguration.Initialize();
             // Nạp sẵn 4 file .wav vào bộ nhớ
             AudioManager.PreloadAll();
+            AudioManager.LoadSettings();
             LoadGameData();
             Application.Run(new Form1());
         }
