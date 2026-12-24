@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using ChessGame.Core.Models;
 
-namespace ChessGame.Data.Repositories
+namespace ChessGame.Core.Interfaces
 {
     public interface IPracticeProgressRepository
     {

@@ -20,6 +20,7 @@ using ChessGame.Core.Enums;
 using ChessGame.Core.Interfaces;
 using ChessGame.Core.Patterns;
 using ChessGame.Core.Rules;
+using ChessGame.Core.Services;
 
 namespace ChessGame.App.Views
 {
@@ -935,7 +936,7 @@ namespace ChessGame.App.Views
 
             _clockTimer?.Stop();
 
-            var summary = MatchRecordService.BuildAndRecordMatch(new MatchCompletionInput
+            var summary = AppServices.MatchRecords.BuildAndRecordMatch(new MatchCompletionInput
             {
                 Config = _config,
                 RoomHeaderTitle = _roomHeaderTitle,
@@ -962,7 +963,7 @@ namespace ChessGame.App.Views
                 TotalPliesCount = _totalPliesCount,
                 TurnCounter = _turnCounter,
                 MatchStartedAt = _matchStartedAt
-            });
+            }, UserSession.CurrentAccount);
 
             LastCompletedMatchSummary = summary;
             MatchRecorded?.Invoke(summary);

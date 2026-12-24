@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 
 namespace ChessGame.Data.Repositories

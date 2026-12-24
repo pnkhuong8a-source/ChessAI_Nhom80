@@ -5,12 +5,13 @@ using System.Linq;
 using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.Core.Rules;
 
-namespace ChessGame.App.Services
+namespace ChessGame.Core.Services
 {
-    internal sealed class MatchCompletionInput
+    public sealed class MatchCompletionInput
     {
         public MatchConfig Config { get; init; } = null!;
         public string RoomHeaderTitle { get; init; } = string.Empty;
@@ -39,9 +40,22 @@ namespace ChessGame.App.Services
         public DateTime MatchStartedAt { get; init; }
     }
 
-    internal static class MatchRecordService
+    // Ghi kết quả ván đấu. Nơi lưu được truyền vào qua constructor (Dependency Injection):
+    // game thật truyền vào lớp ghi file JSON, unit test truyền vào lớp giả.
+    public class MatchRecordService
     {
-        public static MatchResultSummary BuildAndRecordMatch(MatchCompletionInput input)
+        private readonly IAccountRepository _accounts;
+        private readonly IPracticeProgressRepository _practiceProgress;
+        private readonly IMatchHistoryRepository _matchHistory;
+
+        public MatchRecordService(IAccountRepository accounts, IPracticeProgressRepository practiceProgress, IMatchHistoryRepository matchHistory)
+        {
+            _accounts = accounts;
+            _practiceProgress = practiceProgress;
+            _matchHistory = matchHistory;
+        }
+
+        public MatchResultSummary BuildAndRecordMatch(MatchCompletionInput input, UserAccountRecord? currentUser)
         {
             PieceColor leftSide = input.IsLocalPvP ? PieceColor.White : input.HumanColor;
             PieceColor rightSide = leftSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
@@ -104,20 +118,18 @@ namespace ChessGame.App.Services
                 EvalHistory: input.PlyEvalHistory.ToList()
             );
 
-            SavePersistentRecords(input, summary);
+            SavePersistentRecords(input, summary, currentUser);
             return summary;
         }
 
-        private static void SavePersistentRecords(MatchCompletionInput input, MatchResultSummary summary)
+        private void SavePersistentRecords(MatchCompletionInput input, MatchResultSummary summary, UserAccountRecord? currentUser)
         {
-            var currentUser = UserSession.CurrentAccount;
-
             if (input.IsPracticeMode && input.PracticeLevel > 0)
             {
                 try
                 {
                     bool playerWon = !input.IsDraw && input.WinnerSide == input.HumanColor;
-                    AppServices.PracticeProgress.RecordResult(currentUser?.Username, input.PracticeLevel, playerWon, input.UndoUsedCount);
+                    _practiceProgress.RecordResult(currentUser?.Username, input.PracticeLevel, playerWon, input.UndoUsedCount);
                 }
                 catch (Exception ex)
                 {
@@ -174,7 +186,7 @@ namespace ChessGame.App.Services
                     ? currentUser.Username.Trim()
                     : "guest";
 
-                AppServices.MatchHistory.RecordResult(
+                _matchHistory.RecordResult(
                     username: username,
                     modeTitle: shortModeTitle,
                     modeSub: shortModeSub,
@@ -222,7 +234,7 @@ namespace ChessGame.App.Services
                     currentUser.MatchHistory.RemoveRange(100, currentUser.MatchHistory.Count - 100);
                 }
 
-                AppServices.Accounts.UpdateAccount(currentUser);
+                _accounts.UpdateAccount(currentUser);
             }
         }
 
