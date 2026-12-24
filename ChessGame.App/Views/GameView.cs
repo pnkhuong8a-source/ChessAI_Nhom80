@@ -213,7 +213,6 @@ namespace ChessGame.App.Views
         {
             _isResumed = save != null;
             _config = config ?? new MatchConfig();
-            AudioManager.PreloadAll();
 
             _isLocalPvP = _config.Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
             _isPracticeMode = _config.Mode == GameMode.PracticeVsBot;
@@ -418,8 +417,6 @@ namespace ChessGame.App.Views
             using var veilBrush = new SolidBrush(Color.FromArgb(165, 248, 244, 236));
             g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
-
-        public void RefreshBoardTheme() => CapNhatGiaoDienBanCo();
 
         private void LoadPieceImages()
         {

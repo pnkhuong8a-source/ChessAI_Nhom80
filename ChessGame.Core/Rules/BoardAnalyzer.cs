@@ -101,8 +101,6 @@ namespace ChessGame.Core.Rules
             return cloned;
         }
 
-        public static void SetBoardCurrentTurn(BoardState board, PieceColor turn) => board.SetCurrentTurn(turn);
-
         public static BoardState CloneBoardForSimulation(BoardState source)
         {
             var copy = new BoardState();

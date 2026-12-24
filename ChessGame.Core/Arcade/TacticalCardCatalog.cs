@@ -126,7 +126,7 @@ namespace ChessGame.Core.Arcade
             for (int tier = 1; tier <= 4; tier++)
             {
                 if (cards.Where(c => c.Tier == tier).Select(c => c.Effect).Distinct().Count() < 3)
-                    throw new SaveCorruptedException($"Cấp {tier} phải có ít nhất 3 loại thẻ.");
+                    throw new GameDataException($"Cấp {tier} phải có ít nhất 3 loại thẻ.");
             }
 
             CardTemplates = cards;

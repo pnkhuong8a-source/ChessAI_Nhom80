@@ -3,8 +3,8 @@ using System.Text.Json;
 
 namespace ChessGame.Data
 {
-    // Cài đặt của người chơi, mặc định bật cả hai
-    public record GameSettings(bool SoundOn = true, bool MusicOn = true);
+    // Cài đặt của người chơi. MusicVolume: 0 (tắt) đến 100
+    public record GameSettings(bool SoundOn = true, int MusicVolume = 50);
 
     // Lưu cài đặt ra file settings.json để lần mở game sau vẫn còn
     public static class JsonSettings

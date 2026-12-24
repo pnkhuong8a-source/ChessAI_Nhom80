@@ -1,12 +1,20 @@
 ﻿namespace ChessGame.Core.Exceptions
 {
-    public class InvalidMoveException : Exception
+    // Lớp cha của mọi lỗi do game tự định nghĩa
+    public abstract class ChessGameException : Exception
     {
-        public InvalidMoveException(string message) : base(message) { }
+        protected ChessGameException(string message, Exception? inner = null) : base(message, inner) { }
     }
 
-    public class SaveCorruptedException : Exception
+    // Ván cờ đã lưu (hoặc chuỗi FEN) bị hỏng
+    public class SaveCorruptedException : ChessGameException
     {
         public SaveCorruptedException(string message, Exception? inner = null) : base(message, inner) { }
+    }
+
+    // File dữ liệu game (cards.json, bot_levels.json) bị thiếu hoặc sai
+    public class GameDataException : ChessGameException
+    {
+        public GameDataException(string message, Exception? inner = null) : base(message, inner) { }
     }
 }

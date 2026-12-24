@@ -12,15 +12,12 @@ namespace ChessGame.App
         public static Color SurfaceSidebar => IsDarkMode ? ColorTranslator.FromHtml("#18191E") : ColorTranslator.FromHtml("#FBF3E5");
         public static Color SurfaceCard => IsDarkMode ? ColorTranslator.FromHtml("#1E2026") : ColorTranslator.FromHtml("#F5EDDF");
         public static Color SurfaceCardHigh => IsDarkMode ? ColorTranslator.FromHtml("#252830") : ColorTranslator.FromHtml("#EFE7DA");
-        public static Color SurfaceBorder => IsDarkMode ? ColorTranslator.FromHtml("#2A2C34") : ColorTranslator.FromHtml("#D0C5AF");
 
         // 2. Màu điểm nhấn Vàng đồng / Vàng ánh kim & Chữ
         public static Color Primary => IsDarkMode ? ColorTranslator.FromHtml("#D4AF37") : ColorTranslator.FromHtml("#735C00");
-        public static Color PrimaryContainer => ColorTranslator.FromHtml("#D4AF37");
         public static Color OnPrimary => IsDarkMode ? ColorTranslator.FromHtml("#121316") : ColorTranslator.FromHtml("#FFFFFF");
         public static Color TextPrimary => IsDarkMode ? ColorTranslator.FromHtml("#F3F4F6") : ColorTranslator.FromHtml("#1F1B13");
         public static Color TextMuted => IsDarkMode ? ColorTranslator.FromHtml("#9CA3AF") : ColorTranslator.FromHtml("#4D4635");
-        public static Color Secondary => IsDarkMode ? ColorTranslator.FromHtml("#9CA3AF") : ColorTranslator.FromHtml("#6D5D2F");
         public static Color Danger => ColorTranslator.FromHtml("#B83B3B");
 
         // 3. Màu 2 ô bàn cờ đồng bộ với giao diện Sáng / Tối

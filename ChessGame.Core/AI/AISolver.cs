@@ -274,9 +274,6 @@ namespace ChessGame.Core.AI
             return captures;
         }
 
-        private static bool IsCapture(BoardState board, MoveCommand move) =>
-            move.IsEnPassant || board.GetPieceAt(move.To) != null;
-
         /// <summary>
         /// Sắp xếp nước đi: phong cấp trước, rồi các nước ăn quân theo MVV-LVA
         /// (ăn quân ĐẮT bằng quân RẺ trước, ví dụ Tốt ăn Hậu xét trước Hậu ăn Tốt).

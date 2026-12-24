@@ -15,7 +15,7 @@ namespace ChessGame.Tests
             var cards = TacticalCardCatalog.CardTemplates.ToList();
             cards.RemoveAll(c => c.Effect is TacticalCardEffect.RevivePawn or TacticalCardEffect.PawnSprint);
 
-            Assert.Throws<SaveCorruptedException>(() => TacticalCardCatalog.UseCards(cards));
+            Assert.Throws<GameDataException>(() => TacticalCardCatalog.UseCards(cards));
         }
 
         [Theory]
@@ -27,13 +27,13 @@ namespace ChessGame.Tests
             var levels = Enumerable.Range(1, count)
                 .Select(i => new BotLevel(i, "Cấp " + i, depth, 0, 0, 0)).ToList();
 
-            Assert.Throws<SaveCorruptedException>(() => BotMoveSelector.UseLevels(levels));
+            Assert.Throws<GameDataException>(() => BotMoveSelector.UseLevels(levels));
         }
 
         [Fact]
         public void LoadAll_MissingFolder_ThrowsInsteadOfCrashing()
         {
-            Assert.Throws<SaveCorruptedException>(() => JsonGameData.LoadAll("thu-muc-khong-ton-tai"));
+            Assert.Throws<GameDataException>(() => JsonGameData.LoadAll("thu-muc-khong-ton-tai"));
         }
 
         [Fact]
@@ -41,11 +41,11 @@ namespace ChessGame.Tests
         {
             string path = Path.GetTempFileName();
 
-            JsonSettings.Save(path, new GameSettings(SoundOn: false, MusicOn: true));
-            Assert.Equal(new GameSettings(SoundOn: false, MusicOn: true), JsonSettings.Load(path));
+            JsonSettings.Save(path, new GameSettings(SoundOn: false, MusicVolume: 25));
+            Assert.Equal(new GameSettings(SoundOn: false, MusicVolume: 25), JsonSettings.Load(path));
 
-            JsonSettings.Save(path, new GameSettings(SoundOn: true, MusicOn: false));
-            Assert.Equal(new GameSettings(SoundOn: true, MusicOn: false), JsonSettings.Load(path));
+            JsonSettings.Save(path, new GameSettings(SoundOn: true, MusicVolume: 0));
+            Assert.Equal(new GameSettings(SoundOn: true, MusicVolume: 0), JsonSettings.Load(path));
             File.Delete(path);
         }
 

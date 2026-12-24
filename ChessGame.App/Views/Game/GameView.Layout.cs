@@ -552,7 +552,7 @@ namespace ChessGame.App.Views
 
             btnMusic = new Button
             {
-                Text = AudioManager.IsMusicOn ? "♫ Nhạc: BẬT" : "✕ Nhạc: TẮT",
+                Text = GetMusicButtonText(),
                 Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
                 Height = 40,
                 UseCompatibleTextRendering = true,
@@ -562,8 +562,8 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnMusic, 12);
             btnMusic.Click += (s, e) =>
             {
-                AudioManager.ToggleMusic();
-                btnMusic.Text = AudioManager.IsMusicOn ? "♫ Nhạc: BẬT" : "✕ Nhạc: TẮT";
+                AudioManager.ChangeMusicVolume();
+                btnMusic.Text = GetMusicButtonText();
             };
             pnlSideCard.Controls.Add(btnMusic);
 
@@ -608,6 +608,9 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(false);
         }
+
+        private static string GetMusicButtonText() =>
+            AudioManager.MusicVolume > 0 ? $"♫ Nhạc: {AudioManager.MusicVolume}%" : "✕ Nhạc: TẮT";
 
         private Panel CreatePlayerStrip(
             PieceColor stripColorSide,

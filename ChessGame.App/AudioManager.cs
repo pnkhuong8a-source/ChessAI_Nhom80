@@ -34,7 +34,7 @@ namespace ChessGame.App
         private static readonly string SettingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
 
         public static bool IsMuted { get; set; } = false;
-        public static bool IsMusicOn { get; private set; } = true;
+        public static int MusicVolume { get; private set; }   // 0 (tắt) đến 100
 
         static AudioManager()
         {
@@ -45,9 +45,6 @@ namespace ChessGame.App
 
             AppDomain.CurrentDomain.ProcessExit += (_, _) => ReleasePinnedBuffers();
         }
-
-        // Giữ lại hàm này để tương thích nếu nơi khác đang gọi
-        public static void PreloadAll() { }
 
         private static void ReleasePinnedBuffers()
         {
@@ -175,11 +172,10 @@ namespace ChessGame.App
         {
             var settings = JsonSettings.Load(SettingsPath);
             IsMuted = !settings.SoundOn;
-            IsMusicOn = settings.MusicOn;
+            MusicVolume = Math.Clamp(settings.MusicVolume, 0, 100);
 
             string path = Path.Combine(SoundsFolder, "music.mp3");
             mciSendString($"open \"{path}\" type mpegvideo alias music", null, 0, IntPtr.Zero);
-            mciSendString("setaudio music volume to 250", null, 0, IntPtr.Zero);   // tối đa là 1000
             UpdateMusic();
         }
 
@@ -189,18 +185,22 @@ namespace ChessGame.App
             SaveSettings();
         }
 
-        public static void ToggleMusic()
+        // Mỗi lần bấm tăng 25%, đang 100% thì quay về tắt
+        public static void ChangeMusicVolume()
         {
-            IsMusicOn = !IsMusicOn;
+            MusicVolume = MusicVolume >= 100 ? 0 : MusicVolume + 25;
             UpdateMusic();
             SaveSettings();
         }
 
-        private static void UpdateMusic() =>
-            mciSendString(IsMusicOn ? "play music repeat" : "pause music", null, 0, IntPtr.Zero);
+        private static void UpdateMusic()
+        {
+            mciSendString($"setaudio music volume to {MusicVolume * 10}", null, 0, IntPtr.Zero);   // Windows tính từ 0 đến 1000
+            mciSendString(MusicVolume > 0 ? "play music repeat" : "pause music", null, 0, IntPtr.Zero);
+        }
 
         private static void SaveSettings() =>
-            JsonSettings.Save(SettingsPath, new GameSettings(SoundOn: !IsMuted, MusicOn: IsMusicOn));
+            JsonSettings.Save(SettingsPath, new GameSettings(SoundOn: !IsMuted, MusicVolume: MusicVolume));
 
         public static void PlayMove() => PlayPtr(_movePtr);
         public static void PlayCapture() => PlayPtr(_capturePtr != IntPtr.Zero ? _capturePtr : _movePtr);

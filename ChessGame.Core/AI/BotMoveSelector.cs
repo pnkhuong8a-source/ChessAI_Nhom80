@@ -61,7 +61,7 @@ namespace ChessGame.Core.AI
             bool goodNumbers = levels.All(l => l.Depth is >= 1 and <= 30 && l.MistakePercent is >= 0 and <= 100
                                             && l.MaxLoss >= 0 && l.ThinkMs >= 0 && !string.IsNullOrWhiteSpace(l.Title));
             if (!enoughLevels || !goodNumbers)
-                throw new SaveCorruptedException("Bảng cấp độ bot phải có đủ 10 cấp theo thứ tự và số liệu hợp lệ.");
+                throw new GameDataException("Bảng cấp độ bot phải có đủ 10 cấp theo thứ tự và số liệu hợp lệ.");
 
             _levels = levels;
         }

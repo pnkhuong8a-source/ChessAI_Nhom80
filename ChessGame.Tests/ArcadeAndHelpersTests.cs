@@ -23,17 +23,6 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void BoardAnalyzer_SetBoardCurrentTurn_UpdatesTurnWithoutReflection()
-        {
-            var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
-            BoardAnalyzer.SetBoardCurrentTurn(board, PieceColor.Black);
-            Assert.Equal(PieceColor.Black, board.CurrentTurn);
-
-            BoardAnalyzer.SetBoardCurrentTurn(board, PieceColor.White);
-            Assert.Equal(PieceColor.White, board.CurrentTurn);
-        }
-
-        [Fact]
         public void BoardAnalyzer_ClonePieceAt_PreservesHasMovedFlag()
         {
             var rook = new Rook(PieceColor.White, new Position(7, 7)) { HasMoved = true };

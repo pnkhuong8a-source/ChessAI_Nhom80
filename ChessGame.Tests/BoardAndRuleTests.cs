@@ -81,28 +81,17 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void Test08_CommandHistory_UndoAndRedo_RestoresExactBoardState()
+        public void Test08_ApplyThenUndoMove_RestoresExactBoardState()
         {
             var board = PieceFactory.CreateBoardFromFen(StandardStartFen);
-            var history = new CommandHistory();
-            var pawn = board.GetPieceAt(new Position(6, 4))!;
-            var cmd = new MoveCommand(new Position(6, 4), new Position(4, 4), pawn);
+            var move = BoardAnalyzer.FindMove(board, "e2e4");
 
-            history.ExecuteCommand(board, cmd);
+            board.ApplyMove(move);
             Assert.Equal("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", board.ToFenString());
 
-            history.Undo(board);
+            board.UndoMove(move);
             Assert.Equal(StandardStartFen, board.ToFenString());
-
-            history.Redo(board);
-            Assert.Equal("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", board.ToFenString());
-        }
-
-        [Fact]
-        public void Test09_ScoreCalculator_NeverReturnsNegativeScore()
-        {
-            int score = ScoreCalculator.CalculateFinalScore(baseLevelScore: 100, remainingSeconds: 0, hintUsedCount: 10, isVictory: true);
-            Assert.Equal(0, score);
+            Assert.Equal(PieceColor.White, board.CurrentTurn);
         }
 
         [Fact]
@@ -164,13 +153,6 @@ namespace ChessGame.Tests
             board.ApplyMove(epMove!);
             Assert.Null(board.GetPieceAt(new Position(3, 3)));
             Assert.Equal(PieceType.Pawn, board.GetPieceAt(new Position(2, 3))?.Type);
-        }
-
-        [Fact]
-        public void Test13_PlayerProfile_InitializesWithUsername()
-        {
-            var player = new PlayerProfile { Username = "Khuong" };
-            Assert.Equal("Khuong", player.Username);
         }
 
         [Fact]

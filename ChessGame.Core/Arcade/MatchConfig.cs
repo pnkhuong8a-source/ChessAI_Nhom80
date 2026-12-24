@@ -18,21 +18,10 @@ namespace ChessGame.Core.Arcade
         public int IncrementSeconds { get; set; } = 0;
         public bool AutoFlipBoardInPvP { get; set; } = false;
 
-        public bool IsArcadeMode => Mode is GameMode.ArcadeQuickBot or GameMode.ArcadeLocalRoom;
         public bool IsLocalPvP => Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
-        public bool IsVsBot => !IsLocalPvP;
 
         public string TimeControlText => InitialMinutes <= 0
             ? "Tự do"
             : $"{InitialMinutes}+{IncrementSeconds}";
-
-        public string GetModeDisplayName() => Mode switch
-        {
-            GameMode.PracticeVsBot => "Đấu Luyện (vs Bot)",
-            GameMode.StandardLocalPvP => "Đấu Thường 1vs1",
-            GameMode.ArcadeQuickBot => "Đấu Giải Trí • Vào Nhanh (vs Bot)",
-            GameMode.ArcadeLocalRoom => "Đấu Giải Trí • Phòng 1vs1",
-            _ => "Cờ Vua"
-        };
     }
 }

@@ -13,14 +13,6 @@ using ChessGame.Core.Enums;
 
 namespace ChessGame.App.Views
 {
-    public sealed class MatchOpponentProfile
-    {
-        public string DisplayName { get; init; } = "Đối thủ";
-        public string Handle { get; init; } = "@opponent";
-        public string AvatarSymbol { get; init; } = "♞";
-        public Color AvatarAccent { get; init; } = Color.FromArgb(46, 118, 138);
-    }
-
     public partial class CasualRoomView : UserControl
     {
         private readonly bool _isArcadeMode;

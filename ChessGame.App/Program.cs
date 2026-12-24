@@ -14,8 +14,6 @@ namespace ChessGame.App
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            // Nạp sẵn 4 file .wav vào bộ nhớ
-            AudioManager.PreloadAll();
             AudioManager.LoadSettings();
             LoadGameData();
             Application.Run(new Form1());
@@ -28,7 +26,7 @@ namespace ChessGame.App
             {
                 JsonGameData.LoadAll(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Levels"));
             }
-            catch (SaveCorruptedException ex)
+            catch (GameDataException ex)
             {
                 MessageBox.Show(ex.Message + "\nGame sẽ dùng dữ liệu mặc định.", "Dữ liệu game bị lỗi");
             }

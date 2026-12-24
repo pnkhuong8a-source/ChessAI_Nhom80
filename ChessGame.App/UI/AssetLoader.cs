@@ -31,14 +31,9 @@ namespace ChessGame.App.UI
                         using var ms = new MemoryStream(bytes);
                         return Image.FromStream(ms);
                     }
-
                     catch (Exception ex)
                     {
                         System.Diagnostics.Debug.WriteLine($"[AssetLoader] Không đọc được ảnh '{fileName}': {ex.Message}");
-                        return null;
-                    }
-
-                    {
                         return null;
                     }
                 }

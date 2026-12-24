@@ -23,11 +23,11 @@ namespace ChessGame.Data
             try
             {
                 return JsonSerializer.Deserialize<List<T>>(File.ReadAllText(path), _options)
-                       ?? throw new SaveCorruptedException($"File {Path.GetFileName(path)} bị trống.");
+                       ?? throw new GameDataException($"File {Path.GetFileName(path)} bị trống.");
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
-                throw new SaveCorruptedException($"Không đọc được file {Path.GetFileName(path)}.", ex);
+                throw new GameDataException($"Không đọc được file {Path.GetFileName(path)}.", ex);
             }
         }
     }
