@@ -3,6 +3,8 @@ using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
 using ChessGame.App.Services;
+using ChessGame.Core.Exceptions;
+using System.IO;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -207,6 +209,9 @@ namespace ChessGame.App.Views
                     nav.ShowProfile();
             });
 
+            if (File.Exists(AppServices.SavePath))
+                AddNavButton(pnlSidebar, "▶  Chơi Tiếp Ván Dở", 340, isActive: false, ResumeMatch);
+
             // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
             pnlContentArea = new Panel
             {
@@ -339,6 +344,20 @@ namespace ChessGame.App.Views
             pnlContentArea.Controls.Add(pnlCardsGrid);
 
             this.ResumeLayout(false);
+        }
+
+        private void ResumeMatch()
+        {
+            try
+            {
+                var save = AppServices.Saves.LoadGame(AppServices.SavePath);
+                if (this.FindForm() is INavigator nav)
+                    nav.ShowGame(save.Config, save);
+            }
+            catch (SaveCorruptedException ex)
+            {
+                ChessMessageBox.Show(this, ex.Message, "Không mở được ván đã lưu", ChessMsgType.Error);
+            }
         }
 
         private void RefreshPlayerBanner()

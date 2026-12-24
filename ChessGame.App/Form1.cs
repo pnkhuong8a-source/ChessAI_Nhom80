@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using ChessGame.App.Navigation;
 using ChessGame.App.Views;
 using ChessGame.Core.Arcade;
+using ChessGame.Core.Interfaces;
 
 namespace ChessGame.App
 {
@@ -33,7 +34,15 @@ namespace ChessGame.App
         public void ShowProfile() => NavigateTo(new ProfileView());
         public void ShowBotSelection() => NavigateTo(new BotSelectionView());
         public void ShowCasualRoom(bool isArcadeMode = false) => NavigateTo(new CasualRoomView(isArcadeMode));
-        public void ShowGame(MatchConfig config) => NavigateTo(new GameView(config));
+        public void ShowGame(MatchConfig config, GameSaveDto? save = null) => NavigateTo(new GameView(config, save));
+
+        // Bấm X giữa ván: tự lưu ván đang chơi
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (pnlMainContent.Controls.Count > 0 && pnlMainContent.Controls[0] is GameView game)
+                game.SaveMatch();
+            base.OnFormClosing(e);
+        }
 
         private void NavigateTo(UserControl nextView)
         {

@@ -17,6 +17,7 @@ using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Patterns;
 using ChessGame.Core.Rules;
 
@@ -199,12 +200,15 @@ namespace ChessGame.App.Views
         private Bitmap? _cachedBgBitmap;
         private Size _cachedBgSize = Size.Empty;
 
+        private readonly bool _isResumed;   // ván này được mở lại từ file lưu
+
         public GameView() : this(new MatchConfig())
         {
         }
 
-        public GameView(MatchConfig config)
+        public GameView(MatchConfig config, GameSaveDto? save = null)
         {
+            _isResumed = save != null;
             _config = config ?? new MatchConfig();
             AudioManager.PreloadAll();
 
@@ -281,6 +285,7 @@ namespace ChessGame.App.Views
             SetupInitialBoard();
             ResetAnalysisTimeline();
             BuildMatchUI();
+            if (save != null) RestoreMatch(save);
             StartMatchClock();
             CapNhatGiaoDienBanCo();
             RefreshTurnBannerAfterMove();
@@ -375,7 +380,7 @@ namespace ChessGame.App.Views
                 }
             }));
 
-            if (!_isLocalPvP && !_openingStarted && _humanColor == PieceColor.Black && _board.CurrentTurn == PieceColor.White)
+            if (!_isLocalPvP && !_openingStarted && _board.CurrentTurn == _botColor)
             {
                 _openingStarted = true;
                 await ChoDoiThuDi(isOpeningFirstMove: true);
@@ -505,7 +510,7 @@ namespace ChessGame.App.Views
 
                 if (consumeExtraTurn && _gameStatus is GameStatus.Playing or GameStatus.Check)
                 {
-                    BoardAnalyzer.SetBoardCurrentTurn(_board, moverSide);
+                    GiveExtraTurn(moverSide);
                     RefreshTurnBannerAfterMove();
                     UpdateHeldCardUI();
                     UpdateTurnStatusPanel($"⏳ {GetPlayerName(moverSide).ToUpper()} — LƯỢT ĐI KÉP!", "Được đi thêm 1 nước liên tiếp!");
@@ -618,7 +623,7 @@ namespace ChessGame.App.Views
                     pnlBoardGrid.Update();
                     AudioManager.PlayCapture();
 
-                    RecordAnalysisPly($"{botName} dùng thẻ [{botHeldCard.Name}]");
+                    RecordCardUse($"{botName} dùng thẻ [{botHeldCard.Name}]");
                     ShowCardActivationBroadcast(botName, botHeldCard, cardResult.Description);
                     UpdateTurnStatusPanel($"📢 {botName.ToUpper()} DÙNG: {botHeldCard.Name.ToUpper()}", cardResult.Description);
                     AppendSystemLog($"[🃏 Bot dùng: {botHeldCard.Name} (C{botHeldCard.Tier})]");
@@ -658,7 +663,7 @@ namespace ChessGame.App.Views
                 if (_botColor == PieceColor.White) _whiteExtraTurnActive = false;
                 else _blackExtraTurnActive = false;
 
-                BoardAnalyzer.SetBoardCurrentTurn(_board, _botColor);
+                GiveExtraTurn(_botColor);
                 UpdateTurnStatusPanel($"⏳ {botName.ToUpper()} — LƯỢT ĐI KÉP!", "Đối thủ được đi thêm 1 nước liên tiếp...");
                 await Task.Delay(750);
                 if (!this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
@@ -787,6 +792,7 @@ namespace ChessGame.App.Views
             string notation = BoardAnalyzer.BuildMoveNotation(movingPiece, move, capturedType != null);
 
             _board.ApplyMove(move);
+            LogArcadeEvent(BoardAnalyzer.MoveToText(move));
             _totalPliesCount++;
             if (moverColor == PieceColor.White) _whiteMovesCount++;
             else _blackMovesCount++;
@@ -902,7 +908,7 @@ namespace ChessGame.App.Views
                 bool confirmed = GameModalDialogs.ShowGameDialog(
                     owner: this.FindForm(),
                     title: "Rời khỏi trận đấu",
-                    message: "Ván đấu vẫn đang diễn ra. Bạn có chắc chắn muốn thoát khỏi bàn cờ không?",
+                    message: "Ván đấu sẽ được lưu lại (thay ván đã lưu trước đó, nếu có). Bạn mở tiếp ở Sảnh Chính.",
                     isConfirm: true,
                     confirmText: "Rời trận",
                     cancelText: "Ở lại trận",
@@ -910,6 +916,7 @@ namespace ChessGame.App.Views
                 );
 
                 if (!confirmed) return;
+                SaveMatch();
             }
 
             ExitRoomToPreviousView();
@@ -919,6 +926,7 @@ namespace ChessGame.App.Views
         {
             if (_matchConcluded) return;
             _matchConcluded = true;
+            if (_isResumed) File.Delete(AppServices.SavePath);   // chơi xong thì bỏ file lưu
 
             _clockTimer?.Stop();
 

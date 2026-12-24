@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ChessGame.App.Services;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Exceptions;
+using ChessGame.Core.Interfaces;
+using ChessGame.Core.Rules;
+
+namespace ChessGame.App.Views
+{
+    // Lưu ván đang chơi và mở lại.
+    // Ý tưởng: file lưu ghi lại từng việc đã xảy ra theo thứ tự, khi mở thì làm lại y như vậy.
+    public partial class GameView
+    {
+        private const string CardMark = "card:", LogMark = "log:", TurnMark = "turn:";
+
+        // Nhật ký ván giải trí: nước đi, dùng thẻ, rút thẻ, đi kép
+        private readonly List<string> _arcadeEvents = new();
+
+        private void LogArcadeEvent(string text)
+        {
+            if (_isEntertainmentMode) _arcadeEvents.Add(text);
+        }
+
+        // Dùng thẻ xong: ghi lại cả bàn cờ, vì thẻ làm bàn cờ đổi mà không có nước đi nào
+        private void RecordCardUse(string description)
+        {
+            LogArcadeEvent($"{CardMark}{BoardAnalyzer.BoardToText(_board)}|{description}");
+            RecordAnalysisPly(description);
+        }
+
+        private void GiveExtraTurn(PieceColor side)
+        {
+            LogArcadeEvent(TurnMark + side);
+            _board.SetCurrentTurn(side);
+        }
+
+        public void SaveMatch()
+        {
+            bool isPlaying = _gameStatus is GameStatus.Playing or GameStatus.Check;
+            if (_matchConcluded || !isPlaying || _moveSnapshots.Count == 0) return;
+
+            var moves = _isEntertainmentMode
+                ? _arcadeEvents
+                : _moveSnapshots.Select(s => BoardAnalyzer.MoveToText(s.Command)).ToList();
+
+            var arcade = !_isEntertainmentMode ? null : new ArcadeSaveDto(
+                _arcadeDeck, _whiteHeldCard, _blackHeldCard,
+                _whiteExtraTurnActive, _blackExtraTurnActive, _botCardHeldTurns, _lastMilestoneProcessed,
+                _capturedByWhite, _capturedByBlack);
+
+            try
+            {
+                AppServices.Saves.SaveGame(AppServices.SavePath,
+                    new GameSaveDto(_config, moves, _whiteSeconds, _blackSeconds, _undoUsedCount, DateTime.Now, arcade));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ChessMessageBox.Show(this, ex.Message, "Không lưu được ván đấu", ChessMsgType.Error);
+            }
+        }
+
+        private void RestoreMatch(GameSaveDto save)
+        {
+            bool wasMuted = AudioManager.IsMuted;
+            AudioManager.IsMuted = true;   // đi lại các nước cũ thì không phát tiếng
+            try
+            {
+                foreach (string text in save.Moves) ReplayEvent(text);
+            }
+            finally
+            {
+                AudioManager.IsMuted = wasMuted;
+            }
+
+            if (_isEntertainmentMode)
+                RestoreCards(save.Arcade ?? throw new SaveCorruptedException("File lưu thiếu phần thẻ bài."));
+
+            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+            _whiteSeconds = save.WhiteSeconds;
+            _blackSeconds = save.BlackSeconds;
+            _undoUsedCount = save.UndoUsedCount;
+            UpdateClockLabels();
+        }
+
+        // Làm lại một việc đã ghi trong file
+        private void ReplayEvent(string text)
+        {
+            if (text.StartsWith(CardMark))
+            {
+                string[] parts = text[CardMark.Length..].Split('|', 2);
+                BoardAnalyzer.LoadBoardText(_board, parts[0]);
+                RecordCardUse(parts[^1]);
+            }
+            else if (text.StartsWith(LogMark))
+                AppendSystemLog(text[LogMark.Length..]);
+            else if (text.StartsWith(TurnMark))
+                GiveExtraTurn(text == TurnMark + PieceColor.White ? PieceColor.White : PieceColor.Black);
+            else
+                ThucHienNuocDi(BoardAnalyzer.FindMove(_board, text));
+        }
+
+        private void RestoreCards(ArcadeSaveDto arcade)
+        {
+            _arcadeDeck = arcade.Deck;
+            _whiteHeldCard = arcade.WhiteCard;
+            _blackHeldCard = arcade.BlackCard;
+            _whiteExtraTurnActive = arcade.WhiteExtraTurn;
+            _blackExtraTurnActive = arcade.BlackExtraTurn;
+            _botCardHeldTurns = arcade.BotCardHeldTurns;
+            _lastMilestoneProcessed = arcade.LastMilestone;
+
+            _capturedByWhite.Clear();
+            _capturedByWhite.AddRange(arcade.CapturedByWhite);
+            _capturedByBlack.Clear();
+            _capturedByBlack.AddRange(arcade.CapturedByBlack);
+            UpdateCapturedDisplays();
+        }
+    }
+}

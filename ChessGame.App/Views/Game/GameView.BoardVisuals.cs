@@ -366,6 +366,7 @@ namespace ChessGame.App.Views
 
         private void AppendSystemLog(string note)
         {
+            LogArcadeEvent("log:" + note);
             int plyIndex = Math.Max(0, _analysisTimeline.Count - 1);
             const int maxLineChars = 34;
 

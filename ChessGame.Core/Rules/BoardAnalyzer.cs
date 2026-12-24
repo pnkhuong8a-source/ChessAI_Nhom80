@@ -5,6 +5,7 @@ using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Patterns;
 
 namespace ChessGame.Core.Rules
 {
@@ -27,6 +28,31 @@ namespace ChessGame.Core.Rules
         {
             return board.GetAllValidMoves(board.CurrentTurn).FirstOrDefault(m => MoveToText(m) == text)
                    ?? throw new SaveCorruptedException($"Nước đi '{text}' trong file lưu không hợp lệ.");
+        }
+
+        // Chép cả bàn cờ thành chữ: FEN + 64 số 0/1 (1 = quân ở ô đó đã từng đi, cần cho luật nhập thành)
+        public static string BoardToText(BoardState board)
+        {
+            var moved = Enumerable.Range(0, 64)
+                .Select(i => board.GetPieceAt(new Position(i / 8, i % 8))?.HasMoved == true ? '1' : '0');
+            return board.ToFenString() + " " + string.Concat(moved);
+        }
+
+        // Đọc ngược: xếp lại quân trên bàn cờ theo chữ trong file
+        public static void LoadBoardText(BoardState board, string text)
+        {
+            string[] parts = text.Split(' ');
+            if (parts.Length != 2 || parts[1].Length != 64)
+                throw new SaveCorruptedException("Thế cờ trong file lưu bị hỏng.");
+
+            var source = PieceFactory.CreateBoardFromFen(parts[0]);
+            for (int i = 0; i < 64; i++)
+            {
+                var pos = new Position(i / 8, i % 8);
+                var piece = source.GetPieceAt(pos);
+                if (piece != null) piece.HasMoved = parts[1][i] == '1';
+                board.SetPieceAt(pos, piece);
+            }
         }
 
         public static int GetPiecePoint(PieceType type) => type switch

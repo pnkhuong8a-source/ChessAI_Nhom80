@@ -417,7 +417,7 @@ namespace ChessGame.App.Views
             UpdateHeldCardUI();
             UpdateTopCardBadgeUI();
 
-            RecordAnalysisPly($"{actorName} dùng thẻ [{usedName}]");
+            RecordCardUse($"{actorName} dùng thẻ [{usedName}]");
 
             if (activatedCard != null)
             {
