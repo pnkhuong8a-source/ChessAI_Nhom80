@@ -1,0 +1,12 @@
+[
+  {"Level": 1, "Title": "Tập Sự", "Depth": 1, "MistakePercent": 60, "MaxLoss": 600, "ThinkMs": 0},
+  {"Level": 2, "Title": "Tập Sự Cao Cấp", "Depth": 1, "MistakePercent": 45, "MaxLoss": 400, "ThinkMs": 0},
+  {"Level": 3, "Title": "Người Chơi Mới", "Depth": 1, "MistakePercent": 35, "MaxLoss": 300, "ThinkMs": 0},
+  {"Level": 4, "Title": "Nghiệp Dư", "Depth": 2, "MistakePercent": 30, "MaxLoss": 250, "ThinkMs": 0},
+  {"Level": 5, "Title": "Bán Chuyên", "Depth": 2, "MistakePercent": 20, "MaxLoss": 160, "ThinkMs": 0},
+  {"Level": 6, "Title": "Kỳ Thủ CLB", "Depth": 3, "MistakePercent": 15, "MaxLoss": 120, "ThinkMs": 0},
+  {"Level": 7, "Title": "Kiện Tướng FIDE", "Depth": 5, "MistakePercent": 4, "MaxLoss": 50, "ThinkMs": 800},
+  {"Level": 8, "Title": "Kiện Tướng Quốc Tế", "Depth": 8, "MistakePercent": 0, "MaxLoss": 0, "ThinkMs": 1500},
+  {"Level": 9, "Title": "Đại Kiện Tướng", "Depth": 12, "MistakePercent": 0, "MaxLoss": 0, "ThinkMs": 3500},
+  {"Level": 10, "Title": "Siêu AI Vô Địch", "Depth": 30, "MistakePercent": 0, "MaxLoss": 0, "ThinkMs": 7000}
+]

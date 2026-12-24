@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Windows.Forms;
+using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Enums;
 
@@ -34,70 +35,70 @@ namespace ChessGame.App.Views
         {
             new()
             {
-                Level = 1, Title = "Tập Sự", DifficultyLabel = "Sơ Cấp",
+                Level = 1, Title = BotMoveSelector.GetPracticeTierTitle(1), DifficultyLabel = "Sơ Cấp",
                 Description = "Dành cho người mới bắt đầu làm quen cách đi quân.",
                 PlayStyle = "Lối đánh cơ bản, thiên về di chuyển tự do",
                 PieceSymbol = "♙", AccentColor = Color.FromArgb(74, 124, 89)
             },
             new()
             {
-                Level = 2, Title = "Tập Sự Cao Cấp", DifficultyLabel = "Sơ Cấp+",
+                Level = 2, Title = BotMoveSelector.GetPracticeTierTitle(2), DifficultyLabel = "Sơ Cấp+",
                 Description = "Biết phòng thủ các đòn tấn công sơ đẳng.",
                 PlayStyle = "Phòng thủ an toàn, ưu tiên giữ quân chủ lực",
                 PieceSymbol = "♙", AccentColor = Color.FromArgb(74, 124, 89)
             },
             new()
             {
-                Level = 3, Title = "Người Chơi Mới", DifficultyLabel = "Cơ Bản",
+                Level = 3, Title = BotMoveSelector.GetPracticeTierTitle(3), DifficultyLabel = "Cơ Bản",
                 Description = "Nắm vững nguyên lý khai cuộc và kiểm soát trung tâm.",
                 PlayStyle = "Khai cuộc chuẩn mực, phát triển Mã và Tượng sớm",
                 PieceSymbol = "♘", AccentColor = Color.FromArgb(56, 118, 138)
             },
             new()
             {
-                Level = 4, Title = "Nghiệp Dư", DifficultyLabel = "Cơ Bản+",
+                Level = 4, Title = BotMoveSelector.GetPracticeTierTitle(4), DifficultyLabel = "Cơ Bản+",
                 Description = "Biết tận dụng sai lầm bắt quân không được bảo vệ.",
                 PlayStyle = "Chớp thời cơ tốt, phản công khi đối thủ hở sườn",
                 PieceSymbol = "♗", AccentColor = Color.FromArgb(56, 118, 138)
             },
             new()
             {
-                Level = 5, Title = "Bán Chuyên", DifficultyLabel = "Trung Bình",
+                Level = 5, Title = BotMoveSelector.GetPracticeTierTitle(5), DifficultyLabel = "Trung Bình",
                 Description = "Bắt đầu tính toán chiến thuật phối hợp 2-3 nước.",
                 PlayStyle = "Tấn công trực diện cánh vua, đối công cởi mở",
                 PieceSymbol = "♖", AccentColor = Color.FromArgb(146, 108, 28)
             },
             new()
             {
-                Level = 6, Title = "Kỳ Thủ CLB", DifficultyLabel = "Khó",
+                Level = 6, Title = BotMoveSelector.GetPracticeTierTitle(6), DifficultyLabel = "Khó",
                 Description = "Lối đánh chủ động, phối hợp Xe - Tượng phản công bén.",
                 PlayStyle = "Gây áp lực liên tục lên các cột mở trung tâm",
                 PieceSymbol = "♖", AccentColor = Color.FromArgb(164, 96, 48)
             },
             new()
             {
-                Level = 7, Title = "Kiện Tướng FIDE", DifficultyLabel = "Rất Khó",
+                Level = 7, Title = BotMoveSelector.GetPracticeTierTitle(7), DifficultyLabel = "Rất Khó",
                 Description = "Khai thác điểm yếu cấu trúc tốt và ghim quân chớp nhoáng.",
                 PlayStyle = "Đánh vị trí chặt chẽ, ép thế cờ tàn ưu thế",
                 PieceSymbol = "♕", AccentColor = Color.FromArgb(164, 96, 48)
             },
             new()
             {
-                Level = 8, Title = "Kiện Tướng Quốc Tế", DifficultyLabel = "Thử Thách",
+                Level = 8, Title = BotMoveSelector.GetPracticeTierTitle(8), DifficultyLabel = "Thử Thách",
                 Description = "Độ chính xác cao, rất ít sơ hở trong giai đoạn tàn cuộc.",
                 PlayStyle = "Kiểm soát không gian toàn diện, chuyển hóa ưu thế",
                 PieceSymbol = "♕", AccentColor = Color.FromArgb(132, 76, 138)
             },
             new()
             {
-                Level = 9, Title = "Đại Kiện Tướng", DifficultyLabel = "Huyền Thoại",
+                Level = 9, Title = BotMoveSelector.GetPracticeTierTitle(9), DifficultyLabel = "Huyền Thoại",
                 Description = "Phân tích sâu nhiều biến hóa, giăng bẫy chiến thuật ngầm.",
                 PlayStyle = "Hy sinh chất lấy thế công, tính toán sâu",
                 PieceSymbol = "♔", AccentColor = Color.FromArgb(132, 76, 138)
             },
             new()
             {
-                Level = 10, Title = "Siêu AI Vô Địch", DifficultyLabel = "Cực Hạn",
+                Level = 10, Title = BotMoveSelector.GetPracticeTierTitle(10), DifficultyLabel = "Cực Hạn",
                 Description = "Sức tính tối đa, khai thác mọi sai sót nhỏ nhất.",
                 PlayStyle = "Toàn diện hoàn hảo cả khai cuộc, trung cuộc và tàn cuộc",
                 PieceSymbol = "♔", AccentColor = Color.FromArgb(188, 48, 48), IsExtreme = true

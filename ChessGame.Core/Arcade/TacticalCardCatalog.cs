@@ -4,13 +4,15 @@ using System.Linq;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Exceptions;
 using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.Arcade
 {
     public static class TacticalCardCatalog
     {
-        public static readonly TacticalCard[] CardTemplates =
+        // Đây là bộ thẻ mặc định. Khi chạy game, bộ thẻ được đọc từ Levels/cards.json (xem UseCards).
+        public static IReadOnlyList<TacticalCard> CardTemplates { get; private set; } = new List<TacticalCard>
         {
             // ==================== CẤP 1 • SƠ CẤP ====================
             new()
@@ -116,6 +118,19 @@ namespace ChessGame.Core.Arcade
                 AccentHex = "#B63636", Effect = TacticalCardEffect.SummonQueen
             }
         };
+
+        // Thay bộ thẻ mặc định bằng bộ thẻ đọc từ file JSON
+        public static void UseCards(List<TacticalCard> cards)
+        {
+            // Mỗi lần rút phải đưa ra 3 loại khác nhau, nên mỗi cấp cần ít nhất 3 loại thẻ
+            for (int tier = 1; tier <= 4; tier++)
+            {
+                if (cards.Where(c => c.Tier == tier).Select(c => c.Effect).Distinct().Count() < 3)
+                    throw new SaveCorruptedException($"Cấp {tier} phải có ít nhất 3 loại thẻ.");
+            }
+
+            CardTemplates = cards;
+        }
 
         public static List<TacticalCard> Build52CardDeck()
         {

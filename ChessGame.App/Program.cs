@@ -1,3 +1,6 @@
+using ChessGame.Core.Exceptions;
+using ChessGame.Data;
+
 namespace ChessGame.App
 {
     internal static class Program
@@ -13,7 +16,21 @@ namespace ChessGame.App
             ApplicationConfiguration.Initialize();
             // Nạp sẵn 4 file .wav vào bộ nhớ
             AudioManager.PreloadAll();
+            LoadGameData();
             Application.Run(new Form1());
+        }
+
+        // Đọc thẻ bài và cấp độ bot từ thư mục Levels. File hỏng thì báo và dùng bộ mặc định trong code.
+        private static void LoadGameData()
+        {
+            try
+            {
+                JsonGameData.LoadAll(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Levels"));
+            }
+            catch (SaveCorruptedException ex)
+            {
+                MessageBox.Show(ex.Message + "\nGame sẽ dùng dữ liệu mặc định.", "Dữ liệu game bị lỗi");
+            }
         }
     }
 }

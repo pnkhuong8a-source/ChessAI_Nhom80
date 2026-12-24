@@ -1,0 +1,146 @@
+[
+  {
+    "Tier": 1,
+    "TierName": "CẤP 1 • SƠ CẤP",
+    "Name": "Khiên Bảo Hộ",
+    "Symbol": "🛡",
+    "Description": "Dùng ngay: Triệu hồi lại 1 quân Tốt đồng minh vào ô trống trên hàng xuất phát.",
+    "AccentHex": "#3A8456",
+    "Effect": "RevivePawn"
+  },
+  {
+    "Tier": 1,
+    "TierName": "CẤP 1 • SƠ CẤP",
+    "Name": "Bước Nhảy Linh Hoạt",
+    "Symbol": "⏫",
+    "Description": "Chọn 1 quân Tốt của bạn có 2 ô trống phía trước để tiến thẳng 2 ô ngay lập tức.",
+    "AccentHex": "#3A8456",
+    "Effect": "PawnSprint"
+  },
+  {
+    "Tier": 1,
+    "TierName": "CẤP 1 • SƠ CẤP",
+    "Name": "Hoán Đổi Vị Trí",
+    "Symbol": "⇄",
+    "Description": "Chọn lần lượt 2 quân cờ đồng minh (trừ Vua) để hoán đổi vị trí cho nhau.",
+    "AccentHex": "#3A8456",
+    "Effect": "AllySwap"
+  },
+  {
+    "Tier": 1,
+    "TierName": "CẤP 1 • SƠ CẤP",
+    "Name": "Tái Triển Khai",
+    "Symbol": "↺",
+    "Description": "Chọn 1 Mã hoặc Tượng của bạn ở nửa sân đối phương để rút về hàng xuất phát.",
+    "AccentHex": "#3A8456",
+    "Effect": "RetreatMinorPiece"
+  },
+  {
+    "Tier": 2,
+    "TierName": "CẤP 2 • TRUNG CẤP",
+    "Name": "Tia Chớp Tiêu Diệt",
+    "Symbol": "⚡",
+    "Description": "Chọn 1 quân Tốt bất kỳ của đối thủ trên bàn cờ để loại bỏ ngay lập tức.",
+    "AccentHex": "#2C6CAE",
+    "Effect": "SmiteEnemyPawn"
+  },
+  {
+    "Tier": 2,
+    "TierName": "CẤP 2 • TRUNG CẤP",
+    "Name": "Chiến Thuật Hồi Sinh",
+    "Symbol": "✚",
+    "Description": "Dùng ngay: Triệu hồi 1 quân Mã hoặc Tượng đồng minh vào ô trống hàng cuối.",
+    "AccentHex": "#2C6CAE",
+    "Effect": "ReviveMinorPiece"
+  },
+  {
+    "Tier": 2,
+    "TierName": "CẤP 2 • TRUNG CẤP",
+    "Name": "Bước Nhảy Kỵ Sĩ",
+    "Symbol": "♞",
+    "Description": "Chọn 1 Xe hoặc Tượng của bạn, sau đó chọn ô nhảy hình chữ L như quân Mã.",
+    "AccentHex": "#2C6CAE",
+    "Effect": "KnightLeap"
+  },
+  {
+    "Tier": 2,
+    "TierName": "CẤP 2 • TRUNG CẤP",
+    "Name": "Dịch Chuyển Hoàng Gia",
+    "Symbol": "♔",
+    "Description": "Chọn 1 quân Xe đồng minh bất kỳ để hoán đổi vị trí trực tiếp với Vua của bạn.",
+    "AccentHex": "#2C6CAE",
+    "Effect": "RoyalSwitch"
+  },
+  {
+    "Tier": 3,
+    "TierName": "CẤP 3 • CAO CẤP",
+    "Name": "Ám Sát Tầm Xa",
+    "Symbol": "🎯",
+    "Description": "Chọn 1 quân Xe, Mã hoặc Tượng của đối thủ để tiêu diệt ngay lập tức.",
+    "AccentHex": "#924EB0",
+    "Effect": "SnipeMajorMinor"
+  },
+  {
+    "Tier": 3,
+    "TierName": "CẤP 3 • CAO CẤP",
+    "Name": "Thăng Cấp Chiến Xa",
+    "Symbol": "♜",
+    "Description": "Chọn 1 quân Tốt của bạn trên bàn cờ để phong cấp thành quân Xe ngay lập tức.",
+    "AccentHex": "#924EB0",
+    "Effect": "PromoteToRook"
+  },
+  {
+    "Tier": 3,
+    "TierName": "CẤP 3 • CAO CẤP",
+    "Name": "Triệu Hồi Chiến Xa",
+    "Symbol": "🏰",
+    "Description": "Dùng ngay: Triệu hồi 1 quân Xe đồng minh vào ô trống trên hàng xuất phát.",
+    "AccentHex": "#924EB0",
+    "Effect": "SummonRook"
+  },
+  {
+    "Tier": 3,
+    "TierName": "CẤP 3 • CAO CẤP",
+    "Name": "Xung Kích Cận Chiến",
+    "Symbol": "⚔",
+    "Description": "Chọn 1 Tốt đối thủ đang đứng kề cạnh Mã hoặc Tượng của bạn để tiêu diệt.",
+    "AccentHex": "#924EB0",
+    "Effect": "AdjacentStrike"
+  },
+  {
+    "Tier": 4,
+    "TierName": "CẤP 4 • TỐI THƯỢNG",
+    "Name": "Phong Hậu Tức Thì",
+    "Symbol": "♛",
+    "Description": "Chọn 1 quân Tốt bất kỳ của bạn trên bàn cờ để phong cấp thành Hậu ngay lập tức!",
+    "AccentHex": "#B63636",
+    "Effect": "InstantQueen"
+  },
+  {
+    "Tier": 4,
+    "TierName": "CẤP 4 • TỐI THƯỢNG",
+    "Name": "Lượt Đi Kép",
+    "Symbol": "⏳",
+    "Description": "Dùng ngay: Sau nước đi tiếp theo của bạn, bạn được đi thêm 1 nước liên tiếp!",
+    "AccentHex": "#B63636",
+    "Effect": "DoubleTurn"
+  },
+  {
+    "Tier": 4,
+    "TierName": "CẤP 4 • TỐI THƯỢNG",
+    "Name": "Thiên Thạch Hủy Diệt",
+    "Symbol": "☄",
+    "Description": "Chọn 1 quân cờ bất kỳ của đối thủ (trừ Vua và Hậu) để tiêu diệt ngay lập tức!",
+    "AccentHex": "#B63636",
+    "Effect": "MeteorStrike"
+  },
+  {
+    "Tier": 4,
+    "TierName": "CẤP 4 • TỐI THƯỢNG",
+    "Name": "Hồi Sinh Nữ Hoàng",
+    "Symbol": "👑",
+    "Description": "Dùng ngay: Triệu hồi 1 quân Hậu đồng minh vào ô trống trên hàng xuất phát!",
+    "AccentHex": "#B63636",
+    "Effect": "SummonQueen"
+  }
+]

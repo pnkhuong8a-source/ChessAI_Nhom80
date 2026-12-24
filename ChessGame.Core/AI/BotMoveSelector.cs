@@ -4,6 +4,7 @@ using System.Linq;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Exceptions;
 using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.AI
@@ -16,25 +17,13 @@ namespace ChessGame.Core.AI
         FlankHypermodern
     }
 
+    // Thông số của 1 cấp bot
+    public record BotLevel(int Level, string Title, int Depth, int MistakePercent, int MaxLoss, int ThinkMs);
+
     public static class BotMoveSelector
     {
-        public static readonly string[] PracticeTierTitles =
-        {
-            "",
-            "Tập Sự",
-            "Tập Sự Cao Cấp",
-            "Người Chơi Mới",
-            "Nghiệp Dư",
-            "Bán Chuyên",
-            "Kỳ Thủ CLB",
-            "Kiện Tướng FIDE",
-            "Kiện Tướng Quốc Tế",
-            "Đại Kiện Tướng",
-            "Siêu AI Vô Địch"
-        };
-
         public static string GetPracticeTierTitle(int level) =>
-            PracticeTierTitles[Math.Clamp(level, 1, 10)];
+            _levels[Math.Clamp(level, 1, 10) - 1].Title;
 
         public static BotPlaystylePersona PickRandomPersona()
         {
@@ -49,21 +38,33 @@ namespace ChessGame.Core.AI
         //   MaxLoss        : khi đi nước "kém", được kém nước tốt nhất tối đa bao nhiêu điểm
         //                    (100 điểm ≈ 1 Tốt)
         // =====================================================================
-        private static readonly (int Depth, int MistakePercent, int MaxLoss, int ThinkMs)[] Levels =
-{
-            (0, 0, 0, 0),        // (bỏ trống để cấp bắt đầu từ chỉ số 1)
-            (1, 60, 600, 0),     // Cấp 1  - Tập Sự
-            (1, 45, 400, 0),     // Cấp 2  - Tập Sự Cao Cấp
-            (1, 35, 300, 0),     // Cấp 3  - Người Chơi Mới
-            (2, 30, 250, 0),     // Cấp 4  - Nghiệp Dư
-            (2, 20, 160, 0),     // Cấp 5  - Bán Chuyên
-            (3, 15, 120, 0),     // Cấp 6  - Kỳ Thủ CLB
-            (5, 4, 50, 800),     // Cấp 7  - Kiện Tướng FIDE
-            (8, 0, 0, 1500),     // Cấp 8  - Kiện Tướng Quốc Tế (không cố tình đi kém nữa)
-            (12, 0, 0, 3500),    // Cấp 9  - Đại Kiện Tướng (rất khó)
-            (30, 0, 0, 7000),    // Cấp 10 - Siêu AI Vô Địch (cực khó: nghĩ tới 7 giây, tính sâu hết mức có thể)
-        };
         //   ThinkMs        : > 0 thì nghĩ theo thời gian (mili giây), tính sâu dần tới khi hết giờ
+        // Đây là bảng mặc định. Khi chạy game, bảng được đọc từ Levels/bot_levels.json (xem UseLevels).
+        private static List<BotLevel> _levels = new()
+        {
+            new(1, "Tập Sự", 1, 60, 600, 0),
+            new(2, "Tập Sự Cao Cấp", 1, 45, 400, 0),
+            new(3, "Người Chơi Mới", 1, 35, 300, 0),
+            new(4, "Nghiệp Dư", 2, 30, 250, 0),
+            new(5, "Bán Chuyên", 2, 20, 160, 0),
+            new(6, "Kỳ Thủ CLB", 3, 15, 120, 0),
+            new(7, "Kiện Tướng FIDE", 5, 4, 50, 800),
+            new(8, "Kiện Tướng Quốc Tế", 8, 0, 0, 1500),
+            new(9, "Đại Kiện Tướng", 12, 0, 0, 3500),
+            new(10, "Siêu AI Vô Địch", 30, 0, 0, 7000),
+        };
+
+        // Thay bảng mặc định bằng bảng đọc từ file JSON
+        public static void UseLevels(List<BotLevel> levels)
+        {
+            bool enoughLevels = levels.Select(l => l.Level).SequenceEqual(Enumerable.Range(1, 10));
+            bool goodNumbers = levels.All(l => l.Depth is >= 1 and <= 30 && l.MistakePercent is >= 0 and <= 100
+                                            && l.MaxLoss >= 0 && l.ThinkMs >= 0 && !string.IsNullOrWhiteSpace(l.Title));
+            if (!enoughLevels || !goodNumbers)
+                throw new SaveCorruptedException("Bảng cấp độ bot phải có đủ 10 cấp theo thứ tự và số liệu hợp lệ.");
+
+            _levels = levels;
+        }
 
         public static MoveCommand? SelectBotMove(
             BoardState board,
@@ -83,7 +84,7 @@ namespace ChessGame.Core.AI
             if (validMoves.Count == 1) return validMoves[0];
 
             skillTier = Math.Clamp(skillTier, 1, 10);
-            var (depth, mistakePercent, maxLoss, thinkMs) = Levels[skillTier];
+            var (_, _, depth, mistakePercent, maxLoss, thinkMs) = _levels[skillTier - 1];
 
             // 1. Khai cuộc: đi theo sổ cho đa dạng, nhưng chỉ khi nước đó an toàn.
             //    Cấp 9-10 chỉ dùng sổ cho NƯỚC ĐẦU TIÊN (để ván nào cũng khác nhau), sau đó tự tính hết.
