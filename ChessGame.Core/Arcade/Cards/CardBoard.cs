@@ -1,0 +1,73 @@
+﻿using ChessGame.Core.Entities.Pieces;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Rules;
+
+namespace ChessGame.Core.Arcade.Cards
+{
+    // Các hàm nhỏ mà nhiều thẻ cùng dùng
+    public static class CardBoard
+    {
+        // 64 ô của bàn cờ
+        public static readonly List<Position> AllSquares =
+            Enumerable.Range(0, 64).Select(i => new Position(i / 8, i % 8)).ToList();
+
+        // Hàng cuối của mình (nơi Vua đứng lúc đầu)
+        public static int HomeRow(PieceColor color) => color == PieceColor.White ? 7 : 0;
+
+        // Hướng Tốt đi: Trắng đi lên (-1), Đen đi xuống (+1)
+        public static int Forward(PieceColor color) => color == PieceColor.White ? -1 : 1;
+
+        public static bool HasPiece(BoardState board, PieceColor color, params PieceType[] types) =>
+            AllSquares.Any(pos => board.GetPieceAt(pos) is { } p && p.Color == color && types.Contains(p.Type));
+
+        // Ô trống đầu tiên trên một hàng, xét theo thứ tự cột cho trước
+        public static Position? FindFreeSquare(BoardState board, int row, int[] colOrder) =>
+            colOrder.Select(col => new Position(row, col)).FirstOrDefault(pos => board.GetPieceAt(pos) == null);
+
+        // Ô có quân đáng giá nhất (bằng điểm thì lấy quân đã tiến xa hơn)
+        public static Position? FindBestPiece(BoardState board, List<Position> squares) =>
+            squares.OrderByDescending(pos =>
+            {
+                var piece = board.GetPieceAt(pos)!;
+                int advance = piece.Color == PieceColor.White ? 7 - pos.Row : pos.Row;
+                return BoardAnalyzer.GetPiecePoint(piece.Type) * 10 + advance;
+            }).FirstOrDefault();
+
+        // Chuyển quân từ ô này sang ô khác (ăn quân đang đứng ở ô đích nếu có)
+        public static void Move(BoardState board, Position from, Position to)
+        {
+            var piece = board.GetPieceAt(from)!;
+            board.SetPieceAt(from, null);
+            board.SetPieceAt(to, BoardAnalyzer.ClonePieceAt(piece, to));
+        }
+
+        // Đổi chỗ 2 quân
+        public static void Swap(BoardState board, Position a, Position b)
+        {
+            var pieceA = board.GetPieceAt(a)!;
+            var pieceB = board.GetPieceAt(b)!;
+            board.SetPieceAt(a, BoardAnalyzer.ClonePieceAt(pieceB, a));
+            board.SetPieceAt(b, BoardAnalyzer.ClonePieceAt(pieceA, b));
+        }
+
+        public static string GetName(PieceType type) => type switch
+        {
+            PieceType.Queen => "Hậu",
+            PieceType.Rook => "Xe",
+            PieceType.Knight => "Mã",
+            PieceType.Bishop => "Tượng",
+            PieceType.King => "Vua",
+            _ => "Tốt"
+        };
+
+        public static ChessPiece CreatePiece(PieceType type, PieceColor color, Position pos) => type switch
+        {
+            PieceType.Queen => new Queen(color, pos),
+            PieceType.Rook => new Rook(color, pos),
+            PieceType.Knight => new Knight(color, pos),
+            PieceType.Bishop => new Bishop(color, pos),
+            _ => new Pawn(color, pos)
+        };
+    }
+}

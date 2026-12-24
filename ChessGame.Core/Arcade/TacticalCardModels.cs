@@ -29,6 +29,7 @@ namespace ChessGame.Core.Arcade
         AdjacentStrike,
 
         // Cấp 4
+
         InstantQueen,
         DoubleTurn,
         MeteorStrike,
@@ -47,7 +48,7 @@ namespace ChessGame.Core.Arcade
         public TacticalCardEffect Effect { get; init; }
     }
 
-    public sealed class CardExecutionResult
+    public sealed record CardExecutionResult
     {
         public bool Success { get; init; }
         public string Description { get; init; } = string.Empty;
