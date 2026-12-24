@@ -1,0 +1,54 @@
+﻿using ChessGame.Core.Exceptions;
+using ChessGame.Core.Patterns;
+using ChessGame.Data.Repositories;
+
+namespace ChessGame.Tests
+{
+    // Mỗi test ở đây khóa lại một lỗi về file lưu và dữ liệu hỏng (regression test)
+    public class SaveFileBugTests : IDisposable
+    {
+        private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+
+        // Chạy sau mỗi test: xóa thư mục tạm
+        public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+        // BUG-04: file tiến độ bị hỏng thì bị ghi đè, mất tiến độ của mọi người chơi
+        [Fact]
+        public void PracticeProgress_CorruptedFile_IsBackedUp()
+        {
+            // Arrange: file tiến độ bị hỏng
+            string file = Path.Combine(_folder, "practice_progress.json");
+            File.WriteAllText(file, "{ du lieu bi hong");
+            var repo = new JsonPracticeProgressRepository(file);
+
+            // Act: chơi xong một ván, game ghi đè lên file
+            repo.RecordResult("user1", level: 1, playerWon: true);
+
+            // Assert: dữ liệu cũ còn trong file .bak
+            string backup = Assert.Single(Directory.GetFiles(_folder, "*.bak"));
+            Assert.Equal("{ du lieu bi hong", File.ReadAllText(backup));
+        }
+
+        // BUG-05: chuỗi FEN có hàng thiếu hoặc thừa ô vẫn được chấp nhận
+        [Theory]
+        [InlineData("4k3/7/8/8/8/8/8/4K3")]   // hàng 2 chỉ có 7 ô
+        [InlineData("4k3/9/8/8/8/8/8/4K3")]   // hàng 2 có tới 9 ô
+        public void Fen_WrongRowLength_Throws(string fen)
+        {
+            Assert.Throws<SaveCorruptedException>(() => PieceFactory.CreateBoardFromFen(fen));
+        }
+
+        // BUG-06: chọn "Ghi nhớ" thì mật khẩu bị lưu nguyên văn, ai mở file cũng đọc được
+        [Fact]
+        public void RememberLogin_DoesNotSavePassword()
+        {
+            var repo = new JsonAccountRepository(_folder);
+
+            repo.SaveRemembered("user1", "MatKhau123");
+
+            string json = File.ReadAllText(Path.Combine(_folder, "remember_login.json"));
+            Assert.Contains("user1", json);
+            Assert.DoesNotContain("MatKhau123", json);
+        }
+    }
+}

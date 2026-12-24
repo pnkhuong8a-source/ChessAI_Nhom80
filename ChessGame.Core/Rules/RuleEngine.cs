@@ -105,6 +105,7 @@ namespace ChessGame.Core.Rules
                     var last = board.LastMove;
                       if (last.MovedPiece.Type == PieceType.Pawn &&
                         last.MovedPiece.Color != color &&          // phải là Tốt của ĐỐI PHƯƠNG
+                        board.GetPieceAt(last.To)?.Type == PieceType.Pawn &&   // Tốt đó phải còn trên bàn
                         Math.Abs(last.From.Row - last.To.Row) == 2 &&
                         last.To.Row == piece.CurrentPosition.Row &&
                         Math.Abs(last.To.Col - piece.CurrentPosition.Col) == 1)

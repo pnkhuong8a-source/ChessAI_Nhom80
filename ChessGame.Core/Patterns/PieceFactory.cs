@@ -49,6 +49,7 @@ namespace ChessGame.Core.Patterns
                         col++;
                     }
                 }
+                if (col != 8) throw new SaveCorruptedException($"Hàng {r + 1} trong FEN phải có đúng 8 ô.");
             }
             return board;
         }

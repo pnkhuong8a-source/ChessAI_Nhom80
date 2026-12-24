@@ -33,7 +33,7 @@ namespace ChessGame.Data.Repositories
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 Debug.WriteLine($"[MatchHistory] Không đọc được lịch sử trận: {ex.Message}");
-                BackupBrokenFile(_historyFilePath);   // giữ lại dữ liệu cũ trước khi bị ghi đè
+                BrokenFileBackup.Save(_historyFilePath);   // giữ lại dữ liệu cũ trước khi bị ghi đè
                 return new List<RecordedMatchItem>();
             }
         }
@@ -56,19 +56,7 @@ namespace ChessGame.Data.Repositories
             }
         }
 
-        // File đọc bị lỗi -> chép sang file .bak để không mất dữ liệu cũ
-        private static void BackupBrokenFile(string path)
-        {
-            try
-            {
-                if (File.Exists(path))
-                    File.Copy(path, $"{path}.loi_{DateTime.Now:yyyyMMdd_HHmmss}.bak", overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Debug.WriteLine($"[MatchHistory] Không sao lưu được file lỗi: {ex.Message}");
-            }
-        }
+        
 
         public List<RecordedMatchItem> RecordResult(
             string username,

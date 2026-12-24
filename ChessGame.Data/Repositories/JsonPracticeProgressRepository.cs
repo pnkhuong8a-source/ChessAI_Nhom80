@@ -39,6 +39,7 @@ namespace ChessGame.Data.Repositories
             catch (JsonException ex)
             {
                 Debug.WriteLine($"[PracticeProgress] File JSON bị hỏng: {ex.Message}");
+                BrokenFileBackup.Save(_progressFilePath);
                 return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
             }
             catch (IOException ex)

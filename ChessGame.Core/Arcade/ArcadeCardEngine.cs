@@ -112,7 +112,7 @@ namespace ChessGame.Core.Arcade
                         var pos = new Position(r, c);
                         if (pos == firstTarget) continue;
                         var p = board.GetPieceAt(pos);
-                        if (p != null && p.Color == casterColor && p.Type != PieceType.King)
+                        if(p != null && p.Color == casterColor && p.Type != PieceType.King && CanSwap(board, firstTarget, pos))
                             results.Add(pos);
                     }
                 }
@@ -523,6 +523,16 @@ namespace ChessGame.Core.Arcade
             }
         }
 
+        // Tốt không được đứng ở hàng đầu hoặc hàng cuối, nên không đổi chỗ Tốt vào đó
+        private static bool CanSwap(BoardState board, Position a, Position b)
+        {
+            bool pawnAtA = board.GetPieceAt(a)?.Type == PieceType.Pawn;
+            bool pawnAtB = board.GetPieceAt(b)?.Type == PieceType.Pawn;
+
+            if (pawnAtA && b.Row is 0 or 7) return false;   // Tốt ở a sẽ sang b
+            if (pawnAtB && a.Row is 0 or 7) return false;   // Tốt ở b sẽ sang a
+            return true;
+        }
         private static bool IsInEnemyHalf(int r, PieceColor casterColor) =>
             casterColor == PieceColor.White ? r <= 3 : r >= 4;
 
@@ -549,7 +559,7 @@ namespace ChessGame.Core.Arcade
             int dir = casterColor == PieceColor.White ? -1 : 1;
             int r1 = r + dir;
             int r2 = r + dir * 2;
-            if (r2 < 0 || r2 > 7) return false;
+            if(r2 < 1 || r2 > 6) return false;   // không cho Tốt nhảy vào hàng cuối
             return board.GetPieceAt(new Position(r1, c)) == null
                 && board.GetPieceAt(new Position(r2, c)) == null;
         }
@@ -696,7 +706,7 @@ namespace ChessGame.Core.Arcade
                     var p = board.GetPieceAt(pos);
                     if (p == null || p.Color != color || p.Type != PieceType.Pawn) continue;
                     int r1 = r + dir, r2 = r + dir * 2;
-                    if (r2 < 0 || r2 > 7) continue;
+                    if (r2 < 1 || r2 > 6) continue;   // không cho Tốt nhảy vào hàng cuối
                     if (board.GetPieceAt(new Position(r1, c)) == null && board.GetPieceAt(new Position(r2, c)) == null)
                     {
                         var dest = new Position(r2, c);

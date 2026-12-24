@@ -70,15 +70,10 @@ namespace ChessGame.Data.Repositories
 
                 return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
             }
-
             catch (Exception ex) when (ex is FormatException or ArgumentException)
             {
                 // Chuỗi mật khẩu đã lưu bị sai định dạng -> coi như sai mật khẩu
                 Debug.WriteLine($"[Accounts] Mật khẩu đã lưu sai định dạng: {ex.Message}");
-                return false;
-            }
-
-            {
                 return false;
             }
         }
@@ -100,10 +95,10 @@ namespace ChessGame.Data.Repositories
                 }
                 return list;
             }
-                        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 Debug.WriteLine($"[Accounts] Không đọc được accounts.json: {ex.Message}");
-                BackupBrokenFile(_accountsFile);   // giữ lại dữ liệu cũ trước khi bị ghi đè
+                BrokenFileBackup.Save(_accountsFile);   // giữ lại dữ liệu cũ trước khi bị ghi đè
                 return new List<UserAccountRecord>();
             }
         }
@@ -121,20 +116,6 @@ namespace ChessGame.Data.Repositories
             {
                 Debug.WriteLine($"[Accounts] Không ghi được accounts.json: {ex.Message}");
                 return false;
-            }
-        }
-
-        // File đọc bị lỗi -> chép sang file .bak để không mất dữ liệu cũ
-        private static void BackupBrokenFile(string path)
-        {
-            try
-            {
-                if (File.Exists(path))
-                    File.Copy(path, $"{path}.loi_{DateTime.Now:yyyyMMdd_HHmmss}.bak", overwrite: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Debug.WriteLine($"[Accounts] Không sao lưu được file lỗi: {ex.Message}");
             }
         }
 
@@ -215,7 +196,7 @@ namespace ChessGame.Data.Repositories
                 return;
             }
 
-            var data = new UserAccountRecord { Username = username, Password = password };
+            var data = new UserAccountRecord { Username = username };   // chỉ nhớ tên, không lưu mật khẩu
             File.WriteAllText(_rememberFile, JsonSerializer.Serialize(data));
         }
 
@@ -226,14 +207,9 @@ namespace ChessGame.Data.Repositories
             {
                 return JsonSerializer.Deserialize<UserAccountRecord>(File.ReadAllText(_rememberFile));
             }
-
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 Debug.WriteLine($"[Accounts] Không đọc được file nhớ đăng nhập: {ex.Message}");
-                return null;
-            }
-
-            {
                 return null;
             }
         }
