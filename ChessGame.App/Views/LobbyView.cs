@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 namespace ChessGame.App.Views
 {
-    public partial class LobbyView : UserControl
+    public partial class LobbyView : BackgroundView
     {
         private sealed class ModeCardVisual
         {
@@ -45,9 +45,6 @@ namespace ChessGame.App.Views
         private Button btnLogout = null!;
 
         private Image? _logoImage;
-        private Image? _bgImage;
-        private Bitmap? _cachedBgBitmap;
-        private Size _cachedBgSize = Size.Empty;
         private Size _lastCardsGridSize = Size.Empty;
 
         private readonly List<ModeCardVisual> _modeCards = new();
@@ -63,9 +60,7 @@ namespace ChessGame.App.Views
             _saves = saves;
             _savePath = savePath;
             InitializeComponent();
-            this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
-            _bgImage = AssetLoader.LoadBackgroundImage();
             BuildDashboardUI();
 
             this.VisibleChanged += (s, e) =>
@@ -78,9 +73,7 @@ namespace ChessGame.App.Views
 
             this.Disposed += (s, e) =>
             {
-                _cachedBgBitmap?.Dispose();
                 _logoImage?.Dispose();
-                _bgImage?.Dispose();
             };
 
             this.Resize += (s, e) =>
@@ -98,35 +91,6 @@ namespace ChessGame.App.Views
             base.OnHandleCreated(e);
             RefreshPlayerBanner();
             LayoutDashboard();
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
-            {
-                EnsureCachedBackground();
-                if (_cachedBgBitmap != null)
-                {
-                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
-                    return;
-                }
-            }
-            base.OnPaintBackground(e);
-        }
-
-        private void EnsureCachedBackground()
-        {
-            if (_bgImage == null) return;
-            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
-
-            _cachedBgBitmap?.Dispose();
-            _cachedBgSize = this.ClientSize;
-            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
-
-            using var g = Graphics.FromImage(_cachedBgBitmap);
-            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
-            using var veilBrush = new SolidBrush(Color.FromArgb(165, 248, 244, 236));
-            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
 
         private void BuildDashboardUI()
@@ -748,8 +712,6 @@ namespace ChessGame.App.Views
             btn.Click += (s, e) => onClick();
             parent.Controls.Add(btn);
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private void LobbyView_Load(object sender, EventArgs e)
         {

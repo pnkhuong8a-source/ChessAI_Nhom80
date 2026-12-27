@@ -71,7 +71,7 @@ namespace ChessGame.App.Views
                     {
                         clipPath.AddEllipse(innerRect);
                         g.SetClip(clipPath);
-                        DrawCoverImage(g, innerRect, customImg);
+                        AssetLoader.DrawCoverBackground(g, innerRect, customImg);
                     }
                     g.Restore(state);
 
@@ -147,16 +147,5 @@ namespace ChessGame.App.Views
                 return null;
             }
         }
-
-        private static void DrawCoverImage(Graphics g, Rectangle bounds, Image img)
-        {
-            float scale = Math.Max((float)bounds.Width / img.Width, (float)bounds.Height / img.Height);
-            int w = (int)Math.Ceiling(img.Width * scale);
-            int h = (int)Math.Ceiling(img.Height * scale);
-            int x = bounds.X + (bounds.Width - w) / 2;
-            int y = bounds.Y + (bounds.Height - h) / 2;
-            g.DrawImage(img, new Rectangle(x, y, w, h));
-        }
-
     }
 }

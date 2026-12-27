@@ -23,7 +23,7 @@ using ChessGame.Core.Services;
 
 namespace ChessGame.App.Views
 {
-    public partial class GameView : UserControl
+    public partial class GameView : BackgroundView
     {
         private sealed class BoardSquareButton : Button
         {
@@ -195,10 +195,6 @@ namespace ChessGame.App.Views
         private Button btnResign = null!;
         private Button btnBackLobby = null!;
 
-        private Image? _bgImage;
-        private Bitmap? _cachedBgBitmap;
-        private Size _cachedBgSize = Size.Empty;
-
         private readonly bool _isResumed;   // ván này được mở lại từ file lưu
 
         private readonly UserAccountRecord? _account;   // người đang đăng nhập
@@ -275,8 +271,6 @@ namespace ChessGame.App.Views
             _botPersona = BotMoveSelector.PickRandomPersona();
 
             InitializeComponent();
-            this.DoubleBuffered = true;
-            _bgImage = AssetLoader.LoadBackgroundImage();
 
             if (_isEntertainmentMode)
             {
@@ -301,8 +295,6 @@ namespace ChessGame.App.Views
                 _clockTimer?.Dispose();
                 _broadcastTimer?.Stop();
                 _broadcastTimer?.Dispose();
-                _cachedBgBitmap?.Dispose();
-                _bgImage?.Dispose();
                 foreach (var img in _pieceImages.Values)
                 {
                     img.Dispose();
@@ -387,35 +379,6 @@ namespace ChessGame.App.Views
                 _openingStarted = true;
                 await ChoDoiThuDi(isOpeningFirstMove: true);
             }
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
-            {
-                EnsureCachedBackground();
-                if (_cachedBgBitmap != null)
-                {
-                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
-                    return;
-                }
-            }
-            base.OnPaintBackground(e);
-        }
-
-        private void EnsureCachedBackground()
-        {
-            if (_bgImage == null) return;
-            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
-
-            _cachedBgBitmap?.Dispose();
-            _cachedBgSize = this.ClientSize;
-            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
-
-            using var g = Graphics.FromImage(_cachedBgBitmap);
-            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
-            using var veilBrush = new SolidBrush(Color.FromArgb(165, 248, 244, 236));
-            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
 
         private void LoadPieceImages()

@@ -14,13 +14,8 @@ using System.Windows.Forms;
 
 namespace ChessGame.App.Views
 {
-    public partial class ProfileView : UserControl
+    public partial class ProfileView : BackgroundView
     {
-
-        private Image? _bgImage;
-        private Bitmap? _cachedBgBitmap;
-        private Size _cachedBgSize = Size.Empty;
-
         // Top bar
         private Panel pnlTopBar = null!;
         private Button btnBack = null!;
@@ -90,8 +85,6 @@ namespace ChessGame.App.Views
             _matchHistory = matchHistory;
             _accounts = accounts;
             InitializeComponent();
-            this.DoubleBuffered = true;
-            _bgImage = AssetLoader.LoadBackgroundImage();
 
             BuildProfileUI();
             ReloadProfileData();
@@ -110,12 +103,6 @@ namespace ChessGame.App.Views
                 {
                     ReloadProfileData();
                 }
-            };
-
-            this.Disposed += (s, e) =>
-            {
-                _cachedBgBitmap?.Dispose();
-                _bgImage?.Dispose();
             };
 
             this.Resize += (s, e) =>
@@ -145,36 +132,6 @@ namespace ChessGame.App.Views
                 return user.Nationality.Trim();
 
             return "Việt Nam";
-        }
-
-        // ==================== VẼ NỀN ====================
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
-            {
-                EnsureCachedBackground();
-                if (_cachedBgBitmap != null)
-                {
-                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
-                    return;
-                }
-            }
-            base.OnPaintBackground(e);
-        }
-
-        private void EnsureCachedBackground()
-        {
-            if (_bgImage == null) return;
-            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
-
-            _cachedBgBitmap?.Dispose();
-            _cachedBgSize = this.ClientSize;
-            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
-
-            using var g = Graphics.FromImage(_cachedBgBitmap);
-            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
-            using var veilBrush = new SolidBrush(Color.FromArgb(168, 248, 244, 236));
-            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
 
         // ==================== KHỞI TẠO GIAO DIỆN ====================
@@ -1142,8 +1099,6 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(true);
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private void ProfileView_Load(object sender, EventArgs e)
         {

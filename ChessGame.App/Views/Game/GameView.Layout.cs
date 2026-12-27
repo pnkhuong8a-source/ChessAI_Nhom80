@@ -975,8 +975,5 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(true);
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) =>
-            GameModalDialogs.SetRoundedRegion(ctrl, radius);
     }
 }   

@@ -17,7 +17,7 @@ using ChessGame.Core.Enums;
 
 namespace ChessGame.App.Views
 {
-    public partial class BotSelectionView : UserControl
+    public partial class BotSelectionView : BackgroundView
     {
         private sealed class BotTierInfo
         {
@@ -130,10 +130,6 @@ namespace ChessGame.App.Views
         private static readonly string[] SideDisplayLabels = { "♔ Trắng", "⇄ Ngẫu nhiên", "♚ Đen" };
         private static readonly string[] SideInternalValues = { "Trắng", "Ngẫu nhiên", "Đen" };
 
-        private Image? _bgImage;
-        private Bitmap? _cachedBgBitmap;
-        private Size _cachedBgSize = Size.Empty;
-
         private readonly UserAccountRecord? _account;
         private readonly IPracticeProgressRepository _practiceProgress;
 
@@ -142,18 +138,10 @@ namespace ChessGame.App.Views
             _account = account;
             _practiceProgress = practiceProgress;
             InitializeComponent();
-            this.DoubleBuffered = true;
-            _bgImage = AssetLoader.LoadBackgroundImage();
             _userProgress = LoadCurrentUserProgress();
 
             BuildPracticeUI();
             RefreshSelectedTierDetails();
-
-            this.Disposed += (s, e) =>
-            {
-                _cachedBgBitmap?.Dispose();
-                _bgImage?.Dispose();
-            };
 
             this.Resize += (s, e) =>
             {
@@ -177,35 +165,6 @@ namespace ChessGame.App.Views
             pnlProgressBadge?.Invalidate();
             LayoutPracticeUI();
             RefreshSideButtonStyles();
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null && this.ClientSize.Width > 0 && this.ClientSize.Height > 0)
-            {
-                EnsureCachedBackground();
-                if (_cachedBgBitmap != null)
-                {
-                    e.Graphics.DrawImageUnscaled(_cachedBgBitmap, 0, 0);
-                    return;
-                }
-            }
-            base.OnPaintBackground(e);
-        }
-
-        private void EnsureCachedBackground()
-        {
-            if (_bgImage == null) return;
-            if (_cachedBgBitmap != null && _cachedBgSize == this.ClientSize) return;
-
-            _cachedBgBitmap?.Dispose();
-            _cachedBgSize = this.ClientSize;
-            _cachedBgBitmap = new Bitmap(_cachedBgSize.Width, _cachedBgSize.Height);
-
-            using var g = Graphics.FromImage(_cachedBgBitmap);
-            AssetLoader.DrawCoverBackground(g, new Rectangle(Point.Empty, _cachedBgSize), _bgImage);
-            using var veilBrush = new SolidBrush(Color.FromArgb(168, 248, 244, 236));
-            g.FillRectangle(veilBrush, new Rectangle(Point.Empty, _cachedBgSize));
         }
 
         private void BuildPracticeUI()
@@ -738,8 +697,6 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(true);
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private void BotSelectionView_Load(object sender, EventArgs e)
         {

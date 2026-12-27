@@ -9,7 +9,7 @@ using ChessGame.Core.Models;
 
 namespace ChessGame.App.Views
 {
-    public partial class LoginView : UserControl
+    public partial class LoginView : BackgroundView
     {
         private Panel pnlCard = null!;
         private TextBox txtUsername = null!;
@@ -17,7 +17,6 @@ namespace ChessGame.App.Views
         private Button btnTogglePwd = null!;
         private CheckBox chkRemember = null!;
         private Image? _logoImage;
-        private Image? _bgImage;
 
         private readonly IAccountRepository _accounts;
 
@@ -25,9 +24,7 @@ namespace ChessGame.App.Views
         {
             _accounts = accounts;
             InitializeComponent();
-            this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
-            _bgImage = AssetLoader.LoadBackgroundImage();
             BuildLoginUI();
 
             if (!string.IsNullOrWhiteSpace(prefillUsername))
@@ -56,17 +53,7 @@ namespace ChessGame.App.Views
             UpdateLayout();
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null)
-            {
-                AssetLoader.DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
-            }
-            else
-            {
-                base.OnPaintBackground(e);
-            }
-        }
+        protected override int VeilOpacity => 0;   // giữ nguyên ảnh nền, không phủ mờ
 
         private void BuildLoginUI()
         {
@@ -314,8 +301,6 @@ namespace ChessGame.App.Views
                 Math.Max(10, (this.ClientSize.Height - pnlCard.Height) / 2)
             );
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
 
         private void LoginView_Load(object sender, EventArgs e)
         {

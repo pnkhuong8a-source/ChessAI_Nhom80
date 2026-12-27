@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 namespace ChessGame.App.Views
 {
-    public class RegisterView : UserControl
+    public class RegisterView : BackgroundView
     {
         private Panel pnlCard = null!;
         private TextBox txtFullName = null!;
@@ -20,16 +20,13 @@ namespace ChessGame.App.Views
         private Panel pnlNationalityBox = null!;
         private ComboBox cboNationality = null!;
         private Image? _logoImage;
-        private Image? _bgImage;
 
         private readonly IAccountRepository _accounts;
 
         public RegisterView(IAccountRepository accounts)
         {
             _accounts = accounts;
-            this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
-            _bgImage = AssetLoader.LoadBackgroundImage();
             BuildRegisterUI();
 
             this.Resize += (s, e) =>
@@ -40,17 +37,7 @@ namespace ChessGame.App.Views
             UpdateLayout();
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (_bgImage != null)
-            {
-                AssetLoader.DrawCoverBackground(e.Graphics, this.ClientRectangle, _bgImage);
-            }
-            else
-            {
-                base.OnPaintBackground(e);
-            }
-        }
+        protected override int VeilOpacity => 0;   // giữ nguyên ảnh nền, không phủ mờ
 
         private void BuildRegisterUI()
         {
@@ -403,7 +390,5 @@ namespace ChessGame.App.Views
                 Math.Max(10, (this.ClientSize.Height - pnlCard.Height) / 2)
             );
         }
-
-        private static void SetRoundedRegion(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
     }
 }

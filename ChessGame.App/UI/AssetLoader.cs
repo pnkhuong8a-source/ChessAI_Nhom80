@@ -54,8 +54,8 @@ namespace ChessGame.App.UI
 
             int drawWidth = (int)Math.Ceiling(bgImage.Width * scale);
             int drawHeight = (int)Math.Ceiling(bgImage.Height * scale);
-            int offsetX = (bounds.Width - drawWidth) / 2;
-            int offsetY = (bounds.Height - drawHeight) / 2;
+            int offsetX = bounds.X + (bounds.Width - drawWidth) / 2;
+            int offsetY = bounds.Y + (bounds.Height - drawHeight) / 2;
 
             g.DrawImage(bgImage, new Rectangle(offsetX, offsetY, drawWidth, drawHeight));
         }
