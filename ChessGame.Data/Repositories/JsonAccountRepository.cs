@@ -109,8 +109,7 @@ namespace ChessGame.Data.Repositories
             try
             {
                 string json = JsonSerializer.Serialize(accounts, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_accountsFile + ".tmp", json);                   // ghi ra file tạm trước
-                File.Move(_accountsFile + ".tmp", _accountsFile, overwrite: true); // xong mới thay file thật
+                AtomicFileWriter.WriteAllText(_accountsFile, json);
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -198,7 +197,7 @@ namespace ChessGame.Data.Repositories
             }
 
             var data = new UserAccountRecord { Username = username };   // chỉ nhớ tên, không lưu mật khẩu
-            File.WriteAllText(_rememberFile, JsonSerializer.Serialize(data));
+            AtomicFileWriter.WriteAllText(_rememberFile, JsonSerializer.Serialize(data));
         }
 
         public UserAccountRecord? LoadRemembered()

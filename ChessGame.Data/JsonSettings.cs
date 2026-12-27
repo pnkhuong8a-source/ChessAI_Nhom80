@@ -27,7 +27,7 @@ namespace ChessGame.Data
         {
             try
             {
-                File.WriteAllText(path, JsonSerializer.Serialize(settings));
+                AtomicFileWriter.WriteAllText(path, JsonSerializer.Serialize(settings));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
