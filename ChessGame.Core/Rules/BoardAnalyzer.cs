@@ -1,4 +1,4 @@
-﻿using ChessGame.Core.Exceptions;
+using ChessGame.Core.Exceptions;
 using System;
 using System.Linq;
 using ChessGame.Core.Commands;
@@ -132,88 +132,9 @@ namespace ChessGame.Core.Rules
             return null;
         }
 
-        public static bool IsSquareDefendedByColor(BoardState board, Position targetPos, PieceColor defenderColor)
-        {
-            var (tr, tc) = ResolveCoords(targetPos);
-
-            int pawnAttackFromRow = defenderColor == PieceColor.White ? tr + 1 : tr - 1;
-            if (pawnAttackFromRow >= 0 && pawnAttackFromRow <= 7)
-            {
-                foreach (int dc in new[] { -1, 1 })
-                {
-                    int pc = tc + dc;
-                    if (pc >= 0 && pc <= 7)
-                    {
-                        var p = board.GetPieceAt(new Position(pawnAttackFromRow, pc));
-                        if (p != null && p.Color == defenderColor && p.Type == PieceType.Pawn)
-                            return true;
-                    }
-                }
-            }
-
-            int[,] kJumps = { { -2, -1 }, { -2, 1 }, { -1, -2 }, { -1, 2 }, { 1, -2 }, { 1, 2 }, { 2, -1 }, { 2, 1 } };
-            for (int i = 0; i < 8; i++)
-            {
-                int nr = tr + kJumps[i, 0], nc = tc + kJumps[i, 1];
-                if (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
-                {
-                    var p = board.GetPieceAt(new Position(nr, nc));
-                    if (p != null && p.Color == defenderColor && p.Type == PieceType.Knight)
-                        return true;
-                }
-            }
-
-            // Vua cũng bảo vệ được 8 ô xung quanh nó
-            for (int dr = -1; dr <= 1; dr++)
-            {
-                for (int dc = -1; dc <= 1; dc++)
-                {
-                    if (dr == 0 && dc == 0) continue;
-                    var p = board.GetPieceAt(new Position(tr + dr, tc + dc));
-                    if (p != null && p.Color == defenderColor && p.Type == PieceType.King)
-                        return true;
-                }
-            }
-
-
-            int[,] ortho = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
-            for (int d = 0; d < 4; d++)
-            {
-                int nr = tr + ortho[d, 0], nc = tc + ortho[d, 1];
-                while (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
-                {
-                    var p = board.GetPieceAt(new Position(nr, nc));
-                    if (p != null)
-                    {
-                        if (p.Color == defenderColor && (p.Type is PieceType.Rook or PieceType.Queen))
-                            return true;
-                        break;
-                    }
-                    nr += ortho[d, 0];
-                    nc += ortho[d, 1];
-                }
-            }
-
-            int[,] diag = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } };
-            for (int d = 0; d < 4; d++)
-            {
-                int nr = tr + diag[d, 0], nc = tc + diag[d, 1];
-                while (nr >= 0 && nr <= 7 && nc >= 0 && nc <= 7)
-                {
-                    var p = board.GetPieceAt(new Position(nr, nc));
-                    if (p != null)
-                    {
-                        if (p.Color == defenderColor && (p.Type is PieceType.Bishop or PieceType.Queen))
-                            return true;
-                        break;
-                    }
-                    nr += diag[d, 0];
-                    nc += diag[d, 1];
-                }
-            }
-
-            return false;
-        }
+        // Tái sử dụng RuleEngine.IsSquareAttacked để tránh lặp logic kiểm tra tấn công/bảo vệ ô (DRY).
+        public static bool IsSquareDefendedByColor(BoardState board, Position targetPos, PieceColor defenderColor) =>
+            RuleEngine.IsSquareAttacked(board, targetPos, defenderColor);
 
         public static bool ShouldWarnBlunderMove(BoardState board, MoveCommand move, PieceColor moverSide)
         {

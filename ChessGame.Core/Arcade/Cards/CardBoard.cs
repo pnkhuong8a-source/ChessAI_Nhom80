@@ -1,6 +1,6 @@
-﻿using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Patterns;
 using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.Arcade.Cards
@@ -61,13 +61,18 @@ namespace ChessGame.Core.Arcade.Cards
             _ => "Tốt"
         };
 
-        public static ChessPiece CreatePiece(PieceType type, PieceColor color, Position pos) => type switch
+        public static ChessPiece CreatePiece(PieceType type, PieceColor color, Position pos)
         {
-            PieceType.Queen => new Queen(color, pos),
-            PieceType.Rook => new Rook(color, pos),
-            PieceType.Knight => new Knight(color, pos),
-            PieceType.Bishop => new Bishop(color, pos),
-            _ => new Pawn(color, pos)
-        };
+            char ch = type switch
+            {
+                PieceType.Queen => 'q',
+                PieceType.Rook => 'r',
+                PieceType.Knight => 'n',
+                PieceType.Bishop => 'b',
+                PieceType.King => 'k',
+                _ => 'p'
+            };
+            return PieceFactory.CreateFromFenChar(color == PieceColor.White ? char.ToUpper(ch) : ch, pos);
+        }
     }
 }

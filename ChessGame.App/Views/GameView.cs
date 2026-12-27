@@ -1,4 +1,4 @@
-﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Helpers;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
@@ -684,7 +684,7 @@ namespace ChessGame.App.Views
 
             string notation = BoardAnalyzer.BuildMoveNotation(movingPiece, move, capturedType != null);
 
-            _board.ApplyMove(move);
+            move.Execute(_board);
             LogArcadeEvent(BoardAnalyzer.MoveToText(move));
             _totalPliesCount++;
             GetPlayer(moverColor).CountMove();

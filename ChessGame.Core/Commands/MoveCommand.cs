@@ -1,9 +1,9 @@
-﻿using ChessGame.Core.Entities;
+using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
 namespace ChessGame.Core.Commands
 {
-    public class MoveCommand
+    public class MoveCommand : IBoardCommand
     {
         public Position From { get; }
         public Position To { get; }
@@ -23,6 +23,12 @@ namespace ChessGame.Core.Commands
             MovedPiece = movedPiece;
             PromotionType = promotion;
         }
+
+        public void Execute(BoardState board, bool trackRepetition = true) =>
+            board.ApplyMove(this, trackRepetition);
+
+        public void Undo(BoardState board, bool trackRepetition = true) =>
+            board.UndoMove(this, trackRepetition);
 
         public override string ToString() => $"{MovedPiece.Type}: {From.ToAlgebraic()} -> {To.ToAlgebraic()}";
     }

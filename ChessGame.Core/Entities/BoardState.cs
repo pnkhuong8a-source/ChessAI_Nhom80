@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
@@ -20,11 +20,16 @@ namespace ChessGame.Core.Entities
         public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
 
 
-        // Chép lượt đi, luật 50 nước và nước vừa đi từ bàn cờ khác (dùng khi photo bàn cờ)
+        // Chép lượt đi, luật 50 nước, nước vừa đi và lịch sử lặp thế cờ từ bàn cờ khác (dùng khi photo bàn cờ)
         public void CopyStateFrom(BoardState source)
         {
             CurrentTurn = source.CurrentTurn;
             HalfMoveClock = source.HalfMoveClock;
+            _startPositionKey = source._startPositionKey;
+            _fenRepetitionCount.Clear();
+            foreach (var kv in source._fenRepetitionCount)
+                _fenRepetitionCount[kv.Key] = kv.Value;
+
             if (source.LastMove != null)
                 _moveHistory.Push(source.LastMove);   // cần cho luật bắt tốt qua đường
         }
@@ -200,8 +205,64 @@ namespace ChessGame.Core.Entities
             return count >= 3;
         }
 
-        // Hai thế cờ chỉ "giống nhau" khi cùng vị trí quân VÀ cùng đến lượt một bên
-        private string PositionKey() => ToFenString() + (CurrentTurn == PieceColor.White ? " w" : " b");
+        // Hai thế cờ chỉ "giống nhau" theo chuẩn FIDE khi cùng vị trí quân, cùng lượt đi,
+        // cùng quyền nhập thành và cùng ô bắt tốt qua đường khả dụng (nếu có).
+        private string PositionKey()
+        {
+            string turn = CurrentTurn == PieceColor.White ? "w" : "b";
+            string castling = GetCastlingRightsKey();
+            string enPassant = GetEnPassantKey();
+            return $"{ToFenString()} {turn} {castling} {enPassant}";
+        }
+
+        private string GetCastlingRightsKey()
+        {
+            var sb = new StringBuilder(4);
+            bool CanCastle(int row, int rookCol)
+            {
+                var king = _grid[row, 4];
+                var rook = _grid[row, rookCol];
+                return king != null && king.Type == PieceType.King && !king.HasMoved
+                    && rook != null && rook.Type == PieceType.Rook && !rook.HasMoved;
+            }
+
+            if (CanCastle(7, 7)) sb.Append('K');
+            if (CanCastle(7, 0)) sb.Append('Q');
+            if (CanCastle(0, 7)) sb.Append('k');
+            if (CanCastle(0, 0)) sb.Append('q');
+            return sb.Length > 0 ? sb.ToString() : "-";
+        }
+
+        private string GetEnPassantKey()
+        {
+            var last = LastMove;
+            if (last == null
+                || last.MovedPiece.Type != PieceType.Pawn
+                || last.MovedPiece.Color == CurrentTurn
+                || Math.Abs(last.From.Row - last.To.Row) != 2)
+                return "-";
+
+            var landedPawn = GetPieceAt(last.To);
+            if (landedPawn == null || landedPawn.Type != PieceType.Pawn || landedPawn.Color == CurrentTurn)
+                return "-";
+
+            // Chỉ ghi nhận ô bắt tốt qua đường khi có Tốt đối phương đứng kề cạnh có thể bắt
+            int row = last.To.Row;
+            bool hasAdjacentEnemyPawn =
+                IsPawnAt(row, last.To.Col - 1, CurrentTurn) ||
+                IsPawnAt(row, last.To.Col + 1, CurrentTurn);
+            if (!hasAdjacentEnemyPawn)
+                return "-";
+
+            int epRow = (last.From.Row + last.To.Row) / 2;
+            return new Position(epRow, last.To.Col).ToAlgebraic();
+        }
+
+        private bool IsPawnAt(int row, int col, PieceColor color)
+        {
+            var p = GetPieceAt(new Position(row, col));
+            return p != null && p.Color == color && p.Type == PieceType.Pawn;
+        }
 
         public string ToFenString()
         {

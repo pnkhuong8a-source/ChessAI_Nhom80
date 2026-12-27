@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
@@ -20,10 +20,19 @@ namespace ChessGame.Core.AI
         private const int CheckmateScore = 100_000;    // điểm chiếu hết (lớn hơn mọi điểm quân cờ)
         private const int QuiescenceMaxDepth = 4;      // tối đa 4 lần ăn qua ăn lại ở cuối nhánh
 
-        // Đồng hồ cho chế độ "tìm theo thời gian" (null = không giới hạn thời gian)
-        private Stopwatch? _timer;
-        private long _timeLimitMs;
-        private bool TimeUp => _timer != null && _timer.ElapsedMilliseconds >= _timeLimitMs;
+        // Ngữ cảnh thời gian cục bộ cho MỖI lần gọi tìm kiếm (thread-safe khi gọi song song)
+        private readonly struct SearchContext
+        {
+            public Stopwatch? Timer { get; }
+            public long TimeLimitMs { get; }
+            public bool TimeUp => Timer != null && Timer.ElapsedMilliseconds >= TimeLimitMs;
+
+            public SearchContext(Stopwatch? timer, long timeLimitMs)
+            {
+                Timer = timer;
+                TimeLimitMs = timeLimitMs;
+            }
+        }
 
         // =====================================================================
         // 1. HÀM CÔNG KHAI
@@ -34,34 +43,31 @@ namespace ChessGame.Core.AI
         /// </summary>
         public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3)
         {
-            return SearchRoot(board, aiColor, depth, tryFirst: null);
+            return SearchRoot(board, aiColor, depth, tryFirst: null, context: default);
         }
 
         /// <summary>
-        /// Tìm nước tốt nhất trong khoảng thời gian cho phép (dùng cho GỢI Ý).
+        /// Tìm nước tốt nhất trong khoảng thời gian cho phép (dùng cho GỢI Ý và bot cấp cao).
         /// "Iterative deepening": tính xong độ sâu 1, rồi 2, rồi 3, 4... cho tới khi hết giờ.
         /// Hết giờ giữa chừng thì bỏ kết quả dở dang, dùng kết quả của độ sâu đã tính XONG gần nhất.
-        /// Nhờ vậy thế cờ đơn giản được tính sâu tới 4-5 nước, thế cờ phức tạp vẫn trả lời đúng hạn.
         /// </summary>
         public MoveCommand? FindBestMoveTimed(BoardState board, PieceColor aiColor, int timeLimitMs = 2000, int maxDepth = 6)
         {
-            _timer = Stopwatch.StartNew();
-            _timeLimitMs = timeLimitMs;
+            var context = new SearchContext(Stopwatch.StartNew(), timeLimitMs);
 
             MoveCommand? bestMove = null;
             for (int depth = 1; depth <= maxDepth; depth++)
             {
                 // Thử nước tốt nhất của độ sâu trước TRƯỚC TIÊN -> alpha-beta cắt tỉa nhiều hơn
-                var move = SearchRoot(board, aiColor, depth, tryFirst: bestMove);
-                if (TimeUp) break;          // độ sâu này chưa tính xong -> không dùng
+                var move = SearchRoot(board, aiColor, depth, tryFirst: bestMove, context: context);
+                if (context.TimeUp) break;          // độ sâu này chưa tính xong -> không dùng
                 bestMove = move;
             }
 
-            _timer = null;
             return bestMove ?? FindBestMove(board, aiColor, 1);   // phòng khi máy quá chậm
         }
 
-        private MoveCommand? SearchRoot(BoardState board, PieceColor aiColor, int depth, MoveCommand? tryFirst)
+        private MoveCommand? SearchRoot(BoardState board, PieceColor aiColor, int depth, MoveCommand? tryFirst, SearchContext context)
         {
             var moves = OrderMoves(board, board.GetAllValidMoves(aiColor));
             if (moves.Count == 0) return null;
@@ -85,10 +91,10 @@ namespace ChessGame.Core.AI
             foreach (var move in moves)
             {
                 // Đi thử -> để đối thủ trả lời (Minimax) -> hoàn tác
-                board.ApplyMove(move);
-                int score = Minimax(board, depth - 1, alpha, beta, !isWhite);
-                board.UndoMove(move);
-                if (TimeUp) break;
+                move.Execute(board);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhite, context);
+                move.Undo(board);
+                if (context.TimeUp) break;
 
                 // Trắng tìm điểm lớn nhất, Đen tìm điểm nhỏ nhất
                 bool isBetter = isWhite ? score > bestScore : score < bestScore;
@@ -110,9 +116,9 @@ namespace ChessGame.Core.AI
         /// </summary>
         public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2)
         {
-            board.ApplyMove(move);
-            int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White);
-            board.UndoMove(move);
+            move.Execute(board);
+            int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White, context: default);
+            move.Undo(board);
 
             // Minimax trả điểm theo góc nhìn Trắng -> đổi dấu nếu AI cầm quân Đen
             return aiColor == PieceColor.White ? score : -score;
@@ -120,14 +126,11 @@ namespace ChessGame.Core.AI
 
         // =====================================================================
         // 2. MINIMAX + ALPHA-BETA
-        //    alpha = điểm tốt nhất Trắng ĐÃ CHẮC CHẮN có được
-        //    beta  = điểm tốt nhất Đen  ĐÃ CHẮC CHẮN có được
-        //    Nếu beta <= alpha: nhánh này không bên nào chọn nữa -> bỏ qua (cắt tỉa).
         // =====================================================================
 
-        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn)
+        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn, SearchContext context)
         {
-            if (TimeUp) return 0;   // hết giờ: thoát nhanh, kết quả độ sâu này sẽ bị bỏ
+            if (context.TimeUp) return 0;   // hết giờ: thoát nhanh, kết quả độ sâu này sẽ bị bỏ
 
             PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
             var moves = board.GetAllValidMoves(turn);
@@ -150,18 +153,15 @@ namespace ChessGame.Core.AI
 
             // --- Hết độ sâu: không chấm điểm ngay mà tính nốt các nước ăn quân ---
             if (depth <= 0)
-                return Quiescence(board, alpha, beta, isWhiteTurn, QuiescenceMaxDepth);
+                return Quiescence(board, alpha, beta, isWhiteTurn, QuiescenceMaxDepth, context);
 
-            // --- "Nhường lượt": cho đối thủ đi liền 2 nước mà mình VẪN đủ tốt
-            //     -> đi 1 nước bình thường chắc chắn còn tốt hơn -> cắt luôn, khỏi tính kỹ nhánh này.
-            //     Phép thử chỉ tính sâu depth - 3 nên rất nhanh.
-            //     Không dùng khi bị chiếu, hoặc khi chỉ còn Vua + Tốt (tàn cuộc dễ "đi nước nào cũng thiệt").
+            // --- Null-move pruning đơn giản: không dùng khi bị chiếu hoặc tàn cuộc Vua + Tốt ---
             if (!inCheck && depth >= 3 && HasPiecesOtherThanPawns(board, turn))
             {
                 int standPat = HeuristicEvaluator.Evaluate(board);
-                if (isWhiteTurn && standPat >= beta && Minimax(board, depth - 3, beta - 1, beta, false) >= beta)
+                if (isWhiteTurn && standPat >= beta && Minimax(board, depth - 3, beta - 1, beta, false, context) >= beta)
                     return beta;
-                if (!isWhiteTurn && standPat <= alpha && Minimax(board, depth - 3, alpha, alpha + 1, true) <= alpha)
+                if (!isWhiteTurn && standPat <= alpha && Minimax(board, depth - 3, alpha, alpha + 1, true, context) <= alpha)
                     return alpha;
             }
 
@@ -169,9 +169,10 @@ namespace ChessGame.Core.AI
             int best = isWhiteTurn ? -Infinity : Infinity;
             foreach (var move in OrderMoves(board, moves))
             {
-                board.ApplyMove(move);
-                int score = Minimax(board, depth - 1, alpha, beta, !isWhiteTurn);
-                board.UndoMove(move);
+                move.Execute(board);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhiteTurn, context);
+                move.Undo(board);
+                if (context.TimeUp) return 0;
 
                 if (isWhiteTurn)
                 {
@@ -191,21 +192,19 @@ namespace ChessGame.Core.AI
 
         // =====================================================================
         // 3. QUIESCENCE SEARCH (tìm kiếm "yên tĩnh")
-        //    Vấn đề: nếu dừng ngay sau "Hậu ăn Tốt", AI tưởng lời 1 Tốt,
-        //    nhưng không thấy nước sau Hậu bị ăn lại (hiệu ứng chân trời).
-        //    Cách giải: ở cuối nhánh, tiếp tục xét CHỈ các nước ăn quân
-        //    cho tới khi không còn đổi quân nữa rồi mới chấm điểm.
         // =====================================================================
 
-        private int Quiescence(BoardState board, int alpha, int beta, bool isWhiteTurn, int depthLeft)
+        private int Quiescence(BoardState board, int alpha, int beta, bool isWhiteTurn, int depthLeft, SearchContext context)
         {
+            if (context.TimeUp) return 0;
+
             // "Stand pat": điểm nếu bên đang đi KHÔNG ăn gì nữa (cờ vua không bắt buộc phải ăn)
             int standPat = HeuristicEvaluator.Evaluate(board);
             if (depthLeft == 0) return standPat;
 
             if (isWhiteTurn)
             {
-                if (standPat >= beta) return standPat; // đã đủ tốt, Đen sẽ không cho đi vào nhánh này
+                if (standPat >= beta) return standPat;
                 alpha = Math.Max(alpha, standPat);
             }
             else
@@ -219,11 +218,12 @@ namespace ChessGame.Core.AI
             foreach (var move in OrderMoves(board, GetCaptureMoves(board, turn)))
             {
                 // Đi thử. Nước làm Vua mình bị chiếu là không hợp lệ -> bỏ qua.
-                board.ApplyMove(move, trackRepetition: false);
+                move.Execute(board, trackRepetition: false);
                 bool illegal = RuleEngine.IsKingInCheck(board, turn);
-                int score = illegal ? 0 : Quiescence(board, alpha, beta, !isWhiteTurn, depthLeft - 1);
-                board.UndoMove(move, trackRepetition: false);
+                int score = illegal ? 0 : Quiescence(board, alpha, beta, !isWhiteTurn, depthLeft - 1, context);
+                move.Undo(board, trackRepetition: false);
                 if (illegal) continue;
+                if (context.TimeUp) return 0;
 
                 if (isWhiteTurn)
                 {
@@ -255,12 +255,19 @@ namespace ChessGame.Core.AI
             board.GetAllPieces(color).Any(p => p.Type != PieceType.Pawn && p.Type != PieceType.King);
 
         /// <summary>
-        /// Lấy NHANH các nước ăn quân: chưa kiểm tra Vua có bị chiếu không (để lúc đi thử mới kiểm tra).
-        /// Nhanh hơn nhiều so với GetAllValidMoves (đi thử MỌI nước) rồi mới lọc nước ăn quân.
+        /// Lấy NHANH các nước ăn quân (bao gồm cả bắt tốt qua đường).
+        /// Chưa kiểm tra Vua có bị chiếu không (để lúc đi thử mới kiểm tra).
         /// </summary>
         private static List<MoveCommand> GetCaptureMoves(BoardState board, PieceColor color)
         {
             var captures = new List<MoveCommand>();
+            var last = board.LastMove;
+            bool canEnPassant = last != null
+                && last.MovedPiece.Type == PieceType.Pawn
+                && last.MovedPiece.Color != color
+                && board.GetPieceAt(last.To)?.Type == PieceType.Pawn
+                && Math.Abs(last.From.Row - last.To.Row) == 2;
+
             foreach (var piece in board.GetAllPieces(color))
             {
                 foreach (var to in piece.GetPseudoLegalMoves(board))
@@ -270,14 +277,21 @@ namespace ChessGame.Core.AI
                     bool isPromotion = piece.Type == PieceType.Pawn && (to.Row == 0 || to.Row == 7);
                     captures.Add(new MoveCommand(piece.CurrentPosition, to, piece, isPromotion ? PieceType.Queen : null));
                 }
+
+                if (canEnPassant && piece.Type == PieceType.Pawn
+                    && last!.To.Row == piece.CurrentPosition.Row
+                    && Math.Abs(last.To.Col - piece.CurrentPosition.Col) == 1)
+                {
+                    int dir = color == PieceColor.White ? -1 : 1;
+                    var epTarget = new Position(piece.CurrentPosition.Row + dir, last.To.Col);
+                    captures.Add(new MoveCommand(piece.CurrentPosition, epTarget, piece) { IsEnPassant = true });
+                }
             }
             return captures;
         }
 
         /// <summary>
-        /// Sắp xếp nước đi: phong cấp trước, rồi các nước ăn quân theo MVV-LVA
-        /// (ăn quân ĐẮT bằng quân RẺ trước, ví dụ Tốt ăn Hậu xét trước Hậu ăn Tốt).
-        /// Xét nước tốt trước thì alpha-beta cắt tỉa được nhiều hơn -> AI chạy nhanh hơn.
+        /// Sắp xếp nước đi: phong cấp trước, rồi các nước ăn quân theo MVV-LVA.
         /// </summary>
         private static List<MoveCommand> OrderMoves(BoardState board, List<MoveCommand> moves) =>
             moves.OrderByDescending(m => MoveOrderScore(board, m)).ToList();
@@ -287,9 +301,19 @@ namespace ChessGame.Core.AI
             int score = 0;
             if (move.PromotionType != null) score += 1000;
 
-            var victim = board.GetPieceAt(move.To);
-            if (victim != null)
-                score += HeuristicEvaluator.GetPieceValue(victim.Type) - HeuristicEvaluator.GetPieceValue(move.MovedPiece.Type) / 10;
+            if (move.IsEnPassant)
+            {
+                // Bắt tốt qua đường: Tốt ăn Tốt
+                score += HeuristicEvaluator.GetPieceValue(PieceType.Pawn)
+                       - HeuristicEvaluator.GetPieceValue(PieceType.Pawn) / 10;
+            }
+            else
+            {
+                var victim = board.GetPieceAt(move.To);
+                if (victim != null)
+                    score += HeuristicEvaluator.GetPieceValue(victim.Type)
+                           - HeuristicEvaluator.GetPieceValue(move.MovedPiece.Type) / 10;
+            }
 
             return score;
         }
