@@ -17,7 +17,29 @@ namespace ChessGame.App.Views
         private void BuildMatchUI()
         {
             this.SuspendLayout();
+            BuildTopBar();
 
+            pnlArena = new Panel
+            {
+                BackColor = Color.Transparent
+            };
+            this.Controls.Add(pnlArena);
+            BuildTopPlayerStrip();
+            BuildBoard();
+            BuildCardBroadcast();
+            BuildBottomPlayerStrip();
+
+            // Cột bên phải
+            BuildSideCard();
+            BuildHistoryBox();
+            BuildAnalysisBox();
+            BuildHeldCardBox();
+            BuildSideButtons();
+            this.ResumeLayout(false);
+        }
+
+        private void BuildTopBar()
+        {
             pnlTopBar = new Panel
             {
                 Height = 40,
@@ -61,13 +83,10 @@ namespace ChessGame.App.Views
                 Tag = "muted"
             };
             pnlTopBar.Controls.Add(lblMatchBadge);
+        }
 
-            pnlArena = new Panel
-            {
-                BackColor = Color.Transparent
-            };
-            this.Controls.Add(pnlArena);
-
+        private void BuildTopPlayerStrip()
+        {
             PieceColor topColor = TopStripColor;
             string topSymbol = topColor == PieceColor.White ? "♔" : "♚";
             Color topAccent = _isLocalPvP
@@ -102,7 +121,7 @@ namespace ChessGame.App.Views
                 lblTopPlayerCardBadge.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    var topCard = GetHeldCard(TopStripColor);
+                    var topCard = GetPlayer(TopStripColor).HeldCard;
                     Color borderCol = topCard != null
                         ? GetCardColor(topCard)
                         : Color.FromArgb(80, ThemeManager.Primary);
@@ -111,7 +130,10 @@ namespace ChessGame.App.Views
                 };
                 pnlTopPlayerCard.Controls.Add(lblTopPlayerCardBadge);
             }
+        }
 
+        private void BuildBoard()
+        {
             pnlBoardFrame = new Panel
             {
                 Tag = "card-high"
@@ -150,7 +172,11 @@ namespace ChessGame.App.Views
                     pnlBoardGrid.Controls.Add(btn);
                 }
             }
+        }
 
+        // Bảng thông báo hiện lên khi có người dùng thẻ
+        private void BuildCardBroadcast()
+        {
             if (_isEntertainmentMode)
             {
                 pnlCardBroadcast = new Panel
@@ -221,7 +247,10 @@ namespace ChessGame.App.Views
                 pnlBoardFrame.Controls.Add(pnlCardBroadcast);
                 pnlCardBroadcast.BringToFront();
             }
+        }
 
+        private void BuildBottomPlayerStrip()
+        {
             PieceColor bottomColor = BottomStripColor;
             string bottomSymbol = bottomColor == PieceColor.White ? "♔" : "♚";
 
@@ -237,7 +266,10 @@ namespace ChessGame.App.Views
                 out lblBottomPlayerClock
             );
             pnlArena.Controls.Add(pnlBottomPlayerCard);
+        }
 
+        private void BuildSideCard()
+        {
             pnlSideCard = new Panel
             {
                 Tag = "card"
@@ -295,7 +327,10 @@ namespace ChessGame.App.Views
             };
             lblTurnSub.TextChanged += (s, e) => ReflowTurnBanner();
             pnlTurnBanner.Controls.Add(lblTurnSub);
+        }
 
+        private void BuildHistoryBox()
+        {
             lblHistoryTitle = new Label
             {
                 Text = "BIÊN BẢN NƯỚC ĐI",
@@ -341,7 +376,11 @@ namespace ChessGame.App.Views
                 }
             };
             pnlHistoryBox.Controls.Add(lstMoveHistory);
+        }
 
+        // Thanh xem lại từng nước, chỉ hiện sau khi ván kết thúc
+        private void BuildAnalysisBox()
+        {
             bool allowBestMoveAnalysis = !_isEntertainmentMode;
 
             pnlAnalysisBox = new Panel
@@ -395,7 +434,11 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btnAnaBestMove, 10);
             btnAnaBestMove.Click += BtnAnaBestMove_Click;
             pnlAnalysisBox.Controls.Add(btnAnaBestMove);
+        }
 
+        // Ô thẻ bài đang giữ, chỉ có ở chế độ giải trí
+        private void BuildHeldCardBox()
+        {
             if (_isEntertainmentMode)
             {
                 pnlHeldCardBox = new Panel
@@ -407,7 +450,7 @@ namespace ChessGame.App.Views
                 pnlHeldCardBox.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    var activeCard = GetHeldCard(ActiveControlColor);
+                    var activeCard = GetPlayer(ActiveControlColor).HeldCard;
                     Color borderCol = activeCard != null ? GetCardColor(activeCard) : Color.FromArgb(70, ThemeManager.Primary);
                     using var pen = new Pen(borderCol, activeCard != null ? 2f : 1.2f);
                     e.Graphics.DrawRectangle(pen, 1, 1, pnlHeldCardBox.Width - 3, pnlHeldCardBox.Height - 3);
@@ -445,8 +488,8 @@ namespace ChessGame.App.Views
                 btnToggleCardPrivacy.Click += (s, e) =>
                 {
                     PieceColor side = ActiveControlColor;
-                    if (GetHeldCard(side) == null) return;
-                    SetCardHidden(side, !IsCardHidden(side));
+                    if (GetPlayer(side).HeldCard == null) return;
+                    GetPlayer(side).IsCardHidden = !GetPlayer(side).IsCardHidden;
                     UpdateHeldCardUI();
                 };
                 pnlHeldCardBox.Controls.Add(btnToggleCardPrivacy);
@@ -484,130 +527,55 @@ namespace ChessGame.App.Views
                 btnUseHeldCard.Click += BtnUseHeldCard_Click;
                 pnlHeldCardBox.Controls.Add(btnUseHeldCard);
             }
+        }
 
-            btnHint = new Button
-            {
-                Text = "✦ Gợi ý nước đi AI",
-                Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
-                Height = 42,
-                Visible = _enableAiHint,
-                UseCompatibleTextRendering = true,
-                Tag = null,
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnHint, 12);
-            btnHint.Click += BtnHint_Click;
-            pnlSideCard.Controls.Add(btnHint);
-
+        private void BuildSideButtons()
+        {
+            btnHint = CreateSideButton("✦ Gợi ý nước đi AI", 42, null, BtnHint_Click);
+            btnHint.Visible = _enableAiHint;
             if (_isPracticeMode)
-            {
-                btnUndoMove = new Button
-                {
-                    Text = "↩ Đi lại nước trước",
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    Height = 40,
-                    UseCompatibleTextRendering = true,
-                    Tag = "nav",
-                    Cursor = Cursors.Hand
-                };
-                SetRoundedRegion(btnUndoMove, 12);
-                btnUndoMove.Click += BtnUndoMove_Click;
-                pnlSideCard.Controls.Add(btnUndoMove);
-            }
+                btnUndoMove = CreateSideButton("↩ Đi lại nước trước", 40, "nav", BtnUndoMove_Click);
 
-            btnFlipBoard = new Button
-            {
-                Text = "⇅ Xoay bàn",
-                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
-                Height = 40,
-                UseCompatibleTextRendering = true,
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnFlipBoard, 12);
-            btnFlipBoard.Click += (s, e) =>
+            btnFlipBoard = CreateSideButton("⇅ Xoay bàn", 40, "nav", (s, e) =>
             {
                 _isBoardFlipped = !_isBoardFlipped;
                 LayoutMatchUI();
                 pnlBoardGrid.Invalidate(true);
-            };
-            pnlSideCard.Controls.Add(btnFlipBoard);
-
-            btnSound = new Button
-            {
-                Text = AudioManager.IsMuted ? "✕ Tiếng: TẮT" : "♪ Tiếng: BẬT",
-                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
-                Height = 40,
-                UseCompatibleTextRendering = true,
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnSound, 12);
-            btnSound.Click += (s, e) =>
+            });
+            btnSound = CreateSideButton(GetSoundButtonText(), 40, "nav", (s, e) =>
             {
                 AudioManager.ToggleSound();
-                btnSound.Text = AudioManager.IsMuted ? "✕ Tiếng: TẮT" : "♪ Tiếng: BẬT";
-            };
-            pnlSideCard.Controls.Add(btnSound);
-
-            btnMusic = new Button
-            {
-                Text = GetMusicButtonText(),
-                Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
-                Height = 40,
-                UseCompatibleTextRendering = true,
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnMusic, 12);
-            btnMusic.Click += (s, e) =>
+                btnSound.Text = GetSoundButtonText();
+            });
+            btnMusic = CreateSideButton(GetMusicButtonText(), 40, "nav", (s, e) =>
             {
                 AudioManager.ChangeMusicVolume();
                 btnMusic.Text = GetMusicButtonText();
-            };
-            pnlSideCard.Controls.Add(btnMusic);
-
-            btnPause = new Button
-            {
-                Text = "Ⅱ Tạm dừng",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Height = 40,
-                UseCompatibleTextRendering = true,
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnPause, 12);
-            btnPause.Click += BtnPause_Click;
-            pnlSideCard.Controls.Add(btnPause);
-
-            btnResign = new Button
-            {
-                Text = "⚑ Đầu hàng",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Height = 40,
-                UseCompatibleTextRendering = true,
-                Tag = "nav",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnResign, 12);
-            btnResign.Click += (s, e) => HandleResign();
-            pnlSideCard.Controls.Add(btnResign);
-
-            btnBackLobby = new Button
-            {
-                Text = "Rời trận đấu",
-                Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
-                Height = 44,
-                UseCompatibleTextRendering = true,
-                Tag = "danger",
-                Cursor = Cursors.Hand
-            };
-            SetRoundedRegion(btnBackLobby, 12);
-            btnBackLobby.Click += (s, e) => ConfirmAndLeaveMatch();
-            pnlSideCard.Controls.Add(btnBackLobby);
-
-            this.ResumeLayout(false);
+            });
+            btnPause = CreateSideButton("Ⅱ Tạm dừng", 40, "nav", BtnPause_Click);
+            btnResign = CreateSideButton("⚑ Đầu hàng", 40, "nav", (s, e) => HandleResign());
+            btnBackLobby = CreateSideButton("Rời trận đấu", 44, "danger", (s, e) => ConfirmAndLeaveMatch());
         }
+
+        // Các nút ở cột bên phải trông giống nhau, chỉ khác chữ, chiều cao, kiểu màu và việc phải làm khi bấm
+        private Button CreateSideButton(string text, int height, string? style, EventHandler onClick)
+        {
+            var button = new Button
+            {
+                Text = text,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Height = height,
+                UseCompatibleTextRendering = true,
+                Tag = style,
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(button, 12);
+            button.Click += onClick;
+            pnlSideCard.Controls.Add(button);
+            return button;
+        }
+
+        private static string GetSoundButtonText() => AudioManager.IsMuted ? "✕ Tiếng: TẮT" : "♪ Tiếng: BẬT";
 
         private static string GetMusicButtonText() =>
             AudioManager.MusicVolume > 0 ? $"♫ Nhạc: {AudioManager.MusicVolume}%" : "✕ Nhạc: TẮT";

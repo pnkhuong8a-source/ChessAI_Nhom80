@@ -77,8 +77,8 @@ namespace ChessGame.App.Views
 
         private readonly PieceColor _humanColor;
         private readonly PieceColor _botColor;
-        private readonly string _whiteDisplayName;
-        private readonly string _blackDisplayName;
+        private readonly PlayerState _white;
+        private readonly PlayerState _black;
         private readonly string _timeControlText;
         private readonly string _roomHeaderTitle;
         private readonly int _practiceLevel;
@@ -97,17 +97,11 @@ namespace ChessGame.App.Views
         private bool _matchConcluded = false;
         private int _undoUsedCount = 0;
 
-        // Bộ bài 52 lá & trạng thái thẻ theo từng phe
+        // Bộ bài 52 lá
         private List<TacticalCard> _arcadeDeck = new();
         private int _totalPliesCount = 0;
         private int _lastMilestoneProcessed = 0;
 
-        private TacticalCard? _whiteHeldCard = null;
-        private TacticalCard? _blackHeldCard = null;
-        private bool _whiteCardHidden = true;
-        private bool _blackCardHidden = true;
-        private bool _whiteExtraTurnActive = false;
-        private bool _blackExtraTurnActive = false;
         private int _botCardHeldTurns = 0;
         private string? _pendingBotDrawNotice = null;
 
@@ -116,11 +110,7 @@ namespace ChessGame.App.Views
         private Position? _cardFirstTargetPos = null;
         private readonly List<Position> _cardHighlightSquares = new();
 
-        // Thống kê quân đã ăn, lịch sử nước đi & dữ liệu phân tích thế cờ
-        private readonly List<PieceType> _capturedByWhite = new();
-        private readonly List<PieceType> _capturedByBlack = new();
-        private int _whiteMovesCount = 0;
-        private int _blackMovesCount = 0;
+        // Lịch sử nước đi & dữ liệu phân tích thế cờ
         private readonly List<string> _moveNotations = new();
         private readonly List<MoveHistorySnapshot> _moveSnapshots = new();
         private readonly List<double> _plyEvalHistory = new();
@@ -222,7 +212,7 @@ namespace ChessGame.App.Views
             _enableBlunderWarning = _isPracticeMode && _config.EnableBlunderWarning;
 
             _humanColor = _config.HumanColor;
-            _botColor = _humanColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            _botColor = OpponentOf(_humanColor);
             _practiceLevel = _isPracticeMode ? Math.Clamp(_config.BotLevel, 1, 10) : 0;
 
             var currentUser = _account;
@@ -232,8 +222,8 @@ namespace ChessGame.App.Views
 
             if (_isLocalPvP)
             {
-                _whiteDisplayName = string.IsNullOrWhiteSpace(_config.WhitePlayerName) ? accountName : _config.WhitePlayerName.Trim();
-                _blackDisplayName = string.IsNullOrWhiteSpace(_config.BlackPlayerName) ? "Người chơi 2" : _config.BlackPlayerName.Trim();
+                _white = new PlayerState(string.IsNullOrWhiteSpace(_config.WhitePlayerName) ? accountName : _config.WhitePlayerName.Trim());
+                _black = new PlayerState(string.IsNullOrWhiteSpace(_config.BlackPlayerName) ? "Người chơi 2" : _config.BlackPlayerName.Trim());
                 _isBoardFlipped = false;
             }
             else
@@ -244,14 +234,14 @@ namespace ChessGame.App.Views
 
                 if (_humanColor == PieceColor.White)
                 {
-                    _whiteDisplayName = accountName;
-                    _blackDisplayName = botTitle;
+                    _white = new PlayerState(accountName);
+                    _black = new PlayerState(botTitle);
                     _isBoardFlipped = false;
                 }
                 else
                 {
-                    _whiteDisplayName = botTitle;
-                    _blackDisplayName = accountName;
+                    _white = new PlayerState(botTitle);
+                    _black = new PlayerState(accountName);
                     _isBoardFlipped = true;
                 }
             }
@@ -315,31 +305,17 @@ namespace ChessGame.App.Views
 
         private PieceColor ActiveControlColor => _isLocalPvP ? _board.CurrentTurn : _humanColor;
         private PieceColor BottomStripColor => _isLocalPvP ? PieceColor.White : _humanColor;
-        private PieceColor TopStripColor => BottomStripColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+        private PieceColor TopStripColor => OpponentOf(BottomStripColor);
 
-        private string GetPlayerName(PieceColor color) =>
-            color == PieceColor.White ? _whiteDisplayName : _blackDisplayName;
+        private static PieceColor OpponentOf(PieceColor color) =>
+            color == PieceColor.White ? PieceColor.Black : PieceColor.White;
+
+        private PlayerState GetPlayer(PieceColor color) => color == PieceColor.White ? _white : _black;
+
+        private string GetPlayerName(PieceColor color) => GetPlayer(color).Name;
 
         private static string GetSideVietnamese(PieceColor color) =>
             color == PieceColor.White ? "Quân Trắng" : "Quân Đen";
-
-        private TacticalCard? GetHeldCard(PieceColor color) =>
-            color == PieceColor.White ? _whiteHeldCard : _blackHeldCard;
-
-        private void SetHeldCard(PieceColor color, TacticalCard? card)
-        {
-            if (color == PieceColor.White) _whiteHeldCard = card;
-            else _blackHeldCard = card;
-        }
-
-        private bool IsCardHidden(PieceColor color) =>
-            color == PieceColor.White ? _whiteCardHidden : _blackCardHidden;
-
-        private void SetCardHidden(PieceColor color, bool hidden)
-        {
-            if (color == PieceColor.White) _whiteCardHidden = hidden;
-            else _blackCardHidden = hidden;
-        }
 
         private static Color GetCardColor(TacticalCard card) =>
             ColorTranslator.FromHtml(card.AccentHex);
@@ -411,7 +387,7 @@ namespace ChessGame.App.Views
 
             PieceColor moverSide = ActiveControlColor;
 
-            if (_isTargetingCard && GetHeldCard(_targetingCasterColor) != null)
+            if (_isTargetingCard && GetPlayer(_targetingCasterColor).HeldCard != null)
             {
                 HandleCardTargetSquareClick(clickedPos);
                 if (!_isLocalPvP && _gameStatus is GameStatus.Playing or GameStatus.Check && _board.CurrentTurn == _botColor)
@@ -462,11 +438,7 @@ namespace ChessGame.App.Views
                 _hintMove = null;
                 _pendingBotDrawNotice = null;
 
-                bool consumeExtraTurn = moverSide == PieceColor.White
-                    ? _whiteExtraTurnActive
-                    : _blackExtraTurnActive;
-                if (moverSide == PieceColor.White) _whiteExtraTurnActive = false;
-                else _blackExtraTurnActive = false;
+                bool consumeExtraTurn = GetPlayer(moverSide).TakeExtraTurn();
 
                 ThucHienNuocDi(chosenMove);
                 TryTriggerTwentyTotalMovesDraft();
@@ -528,32 +500,28 @@ namespace ChessGame.App.Views
             lblBottomPlayerClock.Invalidate();
             lblTopPlayerClock.Invalidate();
 
-            var botHeldCard = GetHeldCard(_botColor);
+            var botHeldCard = GetPlayer(_botColor).HeldCard;
             if (_isEntertainmentMode && botHeldCard != null && _gameStatus == GameStatus.Playing)
             {
                 _botCardHeldTurns++;
-                var botCaps = _botColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
-                var humanCaps = _humanColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
-                int materialDiff = botCaps.Sum(BoardAnalyzer.GetPiecePoint) - humanCaps.Sum(BoardAnalyzer.GetPiecePoint);
+                var bot = GetPlayer(_botColor);
+                int materialDiff = bot.CapturedPoints - GetPlayer(_humanColor).CapturedPoints;
 
                 if (ArcadeCardEngine.TryActivateBotHeldCard(
                     _board, _botColor, botName, botHeldCard, _botCardHeldTurns, _totalPliesCount, materialDiff, out var cardResult))
                 {
-                    SetHeldCard(_botColor, null);
+                    GetPlayer(_botColor).HeldCard = null;
                     _botCardHeldTurns = 0;
 
                     if (cardResult.GrantsExtraTurn)
-                    {
-                        if (_botColor == PieceColor.White) _whiteExtraTurnActive = true;
-                        else _blackExtraTurnActive = true;
-                    }
+                        bot.HasExtraTurn = true;
                     if (cardResult.CapturedPiece != null)
-                        botCaps.Add(cardResult.CapturedPiece.Value);
+                        bot.Capture(cardResult.CapturedPiece.Value);
 
                     UpdateTopCardBadgeUI();
                     UpdateCapturedDisplays();
 
-                    PieceColor? checkedSide = UpdateStatusAfterCard(_botColor);
+                    UpdateStatusAfterCard(_botColor);
 
                     CapNhatGiaoDienBanCo();
                     pnlBoardGrid.Update();
@@ -570,15 +538,7 @@ namespace ChessGame.App.Views
                         _clockTimer?.Stop();
                         AudioManager.PlayGameOver();
                         RefreshTurnBannerAfterMove();
-                        if (_gameStatus == GameStatus.Checkmate)
-                        {
-                            PieceColor winnerSide = checkedSide == _botColor ? _humanColor : _botColor;
-                            ConcludeMatch(winnerSide, $"Chiếu bí! {GetPlayerName(winnerSide)} đã giành chiến thắng.", isDraw: false);
-                        }
-                        else
-                        {
-                            ConcludeMatch(null, "Trận đấu kết thúc với tỷ số hòa!", isDraw: true);
-                        }
+                        ConcludeIfGameOver();
                         return;
                     }
 
@@ -594,12 +554,9 @@ namespace ChessGame.App.Views
 
             await ExecuteSingleBotMoveAsync(isOpeningFirstMove);
 
-            bool botExtra = _botColor == PieceColor.White ? _whiteExtraTurnActive : _blackExtraTurnActive;
+            bool botExtra = GetPlayer(_botColor).TakeExtraTurn();
             if (botExtra && !this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
-                if (_botColor == PieceColor.White) _whiteExtraTurnActive = false;
-                else _blackExtraTurnActive = false;
-
                 GiveExtraTurn(_botColor);
                 UpdateTurnStatusPanel($"⏳ {botName.ToUpper()} — LƯỢT ĐI KÉP!", "Đối thủ được đi thêm 1 nước liên tiếp...");
                 await Task.Delay(750);
@@ -629,7 +586,7 @@ namespace ChessGame.App.Views
         {
             int thinkDelayMs = ComputeBotThinkDelayMs(isOpeningFirstMove);
             int skillTier = GetEffectiveBotSkillTier();
-            int botOwnMoves = _botColor == PieceColor.White ? _whiteMovesCount : _blackMovesCount;
+            int botOwnMoves = GetPlayer(_botColor).MovesCount;
 
             var thinkDelayTask = Task.Delay(thinkDelayMs);
             // Bot cấp cao nghĩ tới vài giây -> chạy ở luồng nền (Task.Run) để cửa sổ game không bị đứng
@@ -723,18 +680,14 @@ namespace ChessGame.App.Views
                 capturedType = PieceType.Pawn;
 
             if (capturedType != null)
-            {
-                if (moverColor == PieceColor.White) _capturedByWhite.Add(capturedType.Value);
-                else _capturedByBlack.Add(capturedType.Value);
-            }
+                GetPlayer(moverColor).Capture(capturedType.Value);
 
             string notation = BoardAnalyzer.BuildMoveNotation(movingPiece, move, capturedType != null);
 
             _board.ApplyMove(move);
             LogArcadeEvent(BoardAnalyzer.MoveToText(move));
             _totalPliesCount++;
-            if (moverColor == PieceColor.White) _whiteMovesCount++;
-            else _blackMovesCount++;
+            GetPlayer(moverColor).CountMove();
 
             _clock.AddIncrement(moverColor);
             UpdateClockLabels();
@@ -786,30 +739,34 @@ namespace ChessGame.App.Views
             UpdateTopCardBadgeUI();
             RefreshTurnBannerAfterMove();
 
+            ConcludeIfGameOver();
+        }
+
+        // Chiếu hết hoặc hòa thì kết thúc ván. Dùng chung cho nước đi và thẻ bài.
+        private void ConcludeIfGameOver()
+        {
             if (_gameStatus == GameStatus.Checkmate)
             {
-                PieceColor winnerSide = _board.CurrentTurn == PieceColor.White ? PieceColor.Black : PieceColor.White;
-                string winnerName = GetPlayerName(winnerSide);
-                ConcludeMatch(
-                    winnerSide: winnerSide,
-                    reason: $"Chiếu bí! {winnerName} ({GetSideVietnamese(winnerSide)}) giành chiến thắng.",
-                    isDraw: false);
+                PieceColor winnerSide = OpponentOf(GetLosingSide());
+                ConcludeMatch(winnerSide, $"Chiếu bí! {GetPlayerName(winnerSide)} ({GetSideVietnamese(winnerSide)}) giành chiến thắng.", isDraw: false);
             }
             else if (_gameStatus is GameStatus.Stalemate or GameStatus.Draw)
             {
-                ConcludeMatch(
-                    winnerSide: null,
-                    reason: "Trận đấu kết thúc với tỷ số hòa!",
-                    isDraw: true);
+                ConcludeMatch(null, "Trận đấu kết thúc với tỷ số hòa!", isDraw: true);
             }
         }
+
+        // Bên thua là bên có Vua đang bị chiếu. Không dùng CurrentTurn được,
+        // vì chiếu hết bằng thẻ bài thì lượt vẫn thuộc về người vừa dùng thẻ.
+        private PieceColor GetLosingSide() =>
+            (_checkedKingPos == null ? null : _board.GetPieceAt(_checkedKingPos))?.Color ?? _board.CurrentTurn;
 
         private void HandleResign()
         {
             if (_isAnalysisMode || _gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
             PieceColor resigningSide = _isLocalPvP ? _board.CurrentTurn : _humanColor;
-            PieceColor winnerSide = resigningSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            PieceColor winnerSide = OpponentOf(resigningSide);
             string resignerName = GetPlayerName(resigningSide);
 
             bool confirmed = GameModalDialogs.ShowGameDialog(
@@ -879,14 +836,14 @@ namespace ChessGame.App.Views
                 WinnerSide = winnerSide,
                 Reason = reason,
                 IsDraw = isDraw,
-                WhiteDisplayName = _whiteDisplayName,
-                BlackDisplayName = _blackDisplayName,
-                WhiteMovesCount = _whiteMovesCount,
-                BlackMovesCount = _blackMovesCount,
+                WhiteDisplayName = _white.Name,
+                BlackDisplayName = _black.Name,
+                WhiteMovesCount = _white.MovesCount,
+                BlackMovesCount = _black.MovesCount,
                 WhiteSeconds = _clock.WhiteSeconds,
                 BlackSeconds = _clock.BlackSeconds,
-                CapturedByWhite = _capturedByWhite,
-                CapturedByBlack = _capturedByBlack,
+                CapturedByWhite = _white.Captured,
+                CapturedByBlack = _black.Captured,
                 PlyEvalHistory = _plyEvalHistory,
                 MoveNotations = _moveNotations,
                 TotalPliesCount = _totalPliesCount,

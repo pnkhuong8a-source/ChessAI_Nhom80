@@ -46,9 +46,9 @@ namespace ChessGame.App.Views
                 : _moveSnapshots.Select(s => BoardAnalyzer.MoveToText(s.Command)).ToList();
 
             var arcade = !_isEntertainmentMode ? null : new ArcadeSaveDto(
-                _arcadeDeck, _whiteHeldCard, _blackHeldCard,
-                _whiteExtraTurnActive, _blackExtraTurnActive, _botCardHeldTurns, _lastMilestoneProcessed,
-                _capturedByWhite, _capturedByBlack);
+                _arcadeDeck, _white.HeldCard, _black.HeldCard,
+                _white.HasExtraTurn, _black.HasExtraTurn, _botCardHeldTurns, _lastMilestoneProcessed,
+                _white.Captured.ToList(), _black.Captured.ToList());
 
             try
             {
@@ -103,17 +103,15 @@ namespace ChessGame.App.Views
         private void RestoreCards(ArcadeSaveDto arcade)
         {
             _arcadeDeck = arcade.Deck;
-            _whiteHeldCard = arcade.WhiteCard;
-            _blackHeldCard = arcade.BlackCard;
-            _whiteExtraTurnActive = arcade.WhiteExtraTurn;
-            _blackExtraTurnActive = arcade.BlackExtraTurn;
+            _white.HeldCard = arcade.WhiteCard;
+            _black.HeldCard = arcade.BlackCard;
+            _white.HasExtraTurn = arcade.WhiteExtraTurn;
+            _black.HasExtraTurn = arcade.BlackExtraTurn;
             _botCardHeldTurns = arcade.BotCardHeldTurns;
             _lastMilestoneProcessed = arcade.LastMilestone;
 
-            _capturedByWhite.Clear();
-            _capturedByWhite.AddRange(arcade.CapturedByWhite);
-            _capturedByBlack.Clear();
-            _capturedByBlack.AddRange(arcade.CapturedByBlack);
+            _white.RestoreCaptured(arcade.CapturedByWhite);
+            _black.RestoreCaptured(arcade.CapturedByBlack);
             UpdateCapturedDisplays();
         }
     }

@@ -24,82 +24,32 @@ namespace ChessGame.App.Views
             bool wasClockRunning = _clockTimer?.Enabled ?? false;
             _clockTimer?.Stop();
 
-            var owner = this.FindForm();
-
             if (_isLocalPvP)
             {
-                var whiteOffers = TacticalCardCatalog.DrawThreeDistinctCardsForTier(_arcadeDeck, currentTier);
-                var pickedWhite = GameModalDialogs.ShowThreeCardDraftDialog(
-                    owner: owner,
-                    threeCards: whiteOffers,
-                    totalPlyMilestone: _totalPliesCount,
-                    tierLevel: currentTier,
-                    drawerLabel: $"♔ PHE TRẮNG ({_whiteDisplayName.ToUpper()})",
-                    privacyHint: $"Lượt rút thẻ riêng của {_whiteDisplayName} • Nhấn nút bên dưới để mở bài",
-                    existingHeldCard: _whiteHeldCard,
-                    requireRevealFirst: true);
-
-                if (pickedWhite != null)
-                {
-                    SetHeldCard(PieceColor.White, pickedWhite);
-                    SetCardHidden(PieceColor.White, true);
-                }
-
-                var blackOffers = TacticalCardCatalog.DrawThreeDistinctCardsForTier(_arcadeDeck, currentTier);
-                var pickedBlack = GameModalDialogs.ShowThreeCardDraftDialog(
-                    owner: owner,
-                    threeCards: blackOffers,
-                    totalPlyMilestone: _totalPliesCount,
-                    tierLevel: currentTier,
-                    drawerLabel: $"♚ PHE ĐEN ({_blackDisplayName.ToUpper()})",
-                    privacyHint: $"Lượt rút thẻ riêng của {_blackDisplayName} • Nhấn nút bên dưới để mở bài",
-                    existingHeldCard: _blackHeldCard,
-                    requireRevealFirst: true);
-
-                if (pickedBlack != null)
-                {
-                    SetHeldCard(PieceColor.Black, pickedBlack);
-                    SetCardHidden(PieceColor.Black, true);
-                }
-
-                AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
+                foreach (var side in new[] { PieceColor.White, PieceColor.Black })
+                    LetPlayerDraftCard(side, currentTier, isPrivate: true,
+                        $"Lượt rút thẻ riêng của {GetPlayerName(side)} • Nhấn nút bên dưới để mở bài");
             }
             else
             {
-                var humanOffers = TacticalCardCatalog.DrawThreeDistinctCardsForTier(_arcadeDeck, currentTier);
-                string humanSideTag = _humanColor == PieceColor.White ? "♔ PHE TRẮNG" : "♚ PHE ĐEN";
-                var pickedHuman = GameModalDialogs.ShowThreeCardDraftDialog(
-                    owner: owner,
-                    threeCards: humanOffers,
-                    totalPlyMilestone: _totalPliesCount,
-                    tierLevel: currentTier,
-                    drawerLabel: $"{humanSideTag} ({GetPlayerName(_humanColor).ToUpper()})",
-                    privacyHint: $"Mốc {_totalPliesCount} nước tổng mở khóa bộ thẻ Cấp {currentTier} (tối đa Cấp 4).",
-                    existingHeldCard: GetHeldCard(_humanColor),
-                    requireRevealFirst: false);
-
-                if (pickedHuman != null)
-                {
-                    SetHeldCard(_humanColor, pickedHuman);
-                    SetCardHidden(_humanColor, false);
-                }
+                LetPlayerDraftCard(_humanColor, currentTier, isPrivate: false,
+                    $"Mốc {_totalPliesCount} nước tổng mở khóa bộ thẻ Cấp {currentTier} (tối đa Cấp 4).");
 
                 var botOffers = TacticalCardCatalog.DrawThreeDistinctCardsForTier(_arcadeDeck, currentTier);
                 var botPicked = botOffers
                     .OrderByDescending(c => ArcadeCardEngine.ScoreCardUsabilityForColor(_board, _botColor, c))
                     .First();
 
-                var existingBotCard = GetHeldCard(_botColor);
+                var existingBotCard = GetPlayer(_botColor).HeldCard;
                 if (existingBotCard == null || botPicked.Tier >= existingBotCard.Tier)
                 {
-                    SetHeldCard(_botColor, botPicked);
-                    SetCardHidden(_botColor, true);
+                    GetPlayer(_botColor).HeldCard = botPicked;
+                    GetPlayer(_botColor).IsCardHidden = true;
                     _botCardHeldTurns = 0;
                     _pendingBotDrawNotice = $"🎴 {GetPlayerName(_botColor)} vừa rút 1 Thẻ Chiến Thuật Cấp {botPicked.Tier}!";
                 }
-
-                AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
             }
+            AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
 
             if (wasClockRunning && !_clock.IsUnlimited && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
@@ -116,6 +66,26 @@ namespace ChessGame.App.Views
             CapNhatGiaoDienBanCo();
         }
 
+        // Cho một người chơi xem 3 thẻ và chọn 1. isPrivate: chơi chung máy nên thẻ được úp lại, tránh lộ bài.
+        private void LetPlayerDraftCard(PieceColor side, int tier, bool isPrivate, string hint)
+        {
+            var player = GetPlayer(side);
+            string sideTag = side == PieceColor.White ? "♔ PHE TRẮNG" : "♚ PHE ĐEN";
+            var picked = GameModalDialogs.ShowThreeCardDraftDialog(
+                owner: this.FindForm(),
+                threeCards: TacticalCardCatalog.DrawThreeDistinctCardsForTier(_arcadeDeck, tier),
+                totalPlyMilestone: _totalPliesCount,
+                tierLevel: tier,
+                drawerLabel: $"{sideTag} ({player.Name.ToUpper()})",
+                privacyHint: hint,
+                existingHeldCard: player.HeldCard,
+                requireRevealFirst: isPrivate);
+
+            if (picked == null) return;
+            player.HeldCard = picked;
+            player.IsCardHidden = isPrivate;
+        }
+
         private void UpdateHeldCardUI()
         {
             if (pnlHeldCardBox == null || lblHeldCardTier == null || lblHeldCardName == null || btnUseHeldCard == null)
@@ -126,8 +96,8 @@ namespace ChessGame.App.Views
                 ? $"THẺ CỦA {GetPlayerName(activeSide).ToUpper()}"
                 : "THẺ BÀI CỦA BẠN";
 
-            var heldCard = GetHeldCard(activeSide);
-            bool hidden = IsCardHidden(activeSide);
+            var heldCard = GetPlayer(activeSide).HeldCard;
+            bool hidden = GetPlayer(activeSide).IsCardHidden;
 
             if (btnToggleCardPrivacy != null)
             {
@@ -198,7 +168,7 @@ namespace ChessGame.App.Views
         {
             if (lblTopPlayerCardBadge == null || lblTopPlayerCardBadge.IsDisposed) return;
 
-            var topCard = GetHeldCard(TopStripColor);
+            var topCard = GetPlayer(TopStripColor).HeldCard;
             if (topCard == null)
             {
                 lblTopPlayerCardBadge.Text = "🎴 Chưa có thẻ";
@@ -220,13 +190,13 @@ namespace ChessGame.App.Views
         {
             if (_isAnalysisMode) return;
             PieceColor casterSide = ActiveControlColor;
-            var card = GetHeldCard(casterSide);
+            var card = GetPlayer(casterSide).HeldCard;
             if (card == null || _isAiThinking || _board.CurrentTurn != casterSide) return;
             if (_gameStatus is not (GameStatus.Playing or GameStatus.Check)) return;
 
-            if (IsCardHidden(casterSide))
+            if (GetPlayer(casterSide).IsCardHidden)
             {
-                SetCardHidden(casterSide, false);
+                GetPlayer(casterSide).IsCardHidden = false;
                 UpdateHeldCardUI();
                 return;
             }
@@ -257,10 +227,7 @@ namespace ChessGame.App.Views
                 }
 
                 if (instantResult.GrantsExtraTurn)
-                {
-                    if (casterSide == PieceColor.White) _whiteExtraTurnActive = true;
-                    else _blackExtraTurnActive = true;
-                }
+                    GetPlayer(casterSide).HasExtraTurn = true;
 
                 ConsumeHeldCardAndFinishEffect(casterSide, instantResult.Description);
                 return;
@@ -299,10 +266,8 @@ namespace ChessGame.App.Views
         private void HandleCardTargetSquareClick(Position clickedPos)
         {
             PieceColor casterColor = _targetingCasterColor;
-            var card = GetHeldCard(casterColor);
+            var card = GetPlayer(casterColor).HeldCard;
             if (card == null) return;
-
-            var casterCaptures = casterColor == PieceColor.White ? _capturedByWhite : _capturedByBlack;
 
             if (!_cardHighlightSquares.Contains(clickedPos))
             {
@@ -341,7 +306,7 @@ namespace ChessGame.App.Views
             if (execResult.Success)
             {
                 if (execResult.CapturedPiece != null)
-                    casterCaptures.Add(execResult.CapturedPiece.Value);
+                    GetPlayer(casterColor).Capture(execResult.CapturedPiece.Value);
 
                 ConsumeHeldCardAndFinishEffect(casterColor, execResult.Description);
             }
@@ -349,20 +314,19 @@ namespace ChessGame.App.Views
 
         private void ConsumeHeldCardAndFinishEffect(PieceColor casterColor, string statusNote)
         {
-            var activatedCard = GetHeldCard(casterColor);
+            var activatedCard = GetPlayer(casterColor).HeldCard;
             string usedName = activatedCard?.Name ?? "Thẻ chiến thuật";
             int usedTier = activatedCard?.Tier ?? 1;
             string actorName = GetPlayerName(casterColor);
             string shortActor = (!_isLocalPvP && casterColor == _botColor) ? "Bot" : actorName;
-            PieceColor enemyColor = casterColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
-            SetHeldCard(casterColor, null);
-            SetCardHidden(casterColor, true);
+            GetPlayer(casterColor).HeldCard = null;
+            GetPlayer(casterColor).IsCardHidden = true;
             _isTargetingCard = false;
             _cardFirstTargetPos = null;
             _cardHighlightSquares.Clear();
 
-            PieceColor? checkedSide = UpdateStatusAfterCard(casterColor);
+            UpdateStatusAfterCard(casterColor);
 
             CapNhatGiaoDienBanCo();
             pnlBoardGrid.Update();
@@ -392,30 +356,14 @@ namespace ChessGame.App.Views
             RefreshTurnBannerAfterMove();
             UpdateTurnStatusPanel($"📢 {actorName.ToUpper()} DÙNG: {usedName.ToUpper()}", statusNote);
 
-            if (_gameStatus == GameStatus.Checkmate)
-            {
-                PieceColor winnerSide = checkedSide == casterColor ? enemyColor : casterColor;
-                string winnerName = GetPlayerName(winnerSide);
-                ConcludeMatch(
-                    winnerSide: winnerSide,
-                    reason: $"Chiếu bí! {winnerName} ({GetSideVietnamese(winnerSide)}) giành chiến thắng.",
-                    isDraw: false);
-            }
-            else if (_gameStatus is GameStatus.Stalemate or GameStatus.Draw)
-            {
-                ConcludeMatch(
-                    winnerSide: null,
-                    reason: "Trận đấu kết thúc với tỷ số hòa!",
-                    isDraw: true);
-            }
+            ConcludeIfGameOver();
         }
 
-        // Cập nhật trạng thái ván sau khi một bên dùng thẻ. Trả về bên đang bị chiếu (nếu có).
-        private PieceColor? UpdateStatusAfterCard(PieceColor casterColor)
+        // Cập nhật trạng thái ván sau khi một bên dùng thẻ
+        private void UpdateStatusAfterCard(PieceColor casterColor)
         {
             (_gameStatus, PieceColor? checkedSide) = RuleEngine.EvaluateAfterCard(_board, casterColor);
             _checkedKingPos = checkedSide == null ? null : BoardAnalyzer.FindKingPosition(_board, checkedSide.Value);
-            return checkedSide;
         }
 
         private void ShowCardActivationBroadcast(string actorTitle, TacticalCard card, string detailMessage)

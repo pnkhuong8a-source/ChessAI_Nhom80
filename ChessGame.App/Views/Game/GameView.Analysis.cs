@@ -39,8 +39,8 @@ namespace ChessGame.App.Views
             {
                 Board = BoardAnalyzer.CloneBoardForSimulation(_board),
                 LastMove = _lastMove,
-                CapturedByWhite = new List<PieceType>(_capturedByWhite),
-                CapturedByBlack = new List<PieceType>(_capturedByBlack),
+                CapturedByWhite = new List<PieceType>(_white.Captured),
+                CapturedByBlack = new List<PieceType>(_black.Captured),
                 Description = description,
                 EvalScore = evalNow
             });
@@ -105,10 +105,8 @@ namespace ChessGame.App.Views
             _board = BoardAnalyzer.CloneBoardForSimulation(snap.Board);
             _lastMove = snap.LastMove;
 
-            _capturedByWhite.Clear();
-            _capturedByWhite.AddRange(snap.CapturedByWhite);
-            _capturedByBlack.Clear();
-            _capturedByBlack.AddRange(snap.CapturedByBlack);
+            _white.RestoreCaptured(snap.CapturedByWhite);
+            _black.RestoreCaptured(snap.CapturedByBlack);
 
             var evalStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
             _checkedKingPos = (evalStatus == GameStatus.Check || evalStatus == GameStatus.Checkmate)
@@ -248,12 +246,10 @@ namespace ChessGame.App.Views
             _board = new BoardState();
             SetupInitialBoard();
 
-            _capturedByWhite.Clear();
-            _capturedByBlack.Clear();
+            _white.ResetMoves();
+            _black.ResetMoves();
             _moveNotations.Clear();
             _turnCounter = 0;
-            _whiteMovesCount = 0;
-            _blackMovesCount = 0;
             _totalPliesCount = 0;
             _lastMove = null;
 
@@ -275,14 +271,10 @@ namespace ChessGame.App.Views
                 _board.ApplyMove(matchingMove);
                 _lastMove = matchingMove;
                 _totalPliesCount++;
-                if (snap.MoverColor == PieceColor.White) _whiteMovesCount++;
-                else _blackMovesCount++;
+                GetPlayer(snap.MoverColor).CountMove();
 
                 if (snap.CapturedType != null)
-                {
-                    if (snap.MoverColor == PieceColor.White) _capturedByWhite.Add(snap.CapturedType.Value);
-                    else _capturedByBlack.Add(snap.CapturedType.Value);
-                }
+                    GetPlayer(snap.MoverColor).Capture(snap.CapturedType.Value);
 
                 RecordAnalysisPly($"Sau nước {_totalPliesCount}: {snap.Notation}");
                 AppendMoveNotation(snap.MoverColor, snap.Notation);

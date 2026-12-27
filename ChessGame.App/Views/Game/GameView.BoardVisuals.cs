@@ -117,7 +117,7 @@ namespace ChessGame.App.Views
             if (_isTargetingCard && _cardHighlightSquares.Contains(pos))
             {
                 int ringInset = 5;
-                var activeCard = GetHeldCard(_targetingCasterColor);
+                var activeCard = GetPlayer(_targetingCasterColor).HeldCard;
                 Color ringColor = activeCard != null ? GetCardColor(activeCard) : Color.FromArgb(182, 54, 54);
                 using var ringPen = new Pen(ringColor, 3.6f);
                 g.DrawEllipse(ringPen, ringInset, ringInset, btn.Width - ringInset * 2, btn.Height - ringInset * 2);
@@ -206,7 +206,7 @@ namespace ChessGame.App.Views
         // Một bên hết giờ. Theo luật FIDE: nếu bên kia không đủ quân để chiếu hết thì HÒA, ngược lại bên kia THẮNG.
         private void HandleTimeout(PieceColor flaggedSide)
         {
-            PieceColor otherSide = flaggedSide == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            PieceColor otherSide = OpponentOf(flaggedSide);
             _clockTimer?.Stop();
             AudioManager.PlayGameOver();
 
@@ -237,25 +237,21 @@ namespace ChessGame.App.Views
         // ==================== THỐNG KÊ QUÂN ĐÃ ĂN & BIÊN BẢN ====================
         private void UpdateCapturedDisplays()
         {
-            int whiteScore = _capturedByWhite.Sum(BoardAnalyzer.GetPiecePoint);
-            int blackScore = _capturedByBlack.Sum(BoardAnalyzer.GetPiecePoint);
-
-            string whiteDiff = whiteScore > blackScore ? $"  (+{whiteScore - blackScore})" : string.Empty;
-            string blackDiff = blackScore > whiteScore ? $"  (+{blackScore - whiteScore})" : string.Empty;
-
-            string whiteText = _capturedByWhite.Count > 0
-                ? $"Đã ăn: {FormatCapturedIcons(_capturedByWhite, isBlackVictim: true)}{whiteDiff}"
-                : GetSideVietnamese(PieceColor.White);
-
-            string blackText = _capturedByBlack.Count > 0
-                ? $"Đã ăn: {FormatCapturedIcons(_capturedByBlack, isBlackVictim: false)}{blackDiff}"
-                : GetSideVietnamese(PieceColor.Black);
-
-            lblBottomPlayerSub.Text = BottomStripColor == PieceColor.White ? whiteText : blackText;
-            lblTopPlayerSub.Text = TopStripColor == PieceColor.White ? whiteText : blackText;
+            lblBottomPlayerSub.Text = GetCapturedText(BottomStripColor);
+            lblTopPlayerSub.Text = GetCapturedText(TopStripColor);
         }
 
-        private static string FormatCapturedIcons(List<PieceType> list, bool isBlackVictim)
+        private string GetCapturedText(PieceColor side)
+        {
+            var player = GetPlayer(side);
+            if (player.Captured.Count == 0) return GetSideVietnamese(side);
+
+            int lead = player.CapturedPoints - GetPlayer(OpponentOf(side)).CapturedPoints;
+            string leadText = lead > 0 ? $"  (+{lead})" : string.Empty;
+            return $"Đã ăn: {FormatCapturedIcons(player.Captured, isBlackVictim: side == PieceColor.White)}{leadText}";
+        }
+
+        private static string FormatCapturedIcons(IReadOnlyList<PieceType> list, bool isBlackVictim)
         {
             var ordered = list.OrderByDescending(BoardAnalyzer.GetPiecePoint);
             return string.Concat(ordered.Select(t => (t, isBlackVictim) switch
@@ -277,7 +273,7 @@ namespace ChessGame.App.Views
         {
             if (_gameStatus == GameStatus.Checkmate)
             {
-                PieceColor winnerSide = _board.CurrentTurn == PieceColor.White ? PieceColor.Black : PieceColor.White;
+                PieceColor winnerSide = OpponentOf(GetLosingSide());
                 string winnerName = GetPlayerName(winnerSide);
                 UpdateTurnStatusPanel(
                     $"🏆 {winnerName.ToUpper()} CHIẾU BÍ!",
