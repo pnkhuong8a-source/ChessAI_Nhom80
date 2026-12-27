@@ -1,4 +1,4 @@
-﻿using ChessGame.Core.Commands;
+using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
@@ -159,9 +159,9 @@ namespace ChessGame.Core.Rules
         private static void TryAddSafeMove(BoardState board, PieceColor color, MoveCommand cmd, List<MoveCommand> validMoves)
         {
             // Đi thử rồi hoàn tác ngay -> không cần ghi lịch sử lặp thế cờ (nhanh hơn nhiều)
-            board.ApplyMove(cmd, trackRepetition: false);
+            cmd.Execute(board, trackRepetition: false);
             bool stillInCheck = IsKingInCheck(board, color);
-            board.UndoMove(cmd, trackRepetition: false);
+            cmd.Undo(board, trackRepetition: false);
 
             if (!stillInCheck)
                 validMoves.Add(cmd);

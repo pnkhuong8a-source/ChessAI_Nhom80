@@ -43,13 +43,8 @@ namespace ChessGame.Data.Repositories
         {
             try
             {
-                string? dir = Path.GetDirectoryName(_historyFilePath);
-                if (!string.IsNullOrEmpty(dir))
-                    Directory.CreateDirectory(dir);
-
                 string json = JsonSerializer.Serialize(items, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_historyFilePath + ".tmp", json);                       // ghi ra file tạm trước
-                File.Move(_historyFilePath + ".tmp", _historyFilePath, overwrite: true); // xong mới thay file thật
+                AtomicFileWriter.WriteAllText(_historyFilePath, json);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

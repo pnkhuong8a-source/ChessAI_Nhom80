@@ -54,12 +54,8 @@ namespace ChessGame.Data.Repositories
         {
             try
             {
-                string? dir = Path.GetDirectoryName(_progressFilePath);
-                if (!string.IsNullOrEmpty(dir))
-                    Directory.CreateDirectory(dir);
-
                 string json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_progressFilePath, json);
+                AtomicFileWriter.WriteAllText(_progressFilePath, json);
             }
             catch (IOException ex)
             {

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Exceptions;
 using ChessGame.Core.Interfaces;
@@ -11,11 +11,8 @@ namespace ChessGame.Data
 
         public void SaveGame(string filePath, GameSaveDto saveData)
         {
-            string? dir = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-
             string json = JsonSerializer.Serialize(saveData, _jsonOptions);
-            File.WriteAllText(filePath, json);
+            AtomicFileWriter.WriteAllText(filePath, json);
         }
 
         public GameSaveDto LoadGame(string filePath)
