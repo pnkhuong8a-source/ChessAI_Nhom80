@@ -111,6 +111,33 @@ namespace ChessGame.Tests
             Assert.Equal(3, progress[1].BestStars);
         }
 
+        [Theory]
+        [InlineData(0, 3)]
+        [InlineData(1, 2)]
+        [InlineData(2, 2)]
+        [InlineData(3, 1)]
+        public void PracticeProgress_StarsByUndoCount_AtBoundaries(int undoCount, int stars)
+        {
+            var repo = new JsonPracticeProgressRepository(Path.Combine(_tempDir, "stars.json"));
+
+            repo.RecordResult("user1", level: 1, playerWon: true, undoCount);
+
+            Assert.Equal(stars, repo.LoadUserProgress("user1")[1].BestStars);
+        }
+
+        [Fact]
+        public void MatchHistory_KeepsOnlyNewest200Matches()
+        {
+            var repo = new JsonMatchHistoryRepository(Path.Combine(_tempDir, "limit.json"));
+            repo.SaveAll(Enumerable.Range(1, 200).Select(i => new RecordedMatchItem()).ToList());
+
+            repo.RecordResult("user1", "Đấu Luyện AI", "Cấp 01", "Bot", "Cầm Quân Trắng", "Win");
+
+            var all = repo.LoadAll();
+            Assert.Equal(200, all.Count);
+            Assert.Equal("user1", all[0].Username);
+        }
+
         [Fact]
         public void MatchHistoryRepository_RecordAndReload_PreservesNewestFirst()
         {

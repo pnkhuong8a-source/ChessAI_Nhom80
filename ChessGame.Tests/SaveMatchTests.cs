@@ -39,7 +39,7 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void ArcadeSave_RoundTrip_KeepsDeckAndHeldCards()
+        public void ArcadeSave_RoundTrip_KeepsEveryField()
         {
             // Arrange: Trắng đang giữ 1 thẻ, bộ bài còn 51 lá
             var deck = TacticalCardCatalog.Build52CardDeck();
@@ -48,16 +48,23 @@ namespace ChessGame.Tests
             var arcade = new ArcadeSaveDto(deck, card, null, true, false, 2, 20,
                 new List<PieceType> { PieceType.Knight }, new List<PieceType>());
             var config = new MatchConfig { Mode = GameMode.ArcadeLocalRoom };
-            var save = new GameSaveDto(config, new List<string>(), 300, 280, 0, DateTime.Now, arcade);
+            var save = new GameSaveDto(config, new List<string> { "e2e4" }, 300, 280, 3, DateTime.Now, arcade);
             string file = Path.GetTempFileName();
 
             // Act
             var storage = new JsonSaveStorage();
             storage.SaveGame(file, save);
-            var loaded = storage.LoadGame(file).Arcade!;
+            var match = storage.LoadGame(file);
+            var loaded = match.Arcade!;
             File.Delete(file);
 
-            // Assert
+            // Assert: bỏ sót một trường nào trong file lưu thì test này đỏ
+            Assert.Equal(GameMode.ArcadeLocalRoom, match.Config.Mode);
+            Assert.Equal("e2e4", Assert.Single(match.Moves));
+            Assert.Equal((300, 280, 3), (match.WhiteSeconds, match.BlackSeconds, match.UndoUsedCount));
+            Assert.Equal((2, 20), (loaded.BotCardHeldTurns, loaded.LastMilestone));
+            Assert.False(loaded.BlackExtraTurn);
+            Assert.Empty(loaded.CapturedByBlack);
             Assert.Equal(51, loaded.Deck.Count);
             Assert.Equal(card.Effect, loaded.WhiteCard!.Effect);
             Assert.Null(loaded.BlackCard);

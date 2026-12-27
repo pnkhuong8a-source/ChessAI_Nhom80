@@ -59,5 +59,75 @@ namespace ChessGame.Tests
             Assert.Null(board.GetPieceAt(b4));
             Assert.Equal(PieceType.Knight, result.CapturedPiece);
         }
+
+        [Fact]
+        public void KnightLeap_JumpsInLShape_AndCannotTakeKing()
+        {
+            // Xe Trắng ở d4. Vua Đen ở e6 đúng ô chữ L nhưng không được ăn, Mã Đen ở c2 thì ăn được
+            var board = PieceFactory.CreateBoardFromFen("8/8/4k3/8/3R4/8/2n5/4K3");
+            var card = CardEffects.Get(TacticalCardEffect.KnightLeap);
+            var d4 = new Position(4, 3);
+            var c2 = new Position(6, 2);
+
+            var targets = card.GetSecondTargets(board, PieceColor.White, d4);
+
+            Assert.Equal(7, targets.Count);   // 8 ô chữ L, trừ ô có Vua
+            Assert.DoesNotContain(new Position(2, 4), targets);
+            Assert.Equal(PieceType.Knight, card.Use(board, PieceColor.White, c2, d4).CapturedPiece);
+            Assert.Equal(PieceType.Rook, board.GetPieceAt(c2)!.Type);
+        }
+
+        [Fact]
+        public void RoyalSwitch_SwapsKingAndRook()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/R3K3");
+
+            CardEffects.Get(TacticalCardEffect.RoyalSwitch).Use(board, PieceColor.White, new Position(7, 0), null);
+
+            Assert.Equal("4k3/8/8/8/8/8/8/K3R3", board.ToFenString());
+        }
+
+        [Fact]
+        public void Retreat_OnlyPiecesInEnemyHalf_GoHome()
+        {
+            // Mã ở c5 (nửa sân đối thủ) được rút, Tượng ở f4 (nửa sân mình) thì không
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/2N5/5B2/8/8/4K3");
+            var card = CardEffects.Get(TacticalCardEffect.RetreatMinorPiece);
+
+            var target = Assert.Single(card.GetTargets(board, PieceColor.White));
+            card.Use(board, PieceColor.White, target, null);
+
+            Assert.Equal("4k3/8/8/8/5B2/8/8/1N2K3", board.ToFenString());
+        }
+
+        [Fact]
+        public void AdjacentStrike_OnlyPawnNextToMyMinorPiece()
+        {
+            // Mã Trắng ở d4: Tốt e5 đứng cạnh, Tốt a7 và d6 đứng xa
+            var board = PieceFactory.CreateBoardFromFen("4k3/p7/3p4/4p3/3N4/8/8/4K3");
+
+            var targets = CardEffects.Get(TacticalCardEffect.AdjacentStrike).GetTargets(board, PieceColor.White);
+
+            Assert.Equal(new Position(3, 4), Assert.Single(targets));
+        }
+
+        [Theory]
+        [InlineData(TacticalCardEffect.RevivePawn, "4k3/8/8/8/8/8/3P4/4K3")]    // Tốt về hàng Tốt
+        [InlineData(TacticalCardEffect.SummonQueen, "4k3/8/8/8/8/8/8/3QK3")]    // Hậu về hàng cuối
+        public void SummonCards_PutPieceOnRightRow(TacticalCardEffect effect, string expected)
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
+
+            CardEffects.Get(effect).Use(board, PieceColor.White, null, null);
+
+            Assert.Equal(expected, board.ToFenString());
+        }
+
+        [Fact]
+        public void DoubleTurn_GrantsExtraTurn()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
+            Assert.True(CardEffects.Get(TacticalCardEffect.DoubleTurn).Use(board, PieceColor.White, null, null).GrantsExtraTurn);
+        }
     }
 }
