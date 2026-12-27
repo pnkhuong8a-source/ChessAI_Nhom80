@@ -31,7 +31,7 @@ Gửi **cả thư mục** `publish`, vì `ChessGame.App.exe` cần các file n�
 | Project | Nhiệm vụ |
 |---|---|
 | `ChessGame.Core` | Luật cờ, AI, thẻ bài, ghi kết quả ván đấu. Không dùng WinForms. |
-| `ChessGame.Data` | Đọc và ghi file JSON |
+| `ChessGame.Data` | Đọc và ghi file JSON an toàn (ghi nguyên tử qua `AtomicFileWriter`) |
 | `ChessGame.App` | Giao diện WinForms |
 | `ChessGame.Tests` | Unit test (xUnit), chạy không cần mở giao diện |
 
@@ -44,9 +44,10 @@ Gửi **cả thư mục** `publish`, vì `ChessGame.App.exe` cần các file n�
 | Mẫu | Ở đâu | Để làm gì |
 |---|---|---|
 | Strategy | `Arcade/Cards` | Mỗi kiểu hiệu ứng thẻ là một lớp con của `CardEffect` |
-| Command | `MoveCommand` | Mỗi nước đi là một đối tượng, đi được và hoàn tác được |
+| Command | `IBoardCommand`, `MoveCommand` | Đóng gói nước đi với `Execute()` và `Undo()` trên `BoardState` |
 | Prototype | `ChessPiece.Clone()` | Sao chép bàn cờ để AI tính thử mà không đụng bàn cờ thật |
 | Mediator | `INavigator`, `Form1` | Các màn hình chuyển qua lại mà không cần biết nhau |
+| Simple Factory | `PieceFactory` | Tạo đối tượng quân cờ và dựng bàn cờ từ chuỗi FEN (không phải GoF Factory Method) |
 
 ## Thuật toán
 

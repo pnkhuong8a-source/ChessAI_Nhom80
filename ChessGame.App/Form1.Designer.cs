@@ -1,4 +1,4 @@
-﻿namespace ChessGame.App
+namespace ChessGame.App
 {
     partial class Form1
     {
@@ -45,7 +45,6 @@
             pnlHeader.Size = new Size(1578, 65);
             pnlHeader.TabIndex = 0;
             pnlHeader.Tag = "siderbar";
-            pnlHeader.Paint += pnlHeader_Paint;
             // 
             // btnToggleTheme
             // 
@@ -56,7 +55,6 @@
             btnToggleTheme.TabIndex = 0;
             btnToggleTheme.Text = "Chế độ Tối";
             btnToggleTheme.UseVisualStyleBackColor = true;
-            btnToggleTheme.Click += btnToggleTheme_Click;
             // 
             // pnlMainContent
             // 
@@ -66,7 +64,6 @@
             pnlMainContent.Name = "pnlMainContent";
             pnlMainContent.Size = new Size(1578, 776);
             pnlMainContent.TabIndex = 1;
-            pnlMainContent.Paint += pnlMainContent_Paint;
             // 
             // Form1
             // 
