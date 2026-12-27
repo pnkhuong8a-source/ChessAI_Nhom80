@@ -3,7 +3,6 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using ChessGame.App.Services;
 using ChessGame.App.UI;
 using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
@@ -284,9 +283,8 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            UserSession.CurrentAccount = account;
             _accounts.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
-            GoToLobby();
+            if (account != null && this.FindForm() is INavigator nav) nav.LogIn(account);
         }
 
         private void LoadRememberedAccount()
@@ -305,14 +303,6 @@ namespace ChessGame.App.Views
             if (this.FindForm() is INavigator nav)
             {
                 nav.ShowRegister();
-            }
-        }
-
-        private void GoToLobby()
-        {
-            if (this.FindForm() is INavigator nav)
-            {
-                nav.ShowLobby();
             }
         }
 

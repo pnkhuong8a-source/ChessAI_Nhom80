@@ -1,4 +1,5 @@
 using ChessGame.Core.Interfaces;
+using ChessGame.Core.Models;
 using ChessGame.Core.Services;
 using ChessGame.Data;
 using ChessGame.Data.Repositories;
@@ -22,7 +23,7 @@ namespace ChessGame.App.Services
         }
 
         // Mỗi tài khoản có 1 file lưu ván dở riêng
-        public string SavePath => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "saves",
-            Uri.EscapeDataString(UserSession.CurrentAccount?.Username ?? "guest") + ".json");
+        public string GetSavePath(UserAccountRecord? account) => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "saves",
+            Uri.EscapeDataString(account?.Username ?? "guest") + ".json");
     }
 }

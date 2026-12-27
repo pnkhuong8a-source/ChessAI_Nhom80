@@ -2,7 +2,6 @@
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

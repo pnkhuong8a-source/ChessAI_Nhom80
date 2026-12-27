@@ -3,7 +3,6 @@ using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -135,10 +134,12 @@ namespace ChessGame.App.Views
         private Bitmap? _cachedBgBitmap;
         private Size _cachedBgSize = Size.Empty;
 
+        private readonly UserAccountRecord? _account;
         private readonly IPracticeProgressRepository _practiceProgress;
 
-        public BotSelectionView(IPracticeProgressRepository practiceProgress)
+        public BotSelectionView(UserAccountRecord? account, IPracticeProgressRepository practiceProgress)
         {
+            _account = account;
             _practiceProgress = practiceProgress;
             InitializeComponent();
             this.DoubleBuffered = true;
@@ -166,7 +167,7 @@ namespace ChessGame.App.Views
 
         private Dictionary<int, LevelProgressRecord> LoadCurrentUserProgress()
         {
-            return _practiceProgress.LoadUserProgress(UserSession.CurrentAccount?.Username);
+            return _practiceProgress.LoadUserProgress(_account?.Username);
         }
 
         protected override void OnHandleCreated(EventArgs e)

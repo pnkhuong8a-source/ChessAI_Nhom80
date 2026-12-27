@@ -3,7 +3,6 @@ using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -81,11 +80,13 @@ namespace ChessGame.App.Views
 
         private List<RecordedMatchItem> _userMatches = new();
 
+        private readonly UserAccountRecord? _account;
         private readonly IMatchHistoryRepository _matchHistory;
         private readonly IAccountRepository _accounts;
 
-        public ProfileView(IMatchHistoryRepository matchHistory, IAccountRepository accounts)
+        public ProfileView(UserAccountRecord? account, IMatchHistoryRepository matchHistory, IAccountRepository accounts)
         {
+            _account = account;
             _matchHistory = matchHistory;
             _accounts = accounts;
             InitializeComponent();
@@ -127,17 +128,17 @@ namespace ChessGame.App.Views
             };
         }
 
-        private static string GetCurrentUsername()
+        private string GetCurrentUsername()
         {
-            var user = UserSession.CurrentAccount;
+            var user = _account;
             return !string.IsNullOrWhiteSpace(user?.Username)
                 ? user.Username.Trim()
                 : "guest";
         }
 
-        private static string GetAccountCountry()
+        private string GetAccountCountry()
         {
-            var user = UserSession.CurrentAccount;
+            var user = _account;
             if (user == null) return "Việt Nam";
 
             if (!string.IsNullOrWhiteSpace(user.Nationality))
@@ -274,7 +275,7 @@ namespace ChessGame.App.Views
                 AvatarHelper.DrawAvatar(
                     e.Graphics,
                     new Rectangle(0, 0, pnlAvatarCircle.Width, pnlAvatarCircle.Height),
-                    UserSession.CurrentAccount,
+                    _account,
                     isDark);
 
                 if (_avatarHovered)
@@ -639,7 +640,7 @@ namespace ChessGame.App.Views
         // ==================== NẠP DỮ LIỆU & TÍNH TỶ LỆ THẮNG ====================
         private void ReloadProfileData()
         {
-            var user = UserSession.CurrentAccount;
+            var user = _account;
             string username = GetCurrentUsername();
             string fullName = !string.IsNullOrWhiteSpace(user?.FullName) ? user.FullName.Trim() : username;
             string country = GetAccountCountry();
@@ -909,7 +910,7 @@ namespace ChessGame.App.Views
         // ==================== CHỈNH SỬA AVATAR & TÊN HIỂN THỊ ====================
         private void OpenAvatarPicker()
         {
-            var user = UserSession.CurrentAccount;
+            var user = _account;
             if (user == null)
             {
                 ChessMessageBox.Show(this,
@@ -928,7 +929,7 @@ namespace ChessGame.App.Views
 
         private void BtnEditName_Click(object? sender, EventArgs e)
         {
-            var user = UserSession.CurrentAccount;
+            var user = _account;
             if (user == null) return;
 
             string currentName = !string.IsNullOrWhiteSpace(user.FullName) ? user.FullName.Trim() : user.Username;

@@ -9,7 +9,6 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using ChessGame.App.Services;
 using ChessGame.App.Views.Dialogs;
 using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
@@ -202,14 +201,17 @@ namespace ChessGame.App.Views
 
         private readonly bool _isResumed;   // ván này được mở lại từ file lưu
 
+        private readonly UserAccountRecord? _account;   // người đang đăng nhập
+
         // Được đưa từ ngoài vào: GameView không biết dữ liệu lưu bằng JSON hay cách nào khác
         private readonly MatchRecordService _matchRecords;
         private readonly ISaveStorage _saves;
         private readonly string _savePath;
 
-        public GameView(MatchConfig config, MatchRecordService matchRecords, ISaveStorage saves, string savePath,
-            GameSaveDto? save = null)
+        public GameView(MatchConfig config, UserAccountRecord? account, MatchRecordService matchRecords,
+            ISaveStorage saves, string savePath, GameSaveDto? save = null)
         {
+            _account = account;
             _matchRecords = matchRecords;
             _saves = saves;
             _savePath = savePath;
@@ -227,7 +229,7 @@ namespace ChessGame.App.Views
             _botColor = _humanColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
             _practiceLevel = _isPracticeMode ? Math.Clamp(_config.BotLevel, 1, 10) : 0;
 
-            var currentUser = UserSession.CurrentAccount;
+            var currentUser = _account;
             string accountName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName.Trim()
                 : (!string.IsNullOrWhiteSpace(currentUser?.Username) ? currentUser.Username.Trim() : "Người chơi 1");
@@ -927,7 +929,7 @@ namespace ChessGame.App.Views
                 TotalPliesCount = _totalPliesCount,
                 TurnCounter = _turnCounter,
                 MatchStartedAt = _matchStartedAt
-            }, UserSession.CurrentAccount);
+            }, _account);
 
             LastCompletedMatchSummary = summary;
             MatchRecorded?.Invoke(summary);

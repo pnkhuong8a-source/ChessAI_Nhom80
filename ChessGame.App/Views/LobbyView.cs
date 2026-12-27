@@ -3,7 +3,6 @@ using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using ChessGame.Core.Exceptions;
 using System.IO;
 using System;
@@ -54,11 +53,13 @@ namespace ChessGame.App.Views
         private readonly List<ModeCardVisual> _modeCards = new();
         private int _hoveredCardIndex = -1;
 
+        private readonly UserAccountRecord? _account;
         private readonly ISaveStorage _saves;
         private readonly string _savePath;
 
-        public LobbyView(ISaveStorage saves, string savePath)
+        public LobbyView(UserAccountRecord? account, ISaveStorage saves, string savePath)
         {
+            _account = account;
             _saves = saves;
             _savePath = savePath;
             InitializeComponent();
@@ -229,7 +230,7 @@ namespace ChessGame.App.Views
             pnlContentArea.BringToFront();
 
             // 2a. Banner thông tin người chơi phía trên
-            var currentUser = UserSession.CurrentAccount;
+            var currentUser = _account;
             string fullName = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName
                 : (currentUser?.Username ?? "Kỳ thủ CHESS GO");
@@ -272,7 +273,7 @@ namespace ChessGame.App.Views
                 AvatarHelper.DrawAvatar(
                     e.Graphics,
                     new Rectangle(0, 0, pnlAvatar.Width, pnlAvatar.Height),
-                    UserSession.CurrentAccount,
+                    _account,
                     isDark);
 
                 if (_avatarHovered)
@@ -368,7 +369,7 @@ namespace ChessGame.App.Views
 
         private void RefreshPlayerBanner()
         {
-            var currentUser = UserSession.CurrentAccount;
+            var currentUser = _account;
 
             if (lblPlayerName != null && !lblPlayerName.IsDisposed)
             {

@@ -2,7 +2,6 @@
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -54,12 +53,11 @@ namespace ChessGame.App.Views
         private Bitmap? _cachedBgBitmap;
         private Size _cachedBgSize = Size.Empty;
 
-        public CasualRoomView() : this(isArcadeMode: false)
-        {
-        }
+        private readonly UserAccountRecord? _account;
 
-        public CasualRoomView(bool isArcadeMode)
+        public CasualRoomView(UserAccountRecord? account, bool isArcadeMode)
         {
+            _account = account;
             _isArcadeMode = isArcadeMode;
             InitializeComponent();
             this.DoubleBuffered = true;
@@ -377,7 +375,7 @@ namespace ChessGame.App.Views
         // ==================== CỘT 2: TẠO PHÒNG 1VS1 TRÊN CÙNG 1 MÁY ====================
         private void BuildLocalRoomColumn(bool isArcade)
         {
-            var currentUser = UserSession.CurrentAccount;
+            var currentUser = _account;
             string defaultPlayer1 = currentUser != null && !string.IsNullOrWhiteSpace(currentUser.FullName)
                 ? currentUser.FullName
                 : (currentUser?.Username ?? "Người chơi 1");
