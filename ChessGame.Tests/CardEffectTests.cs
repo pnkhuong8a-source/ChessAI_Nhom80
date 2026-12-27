@@ -3,6 +3,7 @@ using ChessGame.Core.Arcade.Cards;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Patterns;
+using ChessGame.Core.Rules;
 
 namespace ChessGame.Tests
 {
@@ -128,6 +129,40 @@ namespace ChessGame.Tests
         {
             var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
             Assert.True(CardEffects.Get(TacticalCardEffect.DoubleTurn).Use(board, PieceColor.White, null, null).GrantsExtraTurn);
+        }
+
+        // Trắng vừa dùng thẻ xong: thế cờ này tính là gì, và bên nào đang bị chiếu?
+        [Theory]
+        [InlineData("4k3/4p3/8/8/8/8/4P3/4K3", GameStatus.Playing, null)]
+        [InlineData("R3k3/8/8/8/8/8/8/4K3", GameStatus.Playing, PieceColor.Black)]        // Đen bị chiếu nhưng vẫn là lượt Trắng
+        [InlineData("4k3/8/8/8/8/8/8/r3K3", GameStatus.Check, PieceColor.White)]
+        [InlineData("R5k1/5ppp/8/8/8/8/8/4K3", GameStatus.Checkmate, PieceColor.Black)]
+        [InlineData("4k3/8/8/8/8/8/5PPP/r5K1", GameStatus.Checkmate, PieceColor.White)]
+        [InlineData("k7/2Q5/8/8/8/8/8/4K3", GameStatus.Stalemate, null)]
+        [InlineData("4k3/8/8/8/8/8/8/4KN2", GameStatus.Draw, null)]
+        public void EvaluateAfterCard_ChecksBothSides(string fen, GameStatus status, PieceColor? checkedSide)
+        {
+            var board = PieceFactory.CreateBoardFromFen(fen);
+
+            Assert.Equal((status, checkedSide), RuleEngine.EvaluateAfterCard(board, PieceColor.White));
+        }
+
+        [Fact]
+        public void OnlyTwoSquareCards_HaveSecondStepHint()
+        {
+            var twoSquareCards = Enum.GetValues<TacticalCardEffect>()
+                .Where(effect => CardEffects.Get(effect).SecondStepHint != null);
+
+            Assert.Equal(new[] { TacticalCardEffect.AllySwap, TacticalCardEffect.KnightLeap }, twoSquareCards.Order());
+        }
+
+        [Fact]
+        public void AllySwap_WithOnlyOnePiece_HasNoFirstTarget()
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K2R");
+            var card = new TacticalCard { Effect = TacticalCardEffect.AllySwap };
+
+            Assert.Empty(ArcadeCardEngine.GetInitialTargetSquares(board, PieceColor.White, card));
         }
     }
 }

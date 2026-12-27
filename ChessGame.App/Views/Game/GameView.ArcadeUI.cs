@@ -101,7 +101,7 @@ namespace ChessGame.App.Views
                 AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
             }
 
-            if (wasClockRunning && !_isUnlimitedTime && _gameStatus is GameStatus.Playing or GameStatus.Check)
+            if (wasClockRunning && !_clock.IsUnlimited && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
                 _clockTimer?.Start();
             }
@@ -278,7 +278,7 @@ namespace ChessGame.App.Views
             _cardHighlightSquares.Clear();
 
             var validTargets = ArcadeCardEngine.GetInitialTargetSquares(_board, casterColor, card);
-            if (validTargets.Count == 0 || (card.Effect == TacticalCardEffect.AllySwap && validTargets.Count < 2))
+            if (validTargets.Count == 0)
             {
                 GameModalDialogs.ShowGameDialog(
                     this.FindForm(),
@@ -314,24 +314,16 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            if (card.Effect is TacticalCardEffect.AllySwap or TacticalCardEffect.KnightLeap && _cardFirstTargetPos == null)
+            // Thẻ phải chọn 2 ô: thẻ tự cho biết lời nhắc, giao diện không cần biết đó là thẻ nào
+            string? secondStepHint = ArcadeCardEngine.GetSecondStepHint(card);
+            if (secondStepHint != null && _cardFirstTargetPos == null)
             {
-                var secondTargets = ArcadeCardEngine.GetSecondStepTargetSquares(_board, casterColor, card, clickedPos);
-                if (secondTargets.Count == 0)
-                {
-                    BeginCardTargetSelection(card, casterColor);
-                    return;
-                }
-
                 _cardFirstTargetPos = clickedPos;
                 _cardHighlightSquares.Clear();
-                _cardHighlightSquares.AddRange(secondTargets);
+                _cardHighlightSquares.AddRange(
+                    ArcadeCardEngine.GetSecondStepTargetSquares(_board, casterColor, card, clickedPos));
 
-                if (card.Effect == TacticalCardEffect.AllySwap)
-                    UpdateTurnStatusPanel("⇄ HOÁN ĐỔI VỊ TRÍ", "Chọn quân đồng minh thứ 2 để đổi chỗ");
-                else
-                    UpdateTurnStatusPanel("♞ BƯỚC NHẢY KỴ SĨ", "Chọn ô đích hình chữ L để dịch chuyển quân");
-
+                UpdateTurnStatusPanel($"{card.Symbol} {card.Name.ToUpper()}", secondStepHint);
                 CapNhatGiaoDienBanCo();
                 return;
             }
@@ -344,7 +336,6 @@ namespace ChessGame.App.Views
                 UpdateTurnStatusPanel("⚠ KHÔNG DÙNG THẺ Ở ĐÂY ĐƯỢC", "Vua của bạn sẽ bị chiếu. Hãy chọn ô khác.");
                 return;
             }
-
 
             var execResult = ArcadeCardEngine.ExecuteTargetedCard(_board, casterColor, card, clickedPos, _cardFirstTargetPos);
             if (execResult.Success)
@@ -371,34 +362,7 @@ namespace ChessGame.App.Views
             _cardFirstTargetPos = null;
             _cardHighlightSquares.Clear();
 
-            var enemyStatus = RuleEngine.EvaluateGameStatus(_board, enemyColor);
-            var casterStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-
-            if (enemyStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
-            {
-                _gameStatus = enemyStatus;
-                _checkedKingPos = enemyStatus == GameStatus.Checkmate ? BoardAnalyzer.FindKingPosition(_board, enemyColor) : null;
-            }
-            else if (casterStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
-            {
-                _gameStatus = casterStatus;
-                _checkedKingPos = casterStatus == GameStatus.Checkmate ? BoardAnalyzer.FindKingPosition(_board, _board.CurrentTurn) : null;
-            }
-            else if (enemyStatus == GameStatus.Check)
-            {
-                _gameStatus = GameStatus.Playing;
-                _checkedKingPos = BoardAnalyzer.FindKingPosition(_board, enemyColor);
-            }
-            else if (casterStatus == GameStatus.Check)
-            {
-                _gameStatus = GameStatus.Check;
-                _checkedKingPos = BoardAnalyzer.FindKingPosition(_board, _board.CurrentTurn);
-            }
-            else
-            {
-                _gameStatus = GameStatus.Playing;
-                _checkedKingPos = null;
-            }
+            PieceColor? checkedSide = UpdateStatusAfterCard(casterColor);
 
             CapNhatGiaoDienBanCo();
             pnlBoardGrid.Update();
@@ -430,7 +394,7 @@ namespace ChessGame.App.Views
 
             if (_gameStatus == GameStatus.Checkmate)
             {
-                PieceColor winnerSide = enemyStatus == GameStatus.Checkmate ? casterColor : enemyColor;
+                PieceColor winnerSide = checkedSide == casterColor ? enemyColor : casterColor;
                 string winnerName = GetPlayerName(winnerSide);
                 ConcludeMatch(
                     winnerSide: winnerSide,
@@ -444,6 +408,14 @@ namespace ChessGame.App.Views
                     reason: "Trận đấu kết thúc với tỷ số hòa!",
                     isDraw: true);
             }
+        }
+
+        // Cập nhật trạng thái ván sau khi một bên dùng thẻ. Trả về bên đang bị chiếu (nếu có).
+        private PieceColor? UpdateStatusAfterCard(PieceColor casterColor)
+        {
+            (_gameStatus, PieceColor? checkedSide) = RuleEngine.EvaluateAfterCard(_board, casterColor);
+            _checkedKingPos = checkedSide == null ? null : BoardAnalyzer.FindKingPosition(_board, checkedSide.Value);
+            return checkedSide;
         }
 
         private void ShowCardActivationBroadcast(string actorTitle, TacticalCard card, string detailMessage)

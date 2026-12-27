@@ -6,6 +6,8 @@ namespace ChessGame.Core.Arcade.Cards
     // Hoán Đổi Vị Trí: đổi chỗ 2 quân của mình (trừ Vua). Phải chọn 2 ô.
     public class AllySwapEffect : CardEffect
     {
+        public override string? SecondStepHint => "Chọn quân đồng minh thứ 2 để đổi chỗ";
+
         public override bool CanTarget(BoardState board, PieceColor me, Position pos)
         {
             var p = board.GetPieceAt(pos);

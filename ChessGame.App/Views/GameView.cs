@@ -82,7 +82,6 @@ namespace ChessGame.App.Views
         private readonly string _blackDisplayName;
         private readonly string _timeControlText;
         private readonly string _roomHeaderTitle;
-        private readonly bool _isUnlimitedTime;
         private readonly int _practiceLevel;
         private readonly BotPlaystylePersona _botPersona;
         private readonly DateTime _matchStartedAt = DateTime.Now;
@@ -137,9 +136,7 @@ namespace ChessGame.App.Views
 
         // Đồng hồ ván đấu
         private System.Windows.Forms.Timer? _clockTimer;
-        private int _whiteSeconds = 600;
-        private int _blackSeconds = 600;
-        private int _incrementSeconds = 0;
+        private readonly ChessClock _clock;
 
         // Thành phần giao diện
         private Panel pnlTopBar = null!;
@@ -256,12 +253,8 @@ namespace ChessGame.App.Views
                 }
             }
 
-            _isUnlimitedTime = _config.InitialMinutes <= 0;
-            _timeControlText = _isUnlimitedTime ? "Tự do" : $"{_config.InitialMinutes}+{_config.IncrementSeconds}";
-
-            _whiteSeconds = _isUnlimitedTime ? 0 : _config.InitialMinutes * 60;
-            _blackSeconds = _whiteSeconds;
-            _incrementSeconds = Math.Max(0, _config.IncrementSeconds);
+            _timeControlText = _config.TimeControlText;
+            _clock = new ChessClock(_config.InitialMinutes, _config.IncrementSeconds);
 
             _roomHeaderTitle = _config.Mode switch
             {
@@ -470,7 +463,7 @@ namespace ChessGame.App.Views
 
                     PieceType? pickedType = GameModalDialogs.ShowPromotionChoiceDialog(this.FindForm(), moverSide, _pieceImages);
 
-                    if (wasClockRunning && !_isUnlimitedTime && _gameStatus is GameStatus.Playing or GameStatus.Check)
+                    if (wasClockRunning && !_clock.IsUnlimited && _gameStatus is GameStatus.Playing or GameStatus.Check)
                         _clockTimer?.Start();
 
                     if (pickedType == null || this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
@@ -590,34 +583,7 @@ namespace ChessGame.App.Views
                     UpdateTopCardBadgeUI();
                     UpdateCapturedDisplays();
 
-                    var humanStatusAfterCard = RuleEngine.EvaluateGameStatus(_board, _humanColor);
-                    var botStatusAfterCard = RuleEngine.EvaluateGameStatus(_board, _botColor);
-
-                    if (humanStatusAfterCard is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
-                    {
-                        _gameStatus = humanStatusAfterCard;
-                        _checkedKingPos = humanStatusAfterCard == GameStatus.Checkmate ? BoardAnalyzer.FindKingPosition(_board, _humanColor) : null;
-                    }
-                    else if (botStatusAfterCard is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
-                    {
-                        _gameStatus = botStatusAfterCard;
-                        _checkedKingPos = botStatusAfterCard == GameStatus.Checkmate ? BoardAnalyzer.FindKingPosition(_board, _botColor) : null;
-                    }
-                    else if (humanStatusAfterCard == GameStatus.Check)
-                    {
-                        _gameStatus = GameStatus.Playing;
-                        _checkedKingPos = BoardAnalyzer.FindKingPosition(_board, _humanColor);
-                    }
-                    else if (botStatusAfterCard == GameStatus.Check)
-                    {
-                        _gameStatus = GameStatus.Check;
-                        _checkedKingPos = BoardAnalyzer.FindKingPosition(_board, _botColor);
-                    }
-                    else
-                    {
-                        _gameStatus = GameStatus.Playing;
-                        _checkedKingPos = null;
-                    }
+                    PieceColor? checkedSide = UpdateStatusAfterCard(_botColor);
 
                     CapNhatGiaoDienBanCo();
                     pnlBoardGrid.Update();
@@ -636,7 +602,7 @@ namespace ChessGame.App.Views
                         RefreshTurnBannerAfterMove();
                         if (_gameStatus == GameStatus.Checkmate)
                         {
-                            PieceColor winnerSide = humanStatusAfterCard == GameStatus.Checkmate ? _botColor : _humanColor;
+                            PieceColor winnerSide = checkedSide == _botColor ? _humanColor : _botColor;
                             ConcludeMatch(winnerSide, $"Chiếu bí! {GetPlayerName(winnerSide)} đã giành chiến thắng.", isDraw: false);
                         }
                         else
@@ -800,12 +766,8 @@ namespace ChessGame.App.Views
             if (moverColor == PieceColor.White) _whiteMovesCount++;
             else _blackMovesCount++;
 
-            if (!_isUnlimitedTime && _incrementSeconds > 0)
-            {
-                if (moverColor == PieceColor.White) _whiteSeconds += _incrementSeconds;
-                else _blackSeconds += _incrementSeconds;
-                UpdateClockLabels();
-            }
+            _clock.AddIncrement(moverColor);
+            UpdateClockLabels();
 
             _lastMove = move;
             _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
@@ -940,7 +902,7 @@ namespace ChessGame.App.Views
                 TimeControlText = _timeControlText,
                 IsLocalPvP = _isLocalPvP,
                 IsPracticeMode = _isPracticeMode,
-                IsUnlimitedTime = _isUnlimitedTime,
+                IsUnlimitedTime = _clock.IsUnlimited,
                 PracticeLevel = _practiceLevel,
                 UndoUsedCount = _undoUsedCount,
                 HumanColor = _humanColor,
@@ -951,8 +913,8 @@ namespace ChessGame.App.Views
                 BlackDisplayName = _blackDisplayName,
                 WhiteMovesCount = _whiteMovesCount,
                 BlackMovesCount = _blackMovesCount,
-                WhiteSeconds = _whiteSeconds,
-                BlackSeconds = _blackSeconds,
+                WhiteSeconds = _clock.WhiteSeconds,
+                BlackSeconds = _clock.BlackSeconds,
                 CapturedByWhite = _capturedByWhite,
                 CapturedByBlack = _capturedByBlack,
                 PlyEvalHistory = _plyEvalHistory,

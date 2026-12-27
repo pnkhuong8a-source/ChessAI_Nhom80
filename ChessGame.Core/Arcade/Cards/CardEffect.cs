@@ -14,6 +14,9 @@ namespace ChessGame.Core.Arcade.Cards
         // Ô này có chọn được không?
         public virtual bool CanTarget(BoardState board, PieceColor me, Position pos) => false;
 
+        // Thẻ phải chọn 2 ô: lời nhắc khi chọn ô thứ hai. Để null nghĩa là thẻ chỉ cần chọn 1 ô.
+        public virtual string? SecondStepHint => null;
+
         // Thẻ phải chọn 2 ô: sau khi chọn ô đầu thì được chọn tiếp những ô nào?
         public virtual List<Position> GetSecondTargets(BoardState board, PieceColor me, Position first) => new();
 

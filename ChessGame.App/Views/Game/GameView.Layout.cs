@@ -690,11 +690,9 @@ namespace ChessGame.App.Views
             };
             strip.Controls.Add(lblSubOut);
 
-            int initSec = stripColorSide == PieceColor.White ? _whiteSeconds : _blackSeconds;
-            string initialClockText = _isUnlimitedTime ? "∞" : FormatClock(initSec);
             var clockLabel = new Label
             {
-                Text = initialClockText,
+                Text = GetClockText(stripColorSide),
                 Font = new Font("Consolas", 14.5f, FontStyle.Bold),
                 Size = new Size(98, 38),
                 TextAlign = ContentAlignment.MiddleCenter,

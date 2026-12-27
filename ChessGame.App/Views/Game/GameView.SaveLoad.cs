@@ -54,7 +54,7 @@ namespace ChessGame.App.Views
             try
             {
                 AppServices.Saves.SaveGame(AppServices.SavePath,
-                    new GameSaveDto(_config, moves, _whiteSeconds, _blackSeconds, _undoUsedCount, DateTime.Now, arcade));
+                    new GameSaveDto(_config, moves, _clock.WhiteSeconds, _clock.BlackSeconds, _undoUsedCount, DateTime.Now, arcade));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -79,8 +79,7 @@ namespace ChessGame.App.Views
                 RestoreCards(save.Arcade ?? throw new SaveCorruptedException("File lưu thiếu phần thẻ bài."));
 
             _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
-            _whiteSeconds = save.WhiteSeconds;
-            _blackSeconds = save.BlackSeconds;
+            _clock.Restore(save.WhiteSeconds, save.BlackSeconds);
             _undoUsedCount = save.UndoUsedCount;
             UpdateClockLabels();
         }

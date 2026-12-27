@@ -155,7 +155,7 @@ namespace ChessGame.App.Views
         // ==================== ĐỒNG HỒ VÁN ĐẤU ====================
         private void StartMatchClock()
         {
-            if (_isUnlimitedTime) return;
+            if (_clock.IsUnlimited) return;
 
             _clockTimer?.Stop();
             _clockTimer ??= new System.Windows.Forms.Timer { Interval = 1000 };
@@ -166,26 +166,16 @@ namespace ChessGame.App.Views
 
         private void OnMatchClockTick(object? sender, EventArgs e)
         {
-            if (_isUnlimitedTime || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
+            if (_clock.IsUnlimited || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
             {
                 _clockTimer?.Stop();
                 return;
             }
 
-            if (_board.CurrentTurn == PieceColor.White)
-            {
-                if (_whiteSeconds > 0) _whiteSeconds--;
-                UpdateClockLabels();
-                if (_whiteSeconds == 0)
-                    HandleTimeout(PieceColor.White);
-            }
-            else
-            {
-                if (_blackSeconds > 0) _blackSeconds--;
-                UpdateClockLabels();
-                if (_blackSeconds == 0)
-                    HandleTimeout(PieceColor.Black);
-            }
+            PieceColor thinkingSide = _board.CurrentTurn;
+            bool isOutOfTime = _clock.Tick(thinkingSide);
+            UpdateClockLabels();
+            if (isOutOfTime) HandleTimeout(thinkingSide);
         }
 
         // ==================== TẠM DỪNG ====================
@@ -220,7 +210,7 @@ namespace ChessGame.App.Views
             _clockTimer?.Stop();
             AudioManager.PlayGameOver();
 
-            if (!CanStillCheckmate(otherSide))
+            if (!RuleEngine.CanStillCheckmate(_board, otherSide))
             {
                 _gameStatus = GameStatus.Draw;
                 UpdateTurnStatusPanel("⌛ HẾT GIỜ - HÒA", $"{GetPlayerName(otherSide)} không đủ quân để chiếu hết.");
@@ -233,30 +223,14 @@ namespace ChessGame.App.Views
             ConcludeMatch(otherSide, $"Hết giờ! {GetPlayerName(otherSide)} giành chiến thắng ván đấu.", isDraw: false);
         }
 
-        // Chỉ còn Vua, hoặc Vua + 1 Mã/Tượng -> không thể chiếu hết
-        private bool CanStillCheckmate(PieceColor side)
-        {
-            var pieces = _board.GetAllPieces(side).Where(p => p.Type != PieceType.King).ToList();
-            if (pieces.Count == 0) return false;
-            if (pieces.Count == 1 && pieces[0].Type is PieceType.Bishop or PieceType.Knight) return false;
-            return true;
-        }
-
-
         private void UpdateClockLabels()
         {
-            if (_isUnlimitedTime)
-            {
-                lblBottomPlayerClock.Text = "∞";
-                lblTopPlayerClock.Text = "∞";
-                return;
-            }
-
-            int bottomSec = BottomStripColor == PieceColor.White ? _whiteSeconds : _blackSeconds;
-            int topSec = TopStripColor == PieceColor.White ? _whiteSeconds : _blackSeconds;
-            lblBottomPlayerClock.Text = FormatClock(bottomSec);
-            lblTopPlayerClock.Text = FormatClock(topSec);
+            lblBottomPlayerClock.Text = GetClockText(BottomStripColor);
+            lblTopPlayerClock.Text = GetClockText(TopStripColor);
         }
+
+        private string GetClockText(PieceColor side) =>
+            _clock.IsUnlimited ? "∞" : FormatClock(_clock.GetSeconds(side));
 
         private static string FormatClock(int seconds) => $"{seconds / 60:D2}:{seconds % 60:D2}";
 

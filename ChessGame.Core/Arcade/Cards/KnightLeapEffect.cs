@@ -7,6 +7,8 @@ namespace ChessGame.Core.Arcade.Cards
     // Bước Nhảy Kỵ Sĩ: Xe hoặc Tượng nhảy hình chữ L như Mã. Phải chọn 2 ô.
     public class KnightLeapEffect : CardEffect
     {
+        public override string? SecondStepHint => "Chọn ô đích hình chữ L để dịch chuyển quân";
+
         public override bool CanTarget(BoardState board, PieceColor me, Position pos)
         {
             var p = board.GetPieceAt(pos);

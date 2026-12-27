@@ -13,8 +13,18 @@ namespace ChessGame.Core.Arcade
         public static CardExecutionResult ExecuteInstantCard(BoardState board, PieceColor casterColor, TacticalCard card) =>
             AddPrefix(CardEffects.Get(card.Effect).Use(board, casterColor, null, null), $"Kích hoạt [{card.Name}]");
 
-        public static List<Position> GetInitialTargetSquares(BoardState board, PieceColor casterColor, TacticalCard card) =>
-            CardEffects.Get(card.Effect).GetTargets(board, casterColor);
+        // Lời nhắc khi phải chọn ô thứ hai, null nếu thẻ chỉ cần 1 ô
+        public static string? GetSecondStepHint(TacticalCard card) => CardEffects.Get(card.Effect).SecondStepHint;
+
+        // Với thẻ phải chọn 2 ô: chỉ đưa ra những ô đầu mà sau đó còn ô thứ hai để chọn
+        public static List<Position> GetInitialTargetSquares(BoardState board, PieceColor casterColor, TacticalCard card)
+        {
+            var effect = CardEffects.Get(card.Effect);
+            var targets = effect.GetTargets(board, casterColor);
+            return effect.SecondStepHint == null
+                ? targets
+                : targets.Where(pos => effect.GetSecondTargets(board, casterColor, pos).Count > 0).ToList();
+        }
 
         public static List<Position> GetSecondStepTargetSquares(
             BoardState board, PieceColor casterColor, TacticalCard card, Position firstTarget) =>

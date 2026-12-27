@@ -196,6 +196,36 @@ namespace ChessGame.Core.Rules
             return (piece.CurrentPosition.Row + piece.CurrentPosition.Col) % 2;
         }
 
+        // Bên này còn đủ quân để chiếu hết không? Chỉ còn Vua, hoặc Vua + 1 Mã/Tượng thì không.
+        // Dùng khi đối thủ hết giờ: còn đủ quân thì thắng, không đủ thì hòa (luật FIDE).
+        public static bool CanStillCheckmate(BoardState board, PieceColor side)
+        {
+            var pieces = board.GetAllPieces(side).Where(p => p.Type != PieceType.King).ToList();
+            if (pieces.Count == 0) return false;
+            if (pieces.Count == 1) return pieces[0].Type is not (PieceType.Bishop or PieceType.Knight);
+            return true;
+        }
+
+        // Thẻ bài có thể làm MỘT TRONG HAI bên bị chiếu, nên phải xét cả hai (đối thủ trước, mình sau).
+        // CheckedSide là bên đang bị chiếu hoặc chiếu hết, null nếu không bên nào.
+        public static (GameStatus Status, PieceColor? CheckedSide) EvaluateAfterCard(BoardState board, PieceColor caster)
+        {
+            PieceColor enemy = caster == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            var enemyStatus = EvaluateGameStatus(board, enemy);
+            var casterStatus = EvaluateGameStatus(board, caster);
+
+            // Ván kết thúc ngay
+            if (enemyStatus == GameStatus.Checkmate) return (GameStatus.Checkmate, enemy);
+            if (enemyStatus is GameStatus.Stalemate or GameStatus.Draw) return (enemyStatus, null);
+            if (casterStatus == GameStatus.Checkmate) return (GameStatus.Checkmate, caster);
+            if (casterStatus is GameStatus.Stalemate or GameStatus.Draw) return (casterStatus, null);
+
+            // Đối thủ bị chiếu nhưng vẫn là lượt của người dùng thẻ, nên ván chơi tiếp bình thường
+            if (enemyStatus == GameStatus.Check) return (GameStatus.Playing, enemy);
+            if (casterStatus == GameStatus.Check) return (GameStatus.Check, caster);
+            return (GameStatus.Playing, null);
+        }
+
         public static GameStatus EvaluateGameStatus(BoardState board, PieceColor turnColor)
         {
             bool inCheck = IsKingInCheck(board, turnColor);

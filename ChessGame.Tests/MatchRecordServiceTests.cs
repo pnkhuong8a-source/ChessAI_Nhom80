@@ -81,6 +81,19 @@ namespace ChessGame.Tests
         }
 
         [Fact]
+        public void ProfileHistory_KeepsOnly100NewestMatches()
+        {
+            var service = CreateService();
+            for (int i = 0; i < 101; i++)
+                service.BuildAndRecordMatch(PracticeMatch(PieceColor.White), _user);
+            service.BuildAndRecordMatch(PracticeMatch(PieceColor.Black), _user);
+
+            Assert.Equal(100, _user.MatchHistory.Count);
+            Assert.Equal(101, _user.Wins);   // tổng số trận thắng thì không bị cắt
+            Assert.Equal("Thua", _user.MatchHistory[0].Result);   // ván mới nhất nằm đầu danh sách
+        }
+
+        [Fact]
         public void HistoryFileBroken_DoesNotCrashAndStillSavesAccount()
         {
             var service = CreateService(new BrokenMatchHistoryRepository());
