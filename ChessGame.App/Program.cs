@@ -1,3 +1,4 @@
+using ChessGame.App.Services;
 using ChessGame.Core.Exceptions;
 using ChessGame.Data;
 
@@ -16,7 +17,7 @@ namespace ChessGame.App
             ApplicationConfiguration.Initialize();
             AudioManager.LoadSettings();
             LoadGameData();
-            Application.Run(new Form1());
+            Application.Run(new Form1(new AppServices()));
         }
 
         // Đọc thẻ bài và cấp độ bot từ thư mục Levels. File hỏng thì báo và dùng bộ mặc định trong code.

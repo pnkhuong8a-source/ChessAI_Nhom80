@@ -202,12 +202,17 @@ namespace ChessGame.App.Views
 
         private readonly bool _isResumed;   // ván này được mở lại từ file lưu
 
-        public GameView() : this(new MatchConfig())
-        {
-        }
+        // Được đưa từ ngoài vào: GameView không biết dữ liệu lưu bằng JSON hay cách nào khác
+        private readonly MatchRecordService _matchRecords;
+        private readonly ISaveStorage _saves;
+        private readonly string _savePath;
 
-        public GameView(MatchConfig config, GameSaveDto? save = null)
+        public GameView(MatchConfig config, MatchRecordService matchRecords, ISaveStorage saves, string savePath,
+            GameSaveDto? save = null)
         {
+            _matchRecords = matchRecords;
+            _saves = saves;
+            _savePath = savePath;
             _isResumed = save != null;
             _config = config ?? new MatchConfig();
 
@@ -891,11 +896,11 @@ namespace ChessGame.App.Views
         {
             if (_matchConcluded) return;
             _matchConcluded = true;
-            if (_isResumed) File.Delete(AppServices.SavePath);   // chơi xong thì bỏ file lưu
+            if (_isResumed) File.Delete(_savePath);   // chơi xong thì bỏ file lưu
 
             _clockTimer?.Stop();
 
-            var summary = AppServices.MatchRecords.BuildAndRecordMatch(new MatchCompletionInput
+            var summary = _matchRecords.BuildAndRecordMatch(new MatchCompletionInput
             {
                 Config = _config,
                 RoomHeaderTitle = _roomHeaderTitle,

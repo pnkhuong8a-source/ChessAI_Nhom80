@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ChessGame.App.Services;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Exceptions;
 using ChessGame.Core.Interfaces;
@@ -53,7 +52,7 @@ namespace ChessGame.App.Views
 
             try
             {
-                AppServices.Saves.SaveGame(AppServices.SavePath,
+                _saves.SaveGame(_savePath,
                     new GameSaveDto(_config, moves, _clock.WhiteSeconds, _clock.BlackSeconds, _undoUsedCount, DateTime.Now, arcade));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

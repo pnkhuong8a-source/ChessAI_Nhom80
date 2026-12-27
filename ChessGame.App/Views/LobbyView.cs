@@ -1,4 +1,5 @@
 ﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
@@ -53,8 +54,13 @@ namespace ChessGame.App.Views
         private readonly List<ModeCardVisual> _modeCards = new();
         private int _hoveredCardIndex = -1;
 
-        public LobbyView()
+        private readonly ISaveStorage _saves;
+        private readonly string _savePath;
+
+        public LobbyView(ISaveStorage saves, string savePath)
         {
+            _saves = saves;
+            _savePath = savePath;
             InitializeComponent();
             this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
@@ -209,7 +215,7 @@ namespace ChessGame.App.Views
                     nav.ShowProfile();
             });
 
-            if (File.Exists(AppServices.SavePath))
+            if (File.Exists(_savePath))
                 AddNavButton(pnlSidebar, "▶  Chơi Tiếp Ván Dở", 340, isActive: false, ResumeMatch);
 
             // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
@@ -350,7 +356,7 @@ namespace ChessGame.App.Views
         {
             try
             {
-                var save = AppServices.Saves.LoadGame(AppServices.SavePath);
+                var save = _saves.LoadGame(_savePath);
                 if (this.FindForm() is INavigator nav)
                     nav.ShowGame(save.Config, save);
             }

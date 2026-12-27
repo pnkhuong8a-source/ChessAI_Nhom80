@@ -2,7 +2,6 @@
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -94,6 +93,7 @@ namespace ChessGame.App.Views
             g.DrawString(symbol, glyphFont, glyphBrush, innerRect, sf);
         }
 
+        // Trả về true nếu người chơi đã đổi avatar (màn hình gọi hàm này sẽ tự lưu)
         public static bool ShowAvatarPicker(Control? owner, UserAccountRecord account)
         {
             Form? parentForm = owner?.FindForm();
@@ -107,7 +107,6 @@ namespace ChessGame.App.Views
             if (result == DialogResult.OK)
             {
                 account.AvatarId = dialog.SelectedAvatarId;
-                AppServices.Accounts.UpdateAccount(account);
                 return true;
             }
             return false;

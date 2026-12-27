@@ -37,6 +37,8 @@ Gửi **cả thư mục** `publish`, vì `ChessGame.App.exe` cần các file n�
 
 `App` dùng `Data` và `Core`, `Data` dùng `Core`, `Core` không phụ thuộc project nào.
 
+`AppServices` là nơi duy nhất tạo các lớp lưu dữ liệu. `Form1` đưa chúng cho từng màn hình qua constructor, nên muốn đổi cách lưu chỉ cần sửa `AppServices`.
+
 ## Design Pattern
 
 | Mẫu | Ở đâu | Để làm gì |

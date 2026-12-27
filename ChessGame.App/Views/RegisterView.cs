@@ -1,8 +1,8 @@
 ﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
-using ChessGame.App.Services;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -22,8 +22,11 @@ namespace ChessGame.App.Views
         private Image? _logoImage;
         private Image? _bgImage;
 
-        public RegisterView()
+        private readonly IAccountRepository _accounts;
+
+        public RegisterView(IAccountRepository accounts)
         {
+            _accounts = accounts;
             this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
             _bgImage = AssetLoader.LoadBackgroundImage();
@@ -372,7 +375,7 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            var (success, message) = AppServices.Accounts.Register(fullName, username, password, nationality);
+            var (success, message) = _accounts.Register(fullName, username, password, nationality);
             if (!success)
             {
                 ChessMessageBox.Show(this, message, "Không thể đăng ký", ChessMsgType.Warning);

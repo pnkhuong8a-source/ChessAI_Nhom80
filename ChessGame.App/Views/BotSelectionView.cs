@@ -1,4 +1,5 @@
 ﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
@@ -134,8 +135,11 @@ namespace ChessGame.App.Views
         private Bitmap? _cachedBgBitmap;
         private Size _cachedBgSize = Size.Empty;
 
-        public BotSelectionView()
+        private readonly IPracticeProgressRepository _practiceProgress;
+
+        public BotSelectionView(IPracticeProgressRepository practiceProgress)
         {
+            _practiceProgress = practiceProgress;
             InitializeComponent();
             this.DoubleBuffered = true;
             _bgImage = AssetLoader.LoadBackgroundImage();
@@ -159,9 +163,10 @@ namespace ChessGame.App.Views
                 }
             };
         }
-        private static Dictionary<int, LevelProgressRecord> LoadCurrentUserProgress()
+
+        private Dictionary<int, LevelProgressRecord> LoadCurrentUserProgress()
         {
-            return AppServices.PracticeProgress.LoadUserProgress(UserSession.CurrentAccount?.Username);
+            return _practiceProgress.LoadUserProgress(UserSession.CurrentAccount?.Username);
         }
 
         protected override void OnHandleCreated(EventArgs e)

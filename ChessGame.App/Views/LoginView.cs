@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using ChessGame.App.Services;
 using ChessGame.App.UI;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 
 namespace ChessGame.App.Views
@@ -19,12 +20,11 @@ namespace ChessGame.App.Views
         private Image? _logoImage;
         private Image? _bgImage;
 
-        public LoginView() : this(null)
-        {
-        }
+        private readonly IAccountRepository _accounts;
 
-        public LoginView(string? prefillUsername)
+        public LoginView(IAccountRepository accounts, string? prefillUsername = null)
         {
+            _accounts = accounts;
             InitializeComponent();
             this.DoubleBuffered = true;
             _logoImage = AssetLoader.LoadLogoImage();
@@ -262,7 +262,7 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            var (status, message, account) = AppServices.Accounts.Authenticate(username, password);
+            var (status, message, account) = _accounts.Authenticate(username, password);
 
             if (status == AuthStatus.AccountNotFound)
             {
@@ -285,13 +285,13 @@ namespace ChessGame.App.Views
             }
 
             UserSession.CurrentAccount = account;
-            AppServices.Accounts.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
+            _accounts.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
             GoToLobby();
         }
 
         private void LoadRememberedAccount()
         {
-            var remembered = AppServices.Accounts.LoadRemembered();
+            var remembered = _accounts.LoadRemembered();
             if (remembered != null)
             {
                 txtUsername.Text = remembered.Username;

@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using ChessGame.App.Navigation;
+using ChessGame.App.Services;
 using ChessGame.App.Views;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Interfaces;
@@ -10,8 +11,11 @@ namespace ChessGame.App
 {
     public partial class Form1 : Form, INavigator
     {
-        public Form1()
+        private readonly AppServices _services;
+
+        public Form1(AppServices services)
         {
+            _services = services;
             InitializeComponent();
             this.DoubleBuffered = true;
             this.Text = "CHESS GO";
@@ -28,13 +32,14 @@ namespace ChessGame.App
             ShowLogin();
         }
 
-        public void ShowLogin(string? prefillUsername = null) => NavigateTo(new LoginView(prefillUsername));
-        public void ShowRegister() => NavigateTo(new RegisterView());
-        public void ShowLobby() => NavigateTo(new LobbyView());
-        public void ShowProfile() => NavigateTo(new ProfileView());
-        public void ShowBotSelection() => NavigateTo(new BotSelectionView());
+        public void ShowLogin(string? prefillUsername = null) => NavigateTo(new LoginView(_services.Accounts, prefillUsername));
+        public void ShowRegister() => NavigateTo(new RegisterView(_services.Accounts));
+        public void ShowLobby() => NavigateTo(new LobbyView(_services.Saves, _services.SavePath));
+        public void ShowProfile() => NavigateTo(new ProfileView(_services.MatchHistory, _services.Accounts));
+        public void ShowBotSelection() => NavigateTo(new BotSelectionView(_services.PracticeProgress));
         public void ShowCasualRoom(bool isArcadeMode = false) => NavigateTo(new CasualRoomView(isArcadeMode));
-        public void ShowGame(MatchConfig config, GameSaveDto? save = null) => NavigateTo(new GameView(config, save));
+        public void ShowGame(MatchConfig config, GameSaveDto? save = null) =>
+            NavigateTo(new GameView(config, _services.MatchRecords, _services.Saves, _services.SavePath, save));
 
         // Bấm X giữa ván: tự lưu ván đang chơi
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -46,11 +51,6 @@ namespace ChessGame.App
 
         private void NavigateTo(UserControl nextView)
         {
-            if (nextView.IsDisposed)
-            {
-                nextView = new LobbyView();
-            }
-
             pnlMainContent.SuspendLayout();
 
             nextView.Dock = DockStyle.Fill;

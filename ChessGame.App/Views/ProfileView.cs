@@ -1,4 +1,5 @@
 ﻿using ChessGame.Core.Helpers;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
@@ -80,8 +81,13 @@ namespace ChessGame.App.Views
 
         private List<RecordedMatchItem> _userMatches = new();
 
-        public ProfileView()
+        private readonly IMatchHistoryRepository _matchHistory;
+        private readonly IAccountRepository _accounts;
+
+        public ProfileView(IMatchHistoryRepository matchHistory, IAccountRepository accounts)
         {
+            _matchHistory = matchHistory;
+            _accounts = accounts;
             InitializeComponent();
             this.DoubleBuffered = true;
             _bgImage = AssetLoader.LoadBackgroundImage();
@@ -128,10 +134,6 @@ namespace ChessGame.App.Views
                 ? user.Username.Trim()
                 : "guest";
         }
-
-        // ==================== LƯU & TÍNH TOÁN LỊCH SỬ / TỶ LỆ THẮNG ====================
-        private static List<RecordedMatchItem> LoadAllMatches() => AppServices.MatchHistory.LoadAll();
-        private static void SaveAllMatches(List<RecordedMatchItem> items) => AppServices.MatchHistory.SaveAll(items);
 
         private static string GetAccountCountry()
         {
@@ -648,7 +650,7 @@ namespace ChessGame.App.Views
             lblAccountValue.Text = $"👤 @{username}";
             lblCountryValue.Text = $"🌐 {country}";
 
-            var allMatches = LoadAllMatches();
+            var allMatches = _matchHistory.LoadAll();
             _userMatches = allMatches
                 .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(m => m.PlayedAtUtc)
@@ -679,7 +681,7 @@ namespace ChessGame.App.Views
                     _userMatches.Add(item);
                     allMatches.Add(item);
                 }
-                SaveAllMatches(allMatches);
+                _matchHistory.SaveAll(allMatches);
             }
 
             // Có tài khoản: dùng bộ đếm đã lưu. Khách (chưa đăng nhập): đếm từ lịch sử.
@@ -919,6 +921,7 @@ namespace ChessGame.App.Views
 
             if (AvatarHelper.ShowAvatarPicker(this, user))
             {
+                _accounts.UpdateAccount(user);
                 pnlAvatarCircle.Invalidate();
             }
         }
@@ -1022,7 +1025,7 @@ namespace ChessGame.App.Views
                 if (newName.Length >= 2)
                 {
                     user.FullName = newName;
-                    AppServices.Accounts.UpdateAccount(user);
+                    _accounts.UpdateAccount(user);
                     ReloadProfileData();
                 }
             }
