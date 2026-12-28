@@ -61,5 +61,23 @@ namespace ChessGame.Tests
 
             Assert.Throws<SaveCorruptedException>(() => new JsonSaveStorage().LoadGame(file));
         }
+
+        // BUG-22: xóa ván dở của phiên bản cũ rồi, về sảnh lại thấy ván đó hiện ra
+        [Fact]
+        public void DeletedOldSave_DoesNotComeBack()
+        {
+            // Arrange: phiên bản cũ lưu mỗi người 1 file saves/an.json
+            string oldFile = Path.Combine(_folder, "saves", "an.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(oldFile)!);
+            File.WriteAllText(oldFile, "{\"Config\":{},\"Moves\":[\"e2e4\"]}");
+            var storage = new JsonSaveStorage();
+            var oldGame = Assert.Single(storage.ListGames(AppDataPaths.GetUserSavesDirectory("an", _folder)));
+
+            // Act: người chơi xóa ván, rồi quay lại sảnh
+            storage.DeleteGame(oldGame.FilePath);
+
+            // Assert
+            Assert.Empty(storage.ListGames(AppDataPaths.GetUserSavesDirectory("an", _folder)));
+        }
     }
 }

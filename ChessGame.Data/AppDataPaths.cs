@@ -20,10 +20,9 @@ namespace ChessGame.Data
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "accounts.json"),
                 Path.Combine(DefaultRootDirectory, "accounts.json"));
 
+        // Không chép file cũ sang: bỏ chọn "Ghi nhớ" là xóa file này, chép lại thì tên cũ sẽ hiện ra lần nữa
         public static string RememberLoginFile =>
-            GetMigratedPath(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "remember_login.json"),
-                Path.Combine(DefaultRootDirectory, "remember_login.json"));
+            Path.Combine(DefaultRootDirectory, "remember_login.json");
 
         public static string PracticeProgressFile =>
             Path.Combine(DefaultRootDirectory, "practice_progress.json");
@@ -63,6 +62,9 @@ namespace ChessGame.Data
             string safeUser = EscapeUsername(username);
             string targetRoot = rootDirectory ?? DefaultRootDirectory;
             string userSavesDir = Path.Combine(targetRoot, "saves", safeUser);
+
+            // Đã có thư mục riêng tức là đã chép ván cũ rồi. Chép lần nữa thì ván đã xóa sẽ hiện lại.
+            if (Directory.Exists(userSavesDir)) return userSavesDir;
 
             // Migration an toàn (1 lần, không xóa file cũ, không ghi đè file mới)
             string legacyFlatFile = Path.Combine(targetRoot, "saves", safeUser + ".json");
