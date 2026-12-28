@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
@@ -15,10 +15,7 @@ namespace ChessGame.Data.Repositories
 
         public JsonMatchHistoryRepository(string? filePath = null)
         {
-            _historyFilePath = filePath ?? Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "Data",
-                "match_history.json");
+            _historyFilePath = filePath ?? AppDataPaths.MatchHistoryFile;
         }
 
         public List<RecordedMatchItem> LoadAll()

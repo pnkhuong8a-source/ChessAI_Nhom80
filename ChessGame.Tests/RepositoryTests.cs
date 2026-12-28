@@ -85,12 +85,12 @@ namespace ChessGame.Tests
             Assert.Equal("queen", reloaded.AvatarId);
             Assert.Equal(5, reloaded.Wins);
 
-            repo.SaveRemembered("user2", "pw");
+            repo.SaveRemembered("user2");
             var rem = repo.LoadRemembered();
             Assert.NotNull(rem);
             Assert.Equal("user2", rem!.Username);
 
-            repo.SaveRemembered(null, null);
+            repo.SaveRemembered(null);
             Assert.Null(repo.LoadRemembered());
         }
 

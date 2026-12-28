@@ -1,4 +1,4 @@
-using ChessGame.Core.Interfaces;
+﻿using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 
 namespace ChessGame.Tests
@@ -41,18 +41,11 @@ namespace ChessGame.Tests
         public void SaveAll(List<RecordedMatchItem> items) => throw new IOException("Ổ đĩa đầy");
     }
 
-    public class FakeAccountRepository : IAccountRepository
+    // Sau khi tách IAccountWriter (ISP), Fake chỉ cần cài đúng 1 method thực sự dùng tới.
+    public class FakeAccountRepository : IAccountWriter
     {
         public List<UserAccountRecord> Saved { get; } = new();
 
         public void UpdateAccount(UserAccountRecord updated) => Saved.Add(updated);
-
-        // Các hàm dưới không dùng tới khi ghi kết quả ván đấu
-        public (bool Success, string Message) Register(string fullName, string username, string password, string nationality) =>
-            throw new NotSupportedException();
-        public (AuthStatus Status, string Message, UserAccountRecord? Account) Authenticate(string username, string password) =>
-            throw new NotSupportedException();
-        public void SaveRemembered(string? username, string? password) => throw new NotSupportedException();
-        public UserAccountRecord? LoadRemembered() => throw new NotSupportedException();
     }
 }

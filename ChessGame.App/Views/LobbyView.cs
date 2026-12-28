@@ -1,8 +1,11 @@
 ﻿using ChessGame.Core.Helpers;
 using ChessGame.Core.Interfaces;
+using ChessGame.Core.Services;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
+using ChessGame.App.Views.Dialogs;
+using System.Linq;
 using ChessGame.Core.Exceptions;
 using System.IO;
 using System;
@@ -43,6 +46,9 @@ namespace ChessGame.App.Views
         private Label lblBadges = null!;
 
         private Button btnLogout = null!;
+        private Button btnSavedMatches = null!;
+        private Button btnSound = null!;
+        private Button btnMusic = null!;
 
         private Image? _logoImage;
         private Size _lastCardsGridSize = Size.Empty;
@@ -52,13 +58,16 @@ namespace ChessGame.App.Views
 
         private readonly UserAccountRecord? _account;
         private readonly ISaveStorage _saves;
-        private readonly string _savePath;
+        private readonly ISaveLibrary _saveLibrary;
+        private readonly string _userSavesDirectory;
+        private List<SavedMatchSummary> _savedMatches = new();
 
-        public LobbyView(UserAccountRecord? account, ISaveStorage saves, string savePath)
+        public LobbyView(UserAccountRecord? account, ISaveStorage saves, ISaveLibrary saveLibrary, string userSavesDirectory)
         {
             _account = account;
             _saves = saves;
-            _savePath = savePath;
+            _saveLibrary = saveLibrary;
+            _userSavesDirectory = userSavesDirectory;
             InitializeComponent();
             _logoImage = AssetLoader.LoadLogoImage();
             BuildDashboardUI();
@@ -68,6 +77,8 @@ namespace ChessGame.App.Views
                 if (this.Visible && !this.IsDisposed)
                 {
                     RefreshPlayerBanner();
+                    RefreshAudioButtons();
+                    RefreshSavedMatchesButton();
                 }
             };
 
@@ -90,6 +101,8 @@ namespace ChessGame.App.Views
         {
             base.OnHandleCreated(e);
             RefreshPlayerBanner();
+            RefreshAudioButtons();
+            RefreshSavedMatchesButton();
             LayoutDashboard();
         }
 
@@ -174,14 +187,63 @@ namespace ChessGame.App.Views
                 if (this.FindForm() is INavigator nav)
                     nav.ShowCasualRoom(isArcadeMode: true);
             });
-            AddNavButton(pnlSidebar, "👤  Hồ Sơ Kỳ Thủ", 290, isActive: false, () =>
+            AddNavButton(pnlSidebar, "●  Hồ Sơ Kỳ Thủ", 290, isActive: false, () =>
             {
                 if (this.FindForm() is INavigator nav)
                     nav.ShowProfile();
             });
 
-            if (File.Exists(_savePath))
-                AddNavButton(pnlSidebar, "▶  Chơi Tiếp Ván Dở", 340, isActive: false, ResumeMatch);
+            btnSavedMatches = AddNavButton(pnlSidebar, "▶  Ván Đang Dở (0)", 340, isActive: false, OpenSavedMatchesDialog);
+            RefreshSavedMatchesButton();
+
+            // Cụm nút âm thanh & nhạc nền đặt gọn dưới đáy thanh bên
+            var pnlAudioControls = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 104,
+                BackColor = Color.Transparent
+            };
+            pnlSidebar.Controls.Add(pnlAudioControls);
+
+            btnSound = new Button
+            {
+                Text = GetSoundButtonText(),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Regular),
+                Location = new Point(14, 6),
+                Size = new Size(222, 40),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 0, 0, 0),
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnSound, 16);
+            btnSound.Click += (s, e) =>
+            {
+                AudioManager.ToggleSound();
+                RefreshAudioButtons();
+            };
+            pnlAudioControls.Controls.Add(btnSound);
+
+            btnMusic = new Button
+            {
+                Text = GetMusicButtonText(),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Regular),
+                Location = new Point(14, 52),
+                Size = new Size(222, 40),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 0, 0, 0),
+                UseCompatibleTextRendering = true,
+                Tag = "nav",
+                Cursor = Cursors.Hand
+            };
+            SetRoundedRegion(btnMusic, 16);
+            btnMusic.Click += (s, e) =>
+            {
+                AudioManager.ChangeMusicVolume();
+                RefreshAudioButtons();
+            };
+            pnlAudioControls.Controls.Add(btnMusic);
 
             // 2. VÙNG NỘI DUNG CHÍNH BÊN PHẢI
             pnlContentArea = new Panel
@@ -256,6 +318,7 @@ namespace ChessGame.App.Views
 
             lblPlayerName = new Label
             {
+                UseMnemonic = false,
                 Text = fullName,
                 Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
                 Location = new Point(100, 9),
@@ -317,18 +380,59 @@ namespace ChessGame.App.Views
             this.ResumeLayout(false);
         }
 
-        private void ResumeMatch()
+        private static string GetSoundButtonText() =>
+            AudioManager.IsMuted ? "🔇 Âm thanh: Tắt" : "🔊 Âm thanh: Bật";
+
+        private static string GetMusicButtonText() =>
+            AudioManager.MusicVolume > 0 ? $"♪ Nhạc: {AudioManager.MusicVolume}%" : "♪ Nhạc: Tắt";
+
+        private void RefreshAudioButtons()
         {
-            try
+            if (btnSound != null && !btnSound.IsDisposed)
+                btnSound.Text = GetSoundButtonText();
+            if (btnMusic != null && !btnMusic.IsDisposed)
+                btnMusic.Text = GetMusicButtonText();
+        }
+
+        private void RefreshSavedMatchesButton()
+        {
+            _savedMatches = _saveLibrary.ListGames(_userSavesDirectory).ToList();
+            if (btnSavedMatches != null && !btnSavedMatches.IsDisposed)
             {
-                var save = _saves.LoadGame(_savePath);
-                if (this.FindForm() is INavigator nav)
-                    nav.ShowGame(save.Config, save);
+                btnSavedMatches.Visible = _savedMatches.Count >= 1;
+                btnSavedMatches.Text = $"▶  Ván Đang Dở ({_savedMatches.Count})";
             }
-            catch (SaveCorruptedException ex)
+        }
+
+        private void OpenSavedMatchesDialog()
+        {
+            RefreshSavedMatchesButton();
+            if (_savedMatches.Count == 0) return;
+
+            Form? parentForm = this.FindForm();
+            bool isDark = parentForm != null && parentForm.BackColor.GetBrightness() < 0.5f;
+
+            using var dialog = new SavedMatchesDialog(_saveLibrary, _userSavesDirectory, _savedMatches, isDark);
+            DialogResult result = parentForm != null ? dialog.ShowDialog(parentForm) : dialog.ShowDialog();
+
+            if (result == DialogResult.OK && dialog.SelectedMatch is SavedMatchSummary selected)
             {
-                ChessMessageBox.Show(this, ex.Message, "Không mở được ván đã lưu", ChessMsgType.Error);
+                try
+                {
+                    var save = _saves.LoadGame(selected.FilePath);
+                    GameSaveValidator.Validate(save);
+                    if (this.FindForm() is INavigator nav)
+                        nav.ShowGame(save.Config, save, selected.FilePath);
+                }
+                catch (SaveCorruptedException ex)
+                {
+                    ChessMessageBox.Show(this, ex.Message + "\nBạn có thể chọn ván khác hoặc bắt đầu ván mới.", "Không mở được ván đã lưu", ChessMsgType.Error);
+                }
+                return;
             }
+
+            if (dialog.HasChanges)
+                RefreshSavedMatchesButton();
         }
 
         private void RefreshPlayerBanner()
@@ -694,7 +798,7 @@ namespace ChessGame.App.Views
             pnlCardsGrid.ResumeLayout(true);
         }
 
-        private void AddNavButton(Panel parent, string text, int top, bool isActive, Action onClick)
+        private Button AddNavButton(Panel parent, string text, int top, bool isActive, Action onClick)
         {
             var btn = new Button
             {
@@ -711,6 +815,7 @@ namespace ChessGame.App.Views
             SetRoundedRegion(btn, 16);
             btn.Click += (s, e) => onClick();
             parent.Controls.Add(btn);
+            return btn;
         }
 
         private void LobbyView_Load(object sender, EventArgs e)

@@ -22,10 +22,12 @@ namespace ChessGame.App.Views
         private Image? _logoImage;
 
         private readonly IAccountRepository _accounts;
+        private readonly Action<string>? _onAccountRegistered;
 
-        public RegisterView(IAccountRepository accounts)
+        public RegisterView(IAccountRepository accounts, Action<string>? onAccountRegistered = null)
         {
             _accounts = accounts;
+            _onAccountRegistered = onAccountRegistered;
             _logoImage = AssetLoader.LoadLogoImage();
             BuildRegisterUI();
 
@@ -363,6 +365,7 @@ namespace ChessGame.App.Views
             }
 
             var (success, message) = _accounts.Register(fullName, username, password, nationality);
+            if (success) _onAccountRegistered?.Invoke(username);
             if (!success)
             {
                 ChessMessageBox.Show(this, message, "Không thể đăng ký", ChessMsgType.Warning);

@@ -10,16 +10,21 @@ namespace ChessGame.Core.Arcade.Cards
         public override bool CanTarget(BoardState board, PieceColor me, Position pos)
         {
             var p = board.GetPieceAt(pos);
-            return p != null && p.Color == me && p.Type == PieceType.Rook
-                && BoardAnalyzer.FindKingPosition(board, me) != null;
+            if (p == null || p.Color != me || p.Type != PieceType.Rook) return false;
+            var king = BoardAnalyzer.FindKingPosition(board, me);
+            if (king == null) return false;
+            return !CardBoard.LeavesOwnKingInCheck(board, me, clone => CardBoard.Swap(clone, king, pos));
         }
 
         public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
         {
-            Position? king = BoardAnalyzer.FindKingPosition(board, me);
-            if (target == null || king == null) return Fail("Chưa chọn Xe.");
+            if (target == null || !CanTarget(board, me, target))
+                return Fail("Quân Xe đã chọn không hợp lệ.");
+            Position king = BoardAnalyzer.FindKingPosition(board, me)!;
             CardBoard.Swap(board, king, target);
-            return Ok("Hoán đổi Vua và Xe!");
+            if (board.GetPieceAt(target) is { } movedKing) movedKing.HasMoved = true;
+            if (board.GetPieceAt(king) is { } movedRook) movedRook.HasMoved = true;
+            return Ok($"Đổi chỗ Vua {CardBoard.ToSquare(king)} ↔ Xe {CardBoard.ToSquare(target)}");
         }
     }
 }

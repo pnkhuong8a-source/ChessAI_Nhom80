@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Rules;
@@ -173,10 +174,28 @@ namespace ChessGame.App.Views
             btnAnaBestMove.Enabled = false;
             btnAnaBestMove.Text = "⏳ Đang tính nước tối ưu...";
 
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), sideToMove, timeLimitMs: 7000, maxDepth: 30));
+            var token = _aiCts.Token;
+            MoveCommand? best;
+            try
+            {
+                best = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), sideToMove, timeLimitMs: 7000, maxDepth: 30, token), token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[AI Analysis] Lỗi phân tích nước đi: {ex.Message}");
+                best = null;
+            }
 
+            if (this.IsDisposed || !this.IsHandleCreated || token.IsCancellationRequested)
+                return;
+
+            _hintMove = best;
             _isAiThinking = false;
-            if (!btnAnaBestMove.IsDisposed)
+            if (btnAnaBestMove != null && !btnAnaBestMove.IsDisposed)
             {
                 btnAnaBestMove.Enabled = true;
                 btnAnaBestMove.Text = "✦ Phân tích nước tốt nhất tại thế cờ này";

@@ -270,7 +270,7 @@ namespace ChessGame.App.Views
                 return;
             }
 
-            _accounts.SaveRemembered(chkRemember.Checked ? username : null, chkRemember.Checked ? password : null);
+            _accounts.SaveRemembered(chkRemember.Checked ? username : null);
             if (account != null && this.FindForm() is INavigator nav) nav.LogIn(account);
         }
 
@@ -280,7 +280,7 @@ namespace ChessGame.App.Views
             if (remembered != null)
             {
                 txtUsername.Text = remembered.Username;
-                txtPassword.Text = remembered.Password;
+                txtPassword.Text = string.Empty;
                 chkRemember.Checked = true;
             }
         }

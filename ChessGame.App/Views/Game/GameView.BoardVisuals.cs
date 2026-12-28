@@ -276,7 +276,7 @@ namespace ChessGame.App.Views
                 PieceColor winnerSide = OpponentOf(GetLosingSide());
                 string winnerName = GetPlayerName(winnerSide);
                 UpdateTurnStatusPanel(
-                    $"🏆 {winnerName.ToUpper()} CHIẾU BÍ!",
+                    $"★ {winnerName.ToUpper()} CHIẾU BÍ!",
                     $"{GetSideVietnamese(winnerSide)} đã giành chiến thắng!"
                 );
             }

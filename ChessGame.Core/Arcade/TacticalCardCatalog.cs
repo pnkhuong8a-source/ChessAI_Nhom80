@@ -122,11 +122,28 @@ namespace ChessGame.Core.Arcade
         // Thay bộ thẻ mặc định bằng bộ thẻ đọc từ file JSON
         public static void UseCards(List<TacticalCard> cards)
         {
-            // Mỗi lần rút phải đưa ra 3 loại khác nhau, nên mỗi cấp cần ít nhất 3 loại thẻ
+            if (cards == null || cards.Count == 0)
+                throw new GameDataException("Danh sách thẻ bài không được rỗng.");
+
+            foreach (var card in cards)
+            {
+                if (card.Tier is < 1 or > 4)
+                    throw new GameDataException($"Cấp độ thẻ không hợp lệ: {card.Tier} (chỉ chấp nhận 1..4).");
+                if (!Enum.IsDefined(typeof(TacticalCardEffect), card.Effect))
+                    throw new GameDataException($"Hiệu ứng thẻ không hợp lệ: {card.Effect}.");
+                if (string.IsNullOrWhiteSpace(card.Name))
+                    throw new GameDataException("Tên thẻ bài không được để trống.");
+            }
+
+            // Mỗi lần rút phải đưa ra 3 loại khác nhau, nên mỗi cấp cần ít nhất 3 loại thẻ và không trùng hiệu ứng
             for (int tier = 1; tier <= 4; tier++)
             {
-                if (cards.Where(c => c.Tier == tier).Select(c => c.Effect).Distinct().Count() < 3)
+                var tierCards = cards.Where(c => c.Tier == tier).ToList();
+                int distinctCount = tierCards.Select(c => c.Effect).Distinct().Count();
+                if (distinctCount < 3)
                     throw new GameDataException($"Cấp {tier} phải có ít nhất 3 loại thẻ.");
+                if (distinctCount != tierCards.Count)
+                    throw new GameDataException($"Cấp {tier} chứa hiệu ứng thẻ bị trùng lặp.");
             }
 
             CardTemplates = cards;

@@ -26,9 +26,12 @@ namespace ChessGame.Core.Arcade.Cards
 
         public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
         {
-            if (target == null) return Fail("Chưa chọn Tốt.");
-            board.SetPieceAt(target, CardBoard.CreatePiece(_newType, me, target));
-            return Ok($"Tốt thăng cấp thành {CardBoard.GetName(_newType)}!");
+            if (target == null || !CanTarget(board, me, target))
+                return Fail("Mục tiêu không phải quân Tốt hợp lệ để phong cấp.");
+            var promoted = CardBoard.CreatePiece(_newType, me, target);
+            promoted.HasMoved = true;
+            board.SetPieceAt(target, promoted);
+            return Ok($"Phong {CardBoard.GetName(_newType)} Tốt {CardBoard.ToSquare(target)}");
         }
     }
 }

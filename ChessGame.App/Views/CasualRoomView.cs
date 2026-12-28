@@ -473,6 +473,7 @@ namespace ChessGame.App.Views
             {
                 Name = "btnStartLocalRoom",
                 Text = isArcade ? "▶ TẠO PHÒNG & VÀO TRẬN 1VS1" : "▶ BẮT ĐẦU TRẬN ĐẤU 1VS1",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 11f, FontStyle.Bold),
                 Height = 54,
                 FlatStyle = FlatStyle.Flat,

@@ -1,14 +1,15 @@
-﻿using ChessGame.Core.Entities;
+using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
 namespace ChessGame.Core.Arcade.Cards
 {
-    // Xung Kích Cận Chiến: như DestroyEffect, nhưng Tốt đối thủ phải đứng cạnh Mã/Tượng của mình
+    // Xung Kích Cận Chiến (Cấp 3): tiêu diệt Tốt, Mã hoặc Tượng đối thủ đứng kề cạnh Mã/Tượng của mình
     public class AdjacentStrikeEffect : DestroyEffect
     {
-        public AdjacentStrikeEffect() : base(45, PieceType.Pawn) { }
+        public AdjacentStrikeEffect() : base(78, PieceType.Pawn, PieceType.Knight, PieceType.Bishop) { }
 
-        public override int GetScore(BoardState board, PieceColor me) => 45;
+        public override int GetScore(BoardState board, PieceColor me) =>
+            GetTargets(board, me).Count > 0 ? 78 : 10;
 
         public override bool CanTarget(BoardState board, PieceColor me, Position pos) =>
             base.CanTarget(board, me, pos) && CardBoard.AllSquares.Any(other => IsMyMinorNextTo(board, me, pos, other));

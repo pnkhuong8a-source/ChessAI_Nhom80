@@ -223,7 +223,7 @@ namespace ChessGame.App.Views.Dialogs
 
             var lblHeader = new Label
             {
-                Text = $"🎴  MỐC {totalPlyMilestone} NƯỚC — {drawerLabel}",
+                Text = $"◈  MỐC {totalPlyMilestone} NƯỚC — {drawerLabel}",
                 Font = new Font("Segoe UI", 12.2f, FontStyle.Bold),
                 Location = new Point(22, 10),
                 Size = new Size(dialogW - 44, 30),
@@ -307,7 +307,7 @@ namespace ChessGame.App.Views.Dialogs
                         e.Graphics.DrawString("♛", symFont, goldBrush, new RectangleF(cx, cy + 1, circleD, circleD), sfCenter);
 
                         using var titleFont = new Font("Consolas", 9.6f, FontStyle.Bold);
-                        e.Graphics.DrawString($"THẺ CHIẾN THUẬT • CẤP {card.Tier}", titleFont, goldBrush, new RectangleF(12, 178, pnl.Width - 24, 26), sfCenter);
+                        e.Graphics.DrawString("THẺ CHIẾN THUẬT", titleFont, goldBrush, new RectangleF(12, 178, pnl.Width - 24, 26), sfCenter);
 
                         using var subBackFont = new Font("Segoe UI", 8.8f);
                         using var mutedLight = new SolidBrush(Color.FromArgb(198, 186, 165));
@@ -413,7 +413,7 @@ namespace ChessGame.App.Views.Dialogs
 
             var btnReveal = new Button
             {
-                Text = "👁  Lật 3 thẻ bài",
+                Text = "↻  Lật 3 thẻ bài",
                 Font = new Font("Segoe UI", 10.2f, FontStyle.Bold),
                 Size = new Size(260, 44),
                 Location = new Point((dialogW - 260) / 2, btnY),

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,6 +6,7 @@ using ChessGame.Core.Enums;
 using ChessGame.Core.Exceptions;
 using ChessGame.Core.Interfaces;
 using ChessGame.Core.Rules;
+using ChessGame.Core.Services;
 
 namespace ChessGame.App.Views
 {
@@ -86,16 +87,19 @@ namespace ChessGame.App.Views
         // Làm lại một việc đã ghi trong file
         private void ReplayEvent(string text)
         {
-            if (text.StartsWith(CardMark))
+            if (string.IsNullOrWhiteSpace(text))
+                throw new SaveCorruptedException("File lưu chứa sự kiện rỗng.");
+
+            if (text.StartsWith(CardMark, StringComparison.Ordinal))
             {
-                string[] parts = text[CardMark.Length..].Split('|', 2);
-                BoardAnalyzer.LoadBoardText(_board, parts[0]);
-                RecordCardUse(parts[^1]);
+                GameSaveValidator.ParseCardEvent(text, out string boardText, out string description);
+                BoardAnalyzer.LoadBoardText(_board, boardText);
+                RecordCardUse(description);
             }
-            else if (text.StartsWith(LogMark))
+            else if (text.StartsWith(LogMark, StringComparison.Ordinal))
                 AppendSystemLog(text[LogMark.Length..]);
-            else if (text.StartsWith(TurnMark))
-                GiveExtraTurn(text == TurnMark + PieceColor.White ? PieceColor.White : PieceColor.Black);
+            else if (text.StartsWith(TurnMark, StringComparison.Ordinal))
+                GiveExtraTurn(GameSaveValidator.ParseTurnEvent(text));
             else
                 ThucHienNuocDi(BoardAnalyzer.FindMove(_board, text));
         }

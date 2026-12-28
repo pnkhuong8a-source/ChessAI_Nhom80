@@ -65,7 +65,7 @@ namespace ChessGame.Tests
         public void KnightLeap_JumpsInLShape_AndCannotTakeKing()
         {
             // Xe Trắng ở d4. Vua Đen ở e6 đúng ô chữ L nhưng không được ăn, Mã Đen ở c2 thì ăn được
-            var board = PieceFactory.CreateBoardFromFen("8/8/4k3/8/3R4/8/2n5/4K3");
+            var board = PieceFactory.CreateBoardFromFen("8/8/4k3/8/3R4/8/2n5/7K");
             var card = CardEffects.Get(TacticalCardEffect.KnightLeap);
             var d4 = new Position(4, 3);
             var c2 = new Position(6, 2);
@@ -163,6 +163,69 @@ namespace ChessGame.Tests
             var card = new TacticalCard { Effect = TacticalCardEffect.AllySwap };
 
             Assert.Empty(ArcadeCardEngine.GetInitialTargetSquares(board, PieceColor.White, card));
+        }
+
+        [Fact]
+        public void AdjacentStrike_TargetsAdjacentPawnKnightOrBishop()
+        {
+            // Mã Trắng ở d4 đứng cạnh Tốt e5 và Mã c5; Tượng d8 ở xa không chọn được
+            var board = PieceFactory.CreateBoardFromFen("3bk3/8/8/2n1p3/3N4/8/8/4K3");
+
+            var targets = CardEffects.Get(TacticalCardEffect.AdjacentStrike).GetTargets(board, PieceColor.White);
+
+            Assert.Equal(2, targets.Count);
+            Assert.Contains(new Position(3, 2), targets);
+            Assert.Contains(new Position(3, 4), targets);
+        }
+
+        [Fact]
+        public void RoyalSwitch_BlocksSwapThatLeavesKingInCheck()
+        {
+            // Xe Đen kiểm soát cột a: đổi Vua e1 với Xe a1 sẽ khiến Vua Trắng bị chiếu
+            var board = PieceFactory.CreateBoardFromFen("r3k3/8/8/8/8/8/8/R3K3");
+
+            var targets = CardEffects.Get(TacticalCardEffect.RoyalSwitch).GetTargets(board, PieceColor.White);
+
+            Assert.Empty(targets);
+        }
+
+        [Fact]
+        public void AllySwap_BlocksSwapThatLeavesKingInCheck()
+        {
+            // Vua Trắng e1 đang bị Xe Đen e8 chiếu; đổi Tượng a2 với Mã h1 không chắn được đường chiếu nên bị chặn
+            var board = PieceFactory.CreateBoardFromFen("4r2k/8/8/8/8/8/B7/4K2N");
+            var card = CardEffects.Get(TacticalCardEffect.AllySwap);
+
+            var secondTargets = card.GetSecondTargets(board, PieceColor.White, new Position(6, 0));
+
+            Assert.Empty(secondTargets);
+        }
+
+        [Fact]
+        public void CardEffects_ReturnDetailedCoordinateDescriptions()
+        {
+            Assert.Equal("e2", CardBoard.ToSquare(new Position(6, 4)));
+            Assert.Equal("a8", CardBoard.ToSquare(new Position(0, 0)));
+
+            var sprintBoard = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/4P3/4K3");
+            var sprintRes = CardEffects.Get(TacticalCardEffect.PawnSprint).Use(sprintBoard, PieceColor.White, new Position(6, 4), null);
+            Assert.Equal("Tốt e2→e4", sprintRes.Description);
+
+            var destroyBoard = PieceFactory.CreateBoardFromFen("4k3/8/8/3r4/8/8/8/4K3");
+            var destroyRes = CardEffects.Get(TacticalCardEffect.SnipeMajorMinor).Use(destroyBoard, PieceColor.White, new Position(3, 3), null);
+            Assert.Equal("Diệt Xe d5", destroyRes.Description);
+
+            var promoteBoard = PieceFactory.CreateBoardFromFen("4k3/8/4P3/8/8/8/8/4K3");
+            var promoteRes = CardEffects.Get(TacticalCardEffect.InstantQueen).Use(promoteBoard, PieceColor.White, new Position(2, 4), null);
+            Assert.Equal("Phong Hậu Tốt e6", promoteRes.Description);
+
+            var summonBoard = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
+            var summonRes = CardEffects.Get(TacticalCardEffect.SummonQueen).Use(summonBoard, PieceColor.White, null, null);
+            Assert.Equal("Triệu hồi Hậu tại d1", summonRes.Description);
+
+            var royalBoard = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/R3K3");
+            var royalRes = CardEffects.Get(TacticalCardEffect.RoyalSwitch).Use(royalBoard, PieceColor.White, new Position(7, 0), null);
+            Assert.Equal("Đổi chỗ Vua e1 ↔ Xe a1", royalRes.Description);
         }
     }
 }

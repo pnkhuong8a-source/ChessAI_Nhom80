@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities.Pieces;
 using ChessGame.Core.Enums;
@@ -13,10 +13,30 @@ namespace ChessGame.Core.Entities
         private readonly Dictionary<string, int> _fenRepetitionCount = new();
 
         private string? _startPositionKey;   // thế cờ lúc bắt đầu ván
+        private bool _lastMoveCleared;       // dùng khi AI mô phỏng nhường lượt (null move) để tắt En Passant
 
         public PieceColor CurrentTurn { get; private set; } = PieceColor.White;
         public void SetCurrentTurn(PieceColor turn) => CurrentTurn = turn;
-        public MoveCommand? LastMove => _moveHistory.Count > 0 ? _moveHistory.Peek() : null;
+        public MoveCommand? LastMove => _lastMoveCleared ? null : (_moveHistory.Count > 0 ? _moveHistory.Peek() : null);
+
+        /// <summary>
+        /// Mô phỏng nhường lượt (Null Move) trong tìm kiếm AI:
+        /// đảo lượt đi và vô hiệu hóa cơ hội bắt Tốt qua đường (En Passant).
+        /// Phải luôn ghép cặp với UndoNullMove trong khối finally.
+        /// </summary>
+        public bool ApplyNullMove()
+        {
+            bool prevCleared = _lastMoveCleared;
+            _lastMoveCleared = true;
+            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+            return prevCleared;
+        }
+
+        public void UndoNullMove(bool previousLastMoveCleared)
+        {
+            _lastMoveCleared = previousLastMoveCleared;
+            CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
+        }
         public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
 
 
@@ -26,6 +46,7 @@ namespace ChessGame.Core.Entities
             CurrentTurn = source.CurrentTurn;
             HalfMoveClock = source.HalfMoveClock;
             _startPositionKey = source._startPositionKey;
+            _lastMoveCleared = source._lastMoveCleared;
             _fenRepetitionCount.Clear();
             foreach (var kv in source._fenRepetitionCount)
                 _fenRepetitionCount[kv.Key] = kv.Value;
@@ -71,6 +92,8 @@ namespace ChessGame.Core.Entities
 
             move.WasFirstMove = move.MovedPiece.HasMoved;
             move.PreviousHalfMoveClock = HalfMoveClock;
+            move.PreviousLastMoveCleared = _lastMoveCleared;
+            _lastMoveCleared = false;
 
             // 1. Xử lý Bắt tốt qua đường (En Passant)
             if (move.IsEnPassant)
@@ -192,6 +215,7 @@ namespace ChessGame.Core.Entities
                 }
             }
 
+            _lastMoveCleared = move.PreviousLastMoveCleared;
             CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
         }
 

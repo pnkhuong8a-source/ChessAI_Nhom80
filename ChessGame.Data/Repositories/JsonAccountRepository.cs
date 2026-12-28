@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
@@ -22,9 +22,16 @@ namespace ChessGame.Data.Repositories
 
         public JsonAccountRepository(string? baseDirectory = null)
         {
-            string root = baseDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
-            _accountsFile = Path.Combine(root, "accounts.json");
-            _rememberFile = Path.Combine(root, "remember_login.json");
+            if (baseDirectory != null)
+            {
+                _accountsFile = Path.Combine(baseDirectory, "accounts.json");
+                _rememberFile = Path.Combine(baseDirectory, "remember_login.json");
+            }
+            else
+            {
+                _accountsFile = AppDataPaths.AccountsFile;
+                _rememberFile = AppDataPaths.RememberLoginFile;
+            }
         }
 
         private static string HashPassword(string password)
@@ -188,9 +195,9 @@ namespace ChessGame.Data.Repositories
             return (AuthStatus.Success, "Đăng nhập thành công!", user);
         }
 
-        public void SaveRemembered(string? username, string? password)
+        public void SaveRemembered(string? username)
         {
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            if (string.IsNullOrWhiteSpace(username))
             {
                 if (File.Exists(_rememberFile)) File.Delete(_rememberFile);
                 return;
