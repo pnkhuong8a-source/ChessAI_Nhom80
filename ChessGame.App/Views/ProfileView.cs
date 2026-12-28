@@ -1075,9 +1075,5 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(true);
         }
-
-        private void ProfileView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

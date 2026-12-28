@@ -791,9 +791,5 @@ namespace ChessGame.App.Views
             BindHover(card);
             return card;
         }
-
-        private void CasualRoomView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

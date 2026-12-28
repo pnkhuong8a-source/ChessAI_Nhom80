@@ -39,7 +39,7 @@ namespace ChessGame.Core.Arcade.Cards
         {
             var piece = board.GetPieceAt(from)!;
             board.SetPieceAt(from, null);
-            board.SetPieceAt(to, BoardAnalyzer.ClonePieceAt(piece, to));
+            PutMovedPiece(board, piece, to);
         }
 
         // Đổi chỗ 2 quân
@@ -47,8 +47,16 @@ namespace ChessGame.Core.Arcade.Cards
         {
             var pieceA = board.GetPieceAt(a)!;
             var pieceB = board.GetPieceAt(b)!;
-            board.SetPieceAt(a, BoardAnalyzer.ClonePieceAt(pieceB, a));
-            board.SetPieceAt(b, BoardAnalyzer.ClonePieceAt(pieceA, b));
+            PutMovedPiece(board, pieceB, a);
+            PutMovedPiece(board, pieceA, b);
+        }
+
+        // Quân bị thẻ chuyển chỗ thì tính là đã đi -> Vua và Xe đó không được nhập thành nữa
+        private static void PutMovedPiece(BoardState board, ChessPiece piece, Position to)
+        {
+            var moved = BoardAnalyzer.ClonePieceAt(piece, to);
+            moved.HasMoved = true;
+            board.SetPieceAt(to, moved);
         }
 
         // Kiểm tra sau khi thực hiện hiệu ứng thẻ, Vua của mình có rơi vào thế bị chiếu không

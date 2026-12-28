@@ -59,5 +59,54 @@ namespace ChessGame.Tests
             Assert.DoesNotContain(rook, targets);
             Assert.Contains(knight, targets);
         }
+
+        // BUG-18: bot dùng thẻ làm Vua của chính bot bị chiếu, trong khi người chơi thì bị chặn
+        [Fact]
+        public void BotCard_IsNotUsed_WhenItExposesBotKing()
+        {
+            // Arrange: Tốt Trắng e4 đang chắn Xe Trắng e1 chiếu Vua Đen e8. Xóa Tốt e4 là Vua Đen bị chiếu.
+            const string fen = "4k3/8/8/8/4P3/8/8/K3R3";
+            var board = PieceFactory.CreateBoardFromFen(fen);
+            var card = new TacticalCard { Effect = TacticalCardEffect.SmiteEnemyPawn };
+
+            // Act: bot có lúc giữ thẻ lại một cách ngẫu nhiên, nên hỏi nhiều lần
+            bool used = Enumerable.Range(0, 200).Any(_ =>
+                ArcadeCardEngine.TryActivateBotHeldCard(board, PieceColor.Black, "Bot", card, 9, 19, 0, out CardExecutionResult _));
+
+            // Assert: không dùng thẻ, bàn cờ giữ nguyên
+            Assert.False(used);
+            Assert.Equal(fen, board.ToFenString());
+        }
+
+        // Thẻ an toàn thì bot vẫn dùng được, và bàn cờ thật phải thay đổi theo
+        [Fact]
+        public void BotCard_SafeCard_ChangesRealBoard()
+        {
+            // Tốt Trắng a4 không chắn quân nào, xóa đi thì Vua Đen vẫn an toàn
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/P7/8/8/4K3");
+            var card = new TacticalCard { Effect = TacticalCardEffect.SmiteEnemyPawn };
+
+            bool used = Enumerable.Range(0, 200).Any(_ =>
+                ArcadeCardEngine.TryActivateBotHeldCard(board, PieceColor.Black, "Bot", card, 9, 19, 0, out CardExecutionResult _));
+
+            Assert.True(used);
+            Assert.Null(board.GetPieceAt(new Position(4, 0)));
+        }
+
+        // BUG-19: Xe đã bị thẻ chuyển chỗ vẫn được nhập thành như chưa từng đi
+        [Fact]
+        public void Castling_NotAllowed_AfterCardMovedRooks()
+        {
+            // Arrange: Vua e1 và 2 Xe a1, h1 chưa đi, hai bên đều nhập thành được
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/R3K2R");
+            Assert.Equal(2, board.GetAllValidMoves(PieceColor.White).Count(m => m.IsCastling));
+
+            // Act: dùng thẻ đổi chỗ 2 Xe
+            var card = new TacticalCard { Effect = TacticalCardEffect.AllySwap };
+            ArcadeCardEngine.ExecuteTargetedCard(board, PieceColor.White, card, new Position(7, 7), new Position(7, 0));
+
+            // Assert: cả 2 Xe đều đã đi, không còn nước nhập thành
+            Assert.DoesNotContain(board.GetAllValidMoves(PieceColor.White), m => m.IsCastling);
+        }
     }
 }

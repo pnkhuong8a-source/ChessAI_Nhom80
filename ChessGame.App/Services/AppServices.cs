@@ -27,9 +27,6 @@ namespace ChessGame.App.Services
             MatchRecords = new MatchRecordService(Accounts, PracticeProgress, MatchHistory);
         }
 
-        // Giữ tương thích ngược cho đường dẫn file lưu đơn cũ nếu cần
-        public string GetSavePath(UserAccountRecord? account) => AppDataPaths.GetSaveFilePath(account?.Username);
-
         // Thư mục chứa toàn bộ slot ván dở của tài khoản dưới %LocalAppData%\ChessGameApp\saves\<user>\
         public string GetUserSavesDirectory(UserAccountRecord? account) => AppDataPaths.GetUserSavesDirectory(account?.Username);
 

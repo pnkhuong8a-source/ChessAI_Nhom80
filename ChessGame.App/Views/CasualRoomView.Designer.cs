@@ -35,7 +35,6 @@
             AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
             Name = "CasualRoomView";
-            Load += CasualRoomView_Load;
             ResumeLayout(false);
         }
 

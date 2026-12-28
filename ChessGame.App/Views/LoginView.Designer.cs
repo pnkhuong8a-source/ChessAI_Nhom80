@@ -35,7 +35,6 @@
             AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
             Name = "LoginView";
-            Load += LoginView_Load;
             ResumeLayout(false);
         }
 

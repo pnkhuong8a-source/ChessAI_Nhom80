@@ -1,4 +1,8 @@
-﻿using ChessGame.Core.Interfaces;
+﻿using ChessGame.Core.Arcade;
+using ChessGame.Core.Arcade.Cards;
+using ChessGame.Core.Entities;
+using ChessGame.Core.Enums;
+using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 
 namespace ChessGame.Tests
@@ -14,6 +18,8 @@ namespace ChessGame.Tests
             Results.Add((level, playerWon, undoCount));
 
         public Dictionary<int, LevelProgressRecord> LoadUserProgress(string? username) => new();
+
+        public void ResetUserProgress(string? username) => Results.Clear();
     }
 
     public class FakeMatchHistoryRepository : IMatchHistoryRepository
@@ -47,5 +53,28 @@ namespace ChessGame.Tests
         public List<UserAccountRecord> Saved { get; } = new();
 
         public void UpdateAccount(UserAccountRecord updated) => Saved.Add(updated);
+    }
+
+    // Giả vờ không ghi được file tiến độ luyện tập
+    public class BrokenPracticeProgressRepository : IPracticeProgressRepository
+    {
+        public Dictionary<int, LevelProgressRecord> LoadUserProgress(string? username) => throw new IOException("Ổ đĩa đầy");
+        public void RecordResult(string? username, int level, bool playerWon, int undoCount = 0) => throw new IOException("Ổ đĩa đầy");
+        public void ResetUserProgress(string? username) => throw new IOException("Ổ đĩa đầy");
+    }
+
+    // Thẻ bài giả: chọn được mọi quân đối thủ, chỉ ghi lại ô mà bot đã chọn chứ không đổi gì trên bàn cờ
+    public class FakeCardEffect : CardEffect
+    {
+        public List<Position> UsedTargets { get; } = new();
+
+        public override bool CanTarget(BoardState board, PieceColor me, Position pos) =>
+            board.GetPieceAt(pos) is { } piece && piece.Color != me;
+
+        public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
+        {
+            UsedTargets.Add(target!);
+            return Ok("Thẻ giả");
+        }
     }
 }

@@ -7,5 +7,6 @@ namespace ChessGame.Core.Interfaces
     {
         Dictionary<int, LevelProgressRecord> LoadUserProgress(string? username);
         void RecordResult(string? username, int level, bool playerWon, int undoCount = 0);
+        void ResetUserProgress(string? username);   // tài khoản mới đăng ký thì bắt đầu lại từ đầu
     }
 }

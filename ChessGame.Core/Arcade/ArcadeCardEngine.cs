@@ -1,6 +1,7 @@
 ﻿using ChessGame.Core.Arcade.Cards;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
+using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.Arcade
 {
@@ -11,7 +12,7 @@ namespace ChessGame.Core.Arcade
 
         // ==================== NGƯỜI CHƠI DÙNG THẺ ====================
         public static CardExecutionResult ExecuteInstantCard(BoardState board, PieceColor casterColor, TacticalCard card) =>
-            AddPrefix(CardEffects.Get(card.Effect).Use(board, casterColor, null, null), $"Kích hoạt [{card.Name}]");
+            Finish(board, CardEffects.Get(card.Effect).Use(board, casterColor, null, null), $"Kích hoạt [{card.Name}]");
 
         // Lời nhắc khi phải chọn ô thứ hai, null nếu thẻ chỉ cần 1 ô
         public static string? GetSecondStepHint(TacticalCard card) => CardEffects.Get(card.Effect).SecondStepHint;
@@ -32,7 +33,7 @@ namespace ChessGame.Core.Arcade
 
         public static CardExecutionResult ExecuteTargetedCard(
             BoardState board, PieceColor casterColor, TacticalCard card, Position targetPos, Position? firstTargetPos = null) =>
-            AddPrefix(CardEffects.Get(card.Effect).Use(board, casterColor, targetPos, firstTargetPos), $"Kích hoạt [{card.Name}]");
+            Finish(board, CardEffects.Get(card.Effect).Use(board, casterColor, targetPos, firstTargetPos), $"Kích hoạt [{card.Name}]");
 
         // ==================== BOT DÙNG THẺ ====================
         public static int ScoreCardUsabilityForColor(BoardState board, PieceColor side, TacticalCard card) =>
@@ -67,12 +68,26 @@ namespace ChessGame.Core.Arcade
             if (ShouldBotHoldCardForBetterMoment(botCardHeldTurns, totalPliesCount, materialDiff))
                 return false;
 
-            result = AddPrefix(CardEffects.Get(card.Effect).UseByBot(board, botColor), $"{botName} dùng [{card.Name}]");
-            return result.Success;
+            // Thử trên bản nháp trước, giống người chơi: thẻ làm Vua của mình bị chiếu thì không dùng
+            var draft = BoardAnalyzer.CloneBoardForSimulation(board);
+            var draftResult = CardEffects.Get(card.Effect).UseByBot(draft, botColor);
+            if (!draftResult.Success) return false;
+            if (!IsInstantEffect(card.Effect) && RuleEngine.IsKingInCheck(draft, botColor)) return false;
+
+            // An toàn: chép bản nháp sang bàn cờ thật (không gọi thẻ lần 2 vì thẻ có thể chọn ngẫu nhiên quân khác)
+            foreach (var pos in CardBoard.AllSquares)
+                board.SetPieceAt(pos, draft.GetPieceAt(pos));
+
+            result = Finish(board, draftResult, $"{botName} dùng [{card.Name}]");
+            return true;
         }
 
-        // Thêm phần đầu câu thông báo, ví dụ "Kích hoạt [Lượt Đi Kép]: ..."
-        private static CardExecutionResult AddPrefix(CardExecutionResult result, string prefix) =>
-            result with { Description = $"{prefix}: {result.Description}" };
+        // Dùng thẻ xong: đếm lại luật 50 nước (thẻ đã làm ván cờ đổi khác),
+        // rồi thêm phần đầu câu thông báo, ví dụ "Kích hoạt [Lượt Đi Kép]: ..."
+        private static CardExecutionResult Finish(BoardState board, CardExecutionResult result, string prefix)
+        {
+            if (result.Success) board.ResetHalfMoveClock();
+            return result with { Description = $"{prefix}: {result.Description}" };
+        }
     }
 }

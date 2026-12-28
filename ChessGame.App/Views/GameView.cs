@@ -935,9 +935,5 @@ namespace ChessGame.App.Views
                     nav.ShowLobby();
             }
         }
-
-        private void GameView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

@@ -101,24 +101,6 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void BoardAnalyzer_IsSquareDefendedByColor_MatchesRuleEngineIsSquareAttacked()
-        {
-            // Arrange
-            var board = PieceFactory.CreateBoardFromFen("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R");
-            var e4 = new Position(4, 4);
-            var e5 = new Position(3, 4);
-            var f3 = new Position(5, 5);
-
-            // Assert
-            Assert.Equal(RuleEngine.IsSquareAttacked(board, e5, PieceColor.White),
-                         BoardAnalyzer.IsSquareDefendedByColor(board, e5, PieceColor.White));
-            Assert.Equal(RuleEngine.IsSquareAttacked(board, e4, PieceColor.Black),
-                         BoardAnalyzer.IsSquareDefendedByColor(board, e4, PieceColor.Black));
-            Assert.Equal(RuleEngine.IsSquareAttacked(board, f3, PieceColor.White),
-                         BoardAnalyzer.IsSquareDefendedByColor(board, f3, PieceColor.White));
-        }
-
-        [Fact]
         public void AtomicFileWriter_AndJsonSaveStorage_LeaveNoTempFile()
         {
             // Arrange

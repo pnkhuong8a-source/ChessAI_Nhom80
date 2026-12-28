@@ -38,6 +38,7 @@ namespace ChessGame.Core.Entities
             CurrentTurn = (CurrentTurn == PieceColor.White) ? PieceColor.Black : PieceColor.White;
         }
         public int HalfMoveClock { get; private set; } = 0; // Đếm luật 50 nước (100 nửa nước)
+        public void ResetHalfMoveClock() => HalfMoveClock = 0;
 
 
         // Chép lượt đi, luật 50 nước, nước vừa đi và lịch sử lặp thế cờ từ bàn cờ khác (dùng khi photo bàn cờ)
@@ -165,9 +166,6 @@ namespace ChessGame.Core.Entities
 
         public void UndoMove(MoveCommand move, bool trackRepetition = true)
         {
-            if (_moveHistory.Count > 0 && _moveHistory.Peek() == move)
-                _moveHistory.Pop();
-
             if (trackRepetition)
             {
                 string currentFen = PositionKey();
@@ -179,6 +177,10 @@ namespace ChessGame.Core.Entities
                         _fenRepetitionCount[currentFen] = count - 1;
                 }
             }
+
+            // Bỏ nước đi SAU khi trừ số lần lặp, vì khóa thế cờ cần biết nước vừa đi (ô bắt Tốt qua đường)
+            if (_moveHistory.Count > 0 && _moveHistory.Peek() == move)
+                _moveHistory.Pop();
 
             // Hoàn tác quân chính (trả lại quân Tốt gốc nếu đã phong cấp)
             SetPieceAt(move.From, move.MovedPiece);

@@ -621,9 +621,5 @@ namespace ChessGame.App.Views
         }
 
         private static void ApplyRoundedCorners(Control ctrl, int radius) => UiHelpers.SetRoundedRegion(ctrl, radius);
-
-        private void GameResultForm_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

@@ -817,9 +817,5 @@ namespace ChessGame.App.Views
             parent.Controls.Add(btn);
             return btn;
         }
-
-        private void LobbyView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

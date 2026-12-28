@@ -35,7 +35,6 @@
             AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
             Name = "BotSelectionView";
-            Load += BotSelectionView_Load;
             ResumeLayout(false);
         }
 

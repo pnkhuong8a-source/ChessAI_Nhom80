@@ -301,9 +301,5 @@ namespace ChessGame.App.Views
                 Math.Max(10, (this.ClientSize.Height - pnlCard.Height) / 2)
             );
         }
-
-        private void LoginView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

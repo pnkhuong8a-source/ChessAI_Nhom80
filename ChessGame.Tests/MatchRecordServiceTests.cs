@@ -103,5 +103,16 @@ namespace ChessGame.Tests
             Assert.Equal(MatchResultType.Victory, summary.Outcome);
             Assert.Single(_accounts.Saved);
         }
+
+        [Fact]
+        public void PracticeFileBroken_StillSavesHistoryAndAccount()
+        {
+            var service = new MatchRecordService(_accounts, new BrokenPracticeProgressRepository(), _history);
+
+            service.BuildAndRecordMatch(PracticeMatch(PieceColor.White), _user);
+
+            Assert.Equal(("an", "Win"), Assert.Single(_history.Results));
+            Assert.Single(_accounts.Saved);
+        }
     }
 }

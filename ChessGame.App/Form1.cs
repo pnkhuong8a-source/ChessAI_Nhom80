@@ -47,7 +47,7 @@ namespace ChessGame.App
             ShowLobby();
         }
 
-        public void ShowRegister() => NavigateTo(new RegisterView(_services.Accounts, username => (_services.PracticeProgress as ChessGame.Data.Repositories.JsonPracticeProgressRepository)?.ResetUserProgress(username)));
+        public void ShowRegister() => NavigateTo(new RegisterView(_services.Accounts, _services.PracticeProgress.ResetUserProgress));
 
         public void ShowLobby() =>
             NavigateTo(new LobbyView(_account, _services.Saves, _services.SaveLibrary, _services.GetUserSavesDirectory(_account)));

@@ -697,9 +697,5 @@ namespace ChessGame.App.Views
 
             this.ResumeLayout(true);
         }
-
-        private void BotSelectionView_Load(object sender, EventArgs e)
-        {
-        }
     }
 }

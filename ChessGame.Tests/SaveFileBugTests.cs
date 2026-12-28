@@ -1,5 +1,6 @@
 ﻿using ChessGame.Core.Exceptions;
 using ChessGame.Core.Patterns;
+using ChessGame.Data;
 using ChessGame.Data.Repositories;
 
 namespace ChessGame.Tests
@@ -49,6 +50,16 @@ namespace ChessGame.Tests
             string json = File.ReadAllText(Path.Combine(_folder, "remember_login.json"));
             Assert.Contains("user1", json);
             Assert.Contains("\"Password\":\"\"", json);
+        }
+
+        // BUG-16: file lưu đang bị chương trình khác mở thì game văng lỗi thay vì báo cho người chơi
+        [Fact]
+        public void LoadGame_FileInUse_ThrowsGameError()
+        {
+            string file = Path.Combine(_folder, "save.json");
+            using var otherProgram = new FileStream(file, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+
+            Assert.Throws<SaveCorruptedException>(() => new JsonSaveStorage().LoadGame(file));
         }
     }
 }

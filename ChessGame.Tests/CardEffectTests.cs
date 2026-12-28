@@ -227,5 +227,27 @@ namespace ChessGame.Tests
             var royalRes = CardEffects.Get(TacticalCardEffect.RoyalSwitch).Use(royalBoard, PieceColor.White, new Position(7, 0), null);
             Assert.Equal("Đổi chỗ Vua e1 ↔ Xe a1", royalRes.Description);
         }
+
+        // Mọi thẻ dùng chung cách chọn mục tiêu của lớp cha CardEffect, nên chỉ cần thử 1 lần bằng thẻ giả
+        [Fact]
+        public void BotDefault_PicksMostValuableTarget()
+        {
+            // Đen có Tốt a7, Mã c6, Hậu h5 -> bot cầm Trắng phải chọn Hậu
+            var board = PieceFactory.CreateBoardFromFen("8/p7/2n5/7q/8/8/8/4K3");
+            var card = new FakeCardEffect();
+
+            Assert.True(card.UseByBot(board, PieceColor.White).Success);
+            Assert.Equal(new Position(3, 7), Assert.Single(card.UsedTargets));
+        }
+
+        [Fact]
+        public void BotDefault_NoTarget_DoesNotUseCard()
+        {
+            var board = PieceFactory.CreateBoardFromFen("8/8/8/8/8/8/8/4K3");   // không có quân đối thủ nào
+            var card = new FakeCardEffect();
+
+            Assert.False(card.UseByBot(board, PieceColor.White).Success);
+            Assert.Empty(card.UsedTargets);
+        }
     }
 }

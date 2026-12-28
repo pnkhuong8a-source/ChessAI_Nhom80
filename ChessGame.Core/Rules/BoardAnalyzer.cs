@@ -53,6 +53,7 @@ namespace ChessGame.Core.Rules
                 if (piece != null) piece.HasMoved = parts[1][i] == '1';
                 board.SetPieceAt(pos, piece);
             }
+            board.ResetHalfMoveClock();   // giống lúc dùng thẻ: đếm lại luật 50 nước từ đầu
         }
 
         public static int GetPiecePoint(PieceType type) => type switch
@@ -132,10 +133,6 @@ namespace ChessGame.Core.Rules
             return null;
         }
 
-        // Tái sử dụng RuleEngine.IsSquareAttacked để tránh lặp logic kiểm tra tấn công/bảo vệ ô (DRY).
-        public static bool IsSquareDefendedByColor(BoardState board, Position targetPos, PieceColor defenderColor) =>
-            RuleEngine.IsSquareAttacked(board, targetPos, defenderColor);
-
         public static bool ShouldWarnBlunderMove(BoardState board, MoveCommand move, PieceColor moverSide)
         {
             var mover = board.GetPieceAt(move.From);
@@ -154,7 +151,10 @@ namespace ChessGame.Core.Rules
             if (simMove == null) return false;
             sim.ApplyMove(simMove);
 
-            return IsSquareDefendedByColor(sim, move.To, enemySide) && (moverVal - targetVal >= 3);
+            // Chỉ cảnh báo khi đối thủ thật sự có nước hợp lệ để ăn quân vừa đi
+            // (chiếu hết, hoặc quân bảo vệ bị ghim thì không ăn được)
+            bool canBeCaptured = sim.GetAllValidMoves(enemySide).Any(m => m.To == move.To);
+            return canBeCaptured && (moverVal - targetVal >= 3);
         }
 
         public static string BuildMoveNotation(ChessPiece? piece, MoveCommand move, bool isCapture)

@@ -265,12 +265,23 @@ namespace ChessGame.Tests
         }
 
         [Fact]
-        public void Test33_SquareDefendedByKing_IsDetected()
+        public void Test33_BlunderWarning_QueenNextToKing_IsWarned()
         {
-            // Ô d7 nằm cạnh Vua Đen e8 -> được Vua Đen bảo vệ
-            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/4K3");
-            Assert.True(BoardAnalyzer.IsSquareDefendedByColor(board, new Position(1, 3), PieceColor.Black));
+            // Hậu Trắng đi d1-d7, đứng cạnh Vua Đen e8 mà không ai bảo vệ -> Vua Đen ăn được
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/8/3QK3");
+            var move = BoardAnalyzer.FindMove(board, "d1d7");
+            Assert.True(BoardAnalyzer.ShouldWarnBlunderMove(board, move, PieceColor.White));
         }
 
+        // BUG-17: nước chiếu hết, hoặc ô chỉ có quân đang bị ghim bảo vệ, vẫn bị cảnh báo "nước đi ẩu"
+        [Theory]
+        [InlineData("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", "h5f7")]   // Hậu ăn f7 chiếu hết
+        [InlineData("4k3/4n3/8/8/5Q2/8/8/4RK2", "f4f5")]   // Mã e7 bị Xe e1 ghim nên không ăn được f5
+        public void BlunderWarning_PieceCannotBeCaptured_IsNotWarned(string fen, string moveText)
+        {
+            var board = PieceFactory.CreateBoardFromFen(fen);
+            var move = BoardAnalyzer.FindMove(board, moveText);
+            Assert.False(BoardAnalyzer.ShouldWarnBlunderMove(board, move, PieceColor.White));
+        }
     }
 }
