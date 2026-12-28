@@ -110,7 +110,7 @@ namespace ChessGame.App.Views
             {
                 lblTopPlayerCardBadge = new Label
                 {
-                    Text = "🎴 Chưa có thẻ",
+                    Text = "♠ Chưa có thẻ",
                     Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                     Size = new Size(140, 32),
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -472,7 +472,7 @@ namespace ChessGame.App.Views
 
                 btnToggleCardPrivacy = new Button
                 {
-                    Text = "👁 Hiện",
+                    Text = "◎ Hiện",
                     Font = new Font("Segoe UI", 8.4f, FontStyle.Bold),
                     Size = new Size(82, 26),
                     FlatStyle = FlatStyle.Flat,

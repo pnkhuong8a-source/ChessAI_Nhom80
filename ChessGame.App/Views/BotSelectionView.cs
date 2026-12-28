@@ -466,7 +466,7 @@ namespace ChessGame.App.Views
 
             // 3. Huy hiệu quân cờ AI ở vùng giữa thẻ
             int footerH = 36;
-            int textBlockH = 78;
+            int textBlockH = 92;
             int middleTop = 64;
             int middleBottom = card.Height - footerH - textBlockH - 8;
             int middleH = Math.Max(52, middleBottom - middleTop);
@@ -505,7 +505,7 @@ namespace ChessGame.App.Views
                 Trimming = StringTrimming.Word
             };
             g.DrawString(tier.Description, descFont, mutedBrush,
-                new RectangleF(padX, titleY + 30, contentW, 44), descFormat);
+                new RectangleF(padX, titleY + 30, contentW, 56), descFormat);
 
             // 5. Chân thẻ: Thống kê thực tế
             int footerY = card.Height - footerH;

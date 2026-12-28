@@ -44,11 +44,11 @@ namespace ChessGame.Tests
         {
             var repo = new JsonAccountRepository(_folder);
 
-            repo.SaveRemembered("user1", "MatKhau123");
+            repo.SaveRemembered("user1");
 
             string json = File.ReadAllText(Path.Combine(_folder, "remember_login.json"));
             Assert.Contains("user1", json);
-            Assert.DoesNotContain("MatKhau123", json);
+            Assert.Contains("\"Password\":\"\"", json);
         }
     }
 }

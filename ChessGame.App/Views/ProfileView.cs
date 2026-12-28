@@ -1,6 +1,7 @@
 ﻿using ChessGame.Core.Helpers;
 using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
+using ChessGame.Core.Services;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
 using System;
@@ -246,6 +247,7 @@ namespace ChessGame.App.Views
 
             lblDisplayName = new Label
             {
+                UseMnemonic = false,
                 Text = "Kỳ thủ",
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 Height = 36,
@@ -256,6 +258,7 @@ namespace ChessGame.App.Views
 
             lblSubMeta = new Label
             {
+                UseMnemonic = false,
                 Text = "@guest  •  Việt Nam",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Height = 24,
@@ -272,9 +275,9 @@ namespace ChessGame.App.Views
             };
             pnlLeftCard.Controls.Add(pnlLeftDivider);
 
-            pnlRowAccount = CreateLeftInfoRow("TÀI KHOẢN CỤC BỘ", "👤 @guest", "Đã lưu máy", out lblAccountValue);
-            pnlRowCountry = CreateLeftInfoRow("QUỐC GIA / KHU VỰC", "🌐 Việt Nam", "Hồ sơ", out lblCountryValue);
-            pnlRowDeck = CreateLeftInfoRow("BỘ SƯU TẬP THẺ BÀI", "🃏 52 Thẻ Chiến Thuật", "4 Cấp độ", out _);
+            pnlRowAccount = CreateLeftInfoRow("TÀI KHOẢN CỤC BỘ", "● @guest", "Đã lưu máy", out lblAccountValue);
+            pnlRowCountry = CreateLeftInfoRow("QUỐC GIA / KHU VỰC", "◈ Việt Nam", "Hồ sơ", out lblCountryValue);
+            pnlRowDeck = CreateLeftInfoRow("BỘ SƯU TẬP THẺ BÀI", "♠ 52 Thẻ Chiến Thuật", "4 Cấp độ", out _);
 
             pnlLeftCard.Controls.Add(pnlRowAccount);
             pnlLeftCard.Controls.Add(pnlRowCountry);
@@ -297,6 +300,7 @@ namespace ChessGame.App.Views
             var lblRankCap = new Label
             {
                 Text = "DANH HIỆU & PHONG ĐỘ",
+                UseMnemonic = false,
                 Font = new Font("Consolas", 8.4f, FontStyle.Bold),
                 Location = new Point(16, 12),
                 Size = new Size(300, 18),
@@ -308,6 +312,7 @@ namespace ChessGame.App.Views
 
             lblRankTitle = new Label
             {
+                UseMnemonic = false,
                 Text = "♟ Tân Kỳ Thủ",
                 Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
                 Location = new Point(16, 33),
@@ -320,10 +325,11 @@ namespace ChessGame.App.Views
 
             lblRankDetail = new Label
             {
+                UseMnemonic = false,
                 Text = "Chưa có ván đấu nào được ghi nhận",
                 Font = new Font("Segoe UI", 8.8f),
-                Location = new Point(16, 62),
-                Size = new Size(320, 22),
+                Location = new Point(16, 60),
+                Size = new Size(300, 32),
                 TextAlign = ContentAlignment.MiddleLeft,
                 UseCompatibleTextRendering = true,
                 Tag = "muted"
@@ -332,7 +338,7 @@ namespace ChessGame.App.Views
 
             btnEditAvatar = new Button
             {
-                Text = "🖼  Đổi Avatar",
+                Text = "◈  Đổi Avatar",
                 Font = new Font("Segoe UI", 9.4f, FontStyle.Bold),
                 Height = 42,
                 UseCompatibleTextRendering = true,
@@ -366,7 +372,7 @@ namespace ChessGame.App.Views
 
             cardTotalMatches = CreateKpiCard("Tổng trận", "♟", ThemeManager.Primary, "0", "0 Thắng / 0 Thua / 0 Hòa", out lblTotalMatchesVal, out lblTotalMatchesSub);
             cardWinRate = CreateKpiCard("Tỷ lệ thắng", "◎", Color.FromArgb(46, 125, 82), "0.0%", "Chưa có dữ liệu", out lblWinRateVal, out lblWinRateSub);
-            cardWins = CreateKpiCard("Trận thắng", "🏆", Color.FromArgb(182, 118, 34), "0", "Số ván giành chiến thắng", out lblWinsVal, out lblWinsSub);
+            cardWins = CreateKpiCard("Trận thắng", "★", Color.FromArgb(182, 118, 34), "0", "Số ván giành chiến thắng", out lblWinsVal, out lblWinsSub);
             cardModes = CreateKpiCard("Chế độ chơi", "▣", Color.FromArgb(62, 108, 168), "3 Chế độ", "Luyện • Thường • Giải trí", out lblModesVal, out lblModesSub);
 
             pnlKpiGrid.Controls.Add(cardTotalMatches);
@@ -390,7 +396,7 @@ namespace ChessGame.App.Views
 
             lblHistoryHeader = new Label
             {
-                Text = "🕒  LỊCH SỬ ĐẤU GẦN ĐÂY",
+                Text = "◷  LỊCH SỬ ĐẤU GẦN ĐÂY",
                 Font = new Font("Segoe UI", 11.2f, FontStyle.Bold),
                 Location = new Point(22, 16),
                 Size = new Size(360, 28),
@@ -483,7 +489,7 @@ namespace ChessGame.App.Views
             {
                 Text = rightTag,
                 Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
-                Size = new Size(100, 44),
+                Size = new Size(116, 44),
                 TextAlign = ContentAlignment.MiddleRight,
                 UseCompatibleTextRendering = true,
                 Tag = "muted",
@@ -605,8 +611,8 @@ namespace ChessGame.App.Views
             pnlAvatarCircle?.Invalidate();
             lblDisplayName.Text = fullName;
             lblSubMeta.Text = $"@{username}  •  {country}";
-            lblAccountValue.Text = $"👤 @{username}";
-            lblCountryValue.Text = $"🌐 {country}";
+            lblAccountValue.Text = $"● @{username}";
+            lblCountryValue.Text = $"◈ {country}";
 
             var allMatches = _matchHistory.LoadAll();
             _userMatches = allMatches
@@ -619,36 +625,19 @@ namespace ChessGame.App.Views
             {
                 foreach (var h in user.MatchHistory)
                 {
-                    string outcomeCode = h.Result switch
-                    {
-                        "Thắng" => "Win",
-                        "Thua" => "Loss",
-                        _ => "Draw"
-                    };
-
-                    var item = new RecordedMatchItem
-                    {
-                        Username = username,
-                        ModeTitle = h.ModeTitle,
-                        ModeSub = $"{h.PlayerSide} • {h.TotalMoves} nước",
-                        OpponentName = h.OpponentName,
-                        OpponentSub = h.Reason,
-                        Outcome = outcomeCode,
-                        PlayedAtUtc = h.PlayedAt.Kind == DateTimeKind.Utc ? h.PlayedAt : h.PlayedAt.ToUniversalTime()
-                    };
+                    var item = ProfileStatsCalculator.MapLegacyRecord(username, h);
                     _userMatches.Add(item);
                     allMatches.Add(item);
                 }
                 _matchHistory.SaveAll(allMatches);
             }
 
-            // Có tài khoản: dùng bộ đếm đã lưu. Khách (chưa đăng nhập): đếm từ lịch sử.
-            int wins = user?.Wins ?? _userMatches.Count(m => m.Outcome == "Win");
-            int losses = user?.Losses ?? _userMatches.Count(m => m.Outcome == "Loss");
-            int draws = user?.Draws ?? _userMatches.Count(m => m.Outcome == "Draw");
-            int totalMatches = wins + losses + draws;
-
-            double winRate = totalMatches > 0 ? (wins * 100.0 / totalMatches) : 0.0;
+            var stats = ProfileStatsCalculator.ComputeSummary(user, _userMatches);
+            int wins = stats.Wins;
+            int losses = stats.Losses;
+            int draws = stats.Draws;
+            int totalMatches = stats.TotalMatches;
+            double winRate = stats.WinRatePercent;
 
             lblTotalMatchesVal.Text = totalMatches.ToString();
             lblTotalMatchesSub.Text = $"{wins} Thắng / {losses} Thua / {draws} Hòa";
@@ -663,26 +652,9 @@ namespace ChessGame.App.Views
                 ? $"Đạt {winRate:0.0}% tổng số ván"
                 : "Số ván giành chiến thắng";
 
-            if (totalMatches == 0)
-            {
-                lblRankTitle.Text = "♟ Tân Kỳ Thủ";
-                lblRankDetail.Text = "Chưa có trận đấu nào được ghi nhận";
-            }
-            else if (winRate >= 70.0 && wins >= 5)
-            {
-                lblRankTitle.Text = "👑 Đại Kiện Tướng";
-                lblRankDetail.Text = $"Tỷ lệ thắng ấn tượng {winRate:0.0}% ({wins} thắng)";
-            }
-            else if (winRate >= 50.0)
-            {
-                lblRankTitle.Text = "♞ Chiến Thuật Gia";
-                lblRankDetail.Text = $"Phong độ ổn định • Tỷ lệ thắng {winRate:0.0}%";
-            }
-            else
-            {
-                lblRankTitle.Text = "♜ Kỳ Thủ Triển Vọng";
-                lblRankDetail.Text = $"Đã hoàn thành {totalMatches} ván • {winRate:0.0}% thắng";
-            }
+            var rankInfo = ProfileStatsCalculator.ComputeRankTitle(totalMatches, wins, winRate);
+            lblRankTitle.Text = $"{rankInfo.Symbol} {rankInfo.Title}";
+            lblRankDetail.Text = rankInfo.Detail;
 
             lblHistorySub.Text = totalMatches > 0
                 ? $"Hiển thị {Math.Min(15, totalMatches)}/{totalMatches} ván gần nhất"
@@ -736,6 +708,7 @@ namespace ChessGame.App.Views
 
                 var lblModeMain = new Label
                 {
+                UseMnemonic = false,
                     Text = item.ModeTitle,
                     Font = new Font("Segoe UI", 9.6f, FontStyle.Bold),
                     Location = new Point(16, 7),
@@ -745,6 +718,7 @@ namespace ChessGame.App.Views
                 };
                 var lblModeSub = new Label
                 {
+                UseMnemonic = false,
                     Text = item.ModeSub,
                     Font = new Font("Segoe UI", 8.4f),
                     Location = new Point(16, 29),
@@ -756,6 +730,7 @@ namespace ChessGame.App.Views
 
                 var lblOppMain = new Label
                 {
+                UseMnemonic = false,
                     Text = $"♚ {item.OpponentName}",
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                     Location = new Point(180, 7),
@@ -765,6 +740,7 @@ namespace ChessGame.App.Views
                 };
                 var lblOppSub = new Label
                 {
+                UseMnemonic = false,
                     Text = item.OpponentSub,
                     Font = new Font("Segoe UI", 8.4f),
                     Location = new Point(180, 29),

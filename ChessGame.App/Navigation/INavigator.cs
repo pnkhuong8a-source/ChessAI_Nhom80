@@ -1,4 +1,4 @@
-﻿using ChessGame.Core.Arcade;
+using ChessGame.Core.Arcade;
 using ChessGame.Core.Interfaces;
 using ChessGame.Core.Models;
 
@@ -13,6 +13,6 @@ namespace ChessGame.App.Navigation
         void ShowProfile();
         void ShowBotSelection();
         void ShowCasualRoom(bool isArcadeMode = false);
-        void ShowGame(MatchConfig config, GameSaveDto? save = null);
+        void ShowGame(MatchConfig config, GameSaveDto? save = null, string? savePath = null);
     }
 }

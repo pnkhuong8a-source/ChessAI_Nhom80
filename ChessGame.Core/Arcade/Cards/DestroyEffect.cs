@@ -26,11 +26,12 @@ namespace ChessGame.Core.Arcade.Cards
 
         public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
         {
-            var victim = target == null ? null : board.GetPieceAt(target);
-            if (target == null || victim == null) return Fail("Chưa chọn quân đối thủ.");
+            if (target == null || !CanTarget(board, me, target))
+                return Fail("Mục tiêu không hợp lệ để tiêu diệt.");
 
+            var victim = board.GetPieceAt(target)!;
             board.SetPieceAt(target, null);
-            return Ok($"Tiêu diệt 1 quân {CardBoard.GetName(victim.Type)}!", victim.Type);
+            return Ok($"Diệt {CardBoard.GetName(victim.Type)} {CardBoard.ToSquare(target)}", victim.Type);
         }
     }
 }

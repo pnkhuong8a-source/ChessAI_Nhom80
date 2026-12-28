@@ -81,8 +81,8 @@ namespace ChessGame.App.Views
 
         private string OutcomeBadgeIcon => _data.Outcome switch
         {
-            MatchResultType.Victory => "🏆",
-            MatchResultType.Defeat => _data.IsLocalPvP ? "🏆" : "🏳",
+            MatchResultType.Victory => "★",
+            MatchResultType.Defeat => _data.IsLocalPvP ? "★" : "⚑",
             _ => "🤝"
         };
 
@@ -104,7 +104,7 @@ namespace ChessGame.App.Views
             // Nút Soi Bàn Cờ góc trên bên phải
             btnPeekBoard = new Button
             {
-                Text = "👁 Soi bàn cờ",
+                Text = "◎ Soi bàn cờ",
                 Font = new Font("Segoe UI", 8.6f, FontStyle.Bold),
                 Size = new Size(138, 32),
                 Location = new Point(this.Width - 162, 16),
@@ -117,7 +117,7 @@ namespace ChessGame.App.Views
             {
                 _isPeekingBoard = !_isPeekingBoard;
                 this.Opacity = _isPeekingBoard ? 0.22 : 1.0;
-                btnPeekBoard.Text = _isPeekingBoard ? "✕ Hiện bảng" : "👁 Soi bàn cờ";
+                btnPeekBoard.Text = _isPeekingBoard ? "✕ Hiện bảng" : "◎ Soi bàn cờ";
             };
             pnlMainCard.Controls.Add(btnPeekBoard);
 

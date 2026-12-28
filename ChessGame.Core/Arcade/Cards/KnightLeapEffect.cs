@@ -21,15 +21,19 @@ namespace ChessGame.Core.Arcade.Cards
             {
                 bool isLShape = Math.Abs(pos.Row - first.Row) * Math.Abs(pos.Col - first.Col) == 2;
                 var p = board.GetPieceAt(pos);
-                return isLShape && (p == null || (p.Color != me && p.Type != PieceType.King));
+                return isLShape && (p == null || (p.Color != me && p.Type != PieceType.King)) && !CardBoard.LeavesOwnKingInCheck(board, me, clone => CardBoard.Move(clone, first, pos));
             }).ToList();
 
         public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
         {
             if (target == null || first == null) return Fail("Phải chọn quân và ô đích.");
+            if (!CanTarget(board, me, first) || !GetSecondTargets(board, me, first).Contains(target))
+                return Fail("Nước nhảy chữ L không hợp lệ.");
+            string moverName = CardBoard.GetName(board.GetPieceAt(first)!.Type);
             PieceType? captured = board.GetPieceAt(target)?.Type;
             CardBoard.Move(board, first, target);
-            return Ok("Dịch chuyển quân hình chữ L!", captured);
+            string capText = captured.HasValue ? $" (ăn {CardBoard.GetName(captured.Value)})" : "";
+            return Ok($"{moverName} {CardBoard.ToSquare(first)}→{CardBoard.ToSquare(target)}{capText}", captured);
         }
 
         // Bot: thử mọi cú nhảy, chọn cú ăn được quân đáng giá nhất

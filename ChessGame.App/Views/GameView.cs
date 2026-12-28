@@ -1,4 +1,4 @@
-using ChessGame.Core.Helpers;
+﻿using ChessGame.Core.Helpers;
 using ChessGame.Core.Models;
 using ChessGame.App.Navigation;
 using ChessGame.App.UI;
@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ChessGame.App.Views.Dialogs;
@@ -63,7 +64,8 @@ namespace ChessGame.App.Views
         public event Action<MatchResultSummary>? MatchRecorded;
 
         private BoardState _board = new BoardState();
-        private readonly AISolver _aiSolver = new AISolver();
+        private readonly IAISolver _aiSolver;
+        private readonly CancellationTokenSource _aiCts = new();
         private readonly BoardSquareButton[,] _cells = new BoardSquareButton[8, 8];
         private readonly Dictionary<string, Image> _pieceImages = new();
 
@@ -185,23 +187,23 @@ namespace ChessGame.App.Views
         private Button btnResign = null!;
         private Button btnBackLobby = null!;
 
-        private readonly bool _isResumed;   // ván này được mở lại từ file lưu
-
         private readonly UserAccountRecord? _account;   // người đang đăng nhập
 
         // Được đưa từ ngoài vào: GameView không biết dữ liệu lưu bằng JSON hay cách nào khác
         private readonly MatchRecordService _matchRecords;
         private readonly ISaveStorage _saves;
+        private readonly ISaveLibrary _saveLibrary;
         private readonly string _savePath;
 
         public GameView(MatchConfig config, UserAccountRecord? account, MatchRecordService matchRecords,
-            ISaveStorage saves, string savePath, GameSaveDto? save = null)
+            ISaveStorage saves, ISaveLibrary saveLibrary, string savePath, GameSaveDto? save = null, IAISolver? aiSolver = null)
         {
             _account = account;
             _matchRecords = matchRecords;
             _saves = saves;
+            _saveLibrary = saveLibrary;
+            _aiSolver = aiSolver ?? new AISolver();
             _savePath = savePath;
-            _isResumed = save != null;
             _config = config ?? new MatchConfig();
 
             _isLocalPvP = _config.Mode is GameMode.StandardLocalPvP or GameMode.ArcadeLocalRoom;
@@ -281,6 +283,8 @@ namespace ChessGame.App.Views
 
             this.Disposed += (s, e) =>
             {
+                _aiCts.Cancel();
+                _aiCts.Dispose();
                 _clockTimer?.Stop();
                 _clockTimer?.Dispose();
                 _broadcastTimer?.Stop();
@@ -530,7 +534,7 @@ namespace ChessGame.App.Views
                     RecordCardUse($"{botName} dùng thẻ [{botHeldCard.Name}]");
                     ShowCardActivationBroadcast(botName, botHeldCard, cardResult.Description);
                     UpdateTurnStatusPanel($"📢 {botName.ToUpper()} DÙNG: {botHeldCard.Name.ToUpper()}", cardResult.Description);
-                    AppendSystemLog($"[🃏 Bot dùng: {botHeldCard.Name} (C{botHeldCard.Tier})]");
+                    AppendSystemLog($"[♠ Bot dùng: {botHeldCard.Name} (C{botHeldCard.Tier})]");
 
                     if (_gameStatus is GameStatus.Checkmate or GameStatus.Stalemate or GameStatus.Draw)
                     {
@@ -592,20 +596,29 @@ namespace ChessGame.App.Views
             // Bot cấp cao nghĩ tới vài giây -> chạy ở luồng nền (Task.Run) để cửa sổ game không bị đứng
             var gameStatus = _gameStatus;
             int snapshotsCount = _moveSnapshots.Count;
-            var nuocTrenBanNhap = await Task.Run(() => BotMoveSelector.SelectBotMove(
-                BoardAnalyzer.CloneBoardForSimulation(_board),  // AI tính trên bản nháp
-                _aiSolver,
-                _botColor,
-                skillTier,
-                _botPersona,
-                gameStatus,
-                snapshotsCount,
-                botOwnMoves));
+            var token = _aiCts.Token;
+            MoveCommand? nuocTrenBanNhap;
+            try
+            {
+                nuocTrenBanNhap = await Task.Run(() => BotMoveSelector.SelectBotMove(
+                    BoardAnalyzer.CloneBoardForSimulation(_board),  // AI tính trên bản nháp
+                    _aiSolver,
+                    _botColor,
+                    skillTier,
+                    _botPersona,
+                    gameStatus,
+                    snapshotsCount,
+                    botOwnMoves,
+                    token), token);
+                await thinkDelayTask;
+                await WaitWhilePaused();
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
 
-            await thinkDelayTask;
-            await WaitWhilePaused();
-
-            if (this.IsDisposed || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
+            if (this.IsDisposed || !this.IsHandleCreated || token.IsCancellationRequested || _gameStatus is not (GameStatus.Playing or GameStatus.Check))
                 return;
 
             // Tìm nước giống hệt trên bàn cờ thật (cùng ô đi, ô đến, quân phong cấp)
@@ -655,12 +668,30 @@ namespace ChessGame.App.Views
             btnHint.Enabled = false;
             btnHint.Text = "⏳ Đang phân tích...";
 
-            // Nghĩ ở luồng nền (cửa sổ không bị đứng), lâu hơn và không giới hạn độ sâu 6 nữa
-            _hintMove = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), targetSide, timeLimitMs: 5000, maxDepth: 30));
+            var token = _aiCts.Token;
+            MoveCommand? hint;
+            try
+            {
+                // Nghĩ ở luồng nền (cửa sổ không bị đứng), lâu hơn và hỗ trợ hủy khi đóng màn hình
+                hint = await Task.Run(() => _aiSolver.FindBestMoveTimed(BoardAnalyzer.CloneBoardForSimulation(_board), targetSide, timeLimitMs: 5000, maxDepth: 30, token), token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[AI Hint] Lỗi tính gợi ý: {ex.Message}");
+                hint = null;
+            }
 
+            if (this.IsDisposed || !this.IsHandleCreated || token.IsCancellationRequested)
+                return;
+
+            _hintMove = hint;
             _isAiThinking = false;
             UpdateUndoButtonState();
-            if (!btnHint.IsDisposed)
+            if (btnHint != null && !btnHint.IsDisposed)
             {
                 btnHint.Enabled = true;
                 btnHint.Text = "✦ Gợi ý nước đi AI";
@@ -797,10 +828,14 @@ namespace ChessGame.App.Views
         {
             if (!_isAnalysisMode && (_gameStatus is GameStatus.Playing or GameStatus.Check))
             {
+                string leaveMessage = _moveSnapshots.Count == 0
+                    ? "Bạn chưa thực hiện nước đi nào nên ván đấu sẽ không được lưu. Bạn có chắc muốn rời trận?"
+                    : "Ván đấu sẽ được lưu vào danh sách Ván Đang Dở. Bạn có thể mở tiếp ở Sảnh Chính.";
+
                 bool confirmed = GameModalDialogs.ShowGameDialog(
                     owner: this.FindForm(),
                     title: "Rời khỏi trận đấu",
-                    message: "Ván đấu sẽ được lưu lại (thay ván đã lưu trước đó, nếu có). Bạn mở tiếp ở Sảnh Chính.",
+                    message: leaveMessage,
                     isConfirm: true,
                     confirmText: "Rời trận",
                     cancelText: "Ở lại trận",
@@ -818,7 +853,6 @@ namespace ChessGame.App.Views
         {
             if (_matchConcluded) return;
             _matchConcluded = true;
-            if (_isResumed) File.Delete(_savePath);   // chơi xong thì bỏ file lưu
 
             _clockTimer?.Stop();
 
@@ -850,6 +884,9 @@ namespace ChessGame.App.Views
                 TurnCounter = _turnCounter,
                 MatchStartedAt = _matchStartedAt
             }, _account);
+
+            // Ghi xong lịch sử đấu thì xóa hẳn slot ván dở (cả ván mới lẫn ván mở lại từ slot cũ)
+            _saveLibrary.DeleteGame(_savePath);
 
             LastCompletedMatchSummary = summary;
             MatchRecorded?.Invoke(summary);

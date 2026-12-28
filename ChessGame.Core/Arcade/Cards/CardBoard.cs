@@ -51,6 +51,20 @@ namespace ChessGame.Core.Arcade.Cards
             board.SetPieceAt(b, BoardAnalyzer.ClonePieceAt(pieceA, b));
         }
 
+        // Kiểm tra sau khi thực hiện hiệu ứng thẻ, Vua của mình có rơi vào thế bị chiếu không
+        public static bool LeavesOwnKingInCheck(BoardState board, PieceColor me, Action<BoardState> simulate)
+        {
+            if (BoardAnalyzer.FindKingPosition(board, me) == null)
+                return false;
+
+            var clone = BoardAnalyzer.CloneBoardForSimulation(board);
+            simulate(clone);
+            return RuleEngine.IsKingInCheck(clone, me);
+        }
+
+        // Đổi tọa độ bàn cờ nội bộ (row 0..7, col 0..7) sang ký hiệu ô chuẩn (a1..h8)
+        public static string ToSquare(Position pos) => $"{(char)('a' + pos.Col)}{8 - pos.Row}";
+
         public static string GetName(PieceType type) => type switch
         {
             PieceType.Queen => "Hậu",

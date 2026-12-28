@@ -31,7 +31,7 @@ namespace ChessGame.App
         [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
         private static extern int mciSendString(string command, StringBuilder? result, int resultLength, IntPtr callback);
 
-        private static readonly string SettingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.json");
+        private static readonly string SettingsPath = AppDataPaths.SettingsFile;
 
         public static bool IsMuted { get; set; } = false;
         public static int MusicVolume { get; private set; }   // 0 (tắt) đến 100

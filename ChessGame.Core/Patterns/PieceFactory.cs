@@ -26,8 +26,21 @@ namespace ChessGame.Core.Patterns
         // Dựng bàn cờ từ chuỗi FEN chuẩn (VD: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR")
         public static BoardState CreateBoardFromFen(string fen)
         {
+            if (string.IsNullOrWhiteSpace(fen))
+                throw new SaveCorruptedException("Chuỗi FEN không được để trống.");
+
+            string[] fenParts = fen.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string boardPart = fenParts[0];
+
+            // Nếu có trường phụ (lượt đi, quyền nhập thành, ô bắt tốt qua đường) thì kiểm tra hợp lệ
+            if (fenParts.Length >= 2 && fenParts[1] is not ("w" or "b"))
+                throw new SaveCorruptedException($"Lượt đi trong FEN không hợp lệ: '{fenParts[1]}'.");
+            if (fenParts.Length >= 3 && fenParts[2] != "-" && fenParts[2].Any(c => c is not ('K' or 'Q' or 'k' or 'q')))
+                throw new SaveCorruptedException($"Quyền nhập thành trong FEN không hợp lệ: '{fenParts[2]}'.");
+            if (fenParts.Length >= 4 && fenParts[3] != "-" && (fenParts[3].Length != 2 || fenParts[3][0] < 'a' || fenParts[3][0] > 'h' || fenParts[3][1] is not ('3' or '6')))
+                throw new SaveCorruptedException($"Ô bắt tốt qua đường trong FEN không hợp lệ: '{fenParts[3]}'.");
+
             var board = new BoardState();
-            string boardPart = fen.Split(' ')[0];
             string[] ranks = boardPart.Split('/');
 
             if (ranks.Length != 8)
@@ -40,7 +53,10 @@ namespace ChessGame.Core.Patterns
                 {
                     if (char.IsDigit(ch))
                     {
-                        col += (ch - '0');
+                        int empty = ch - '0';
+                        if (empty < 1 || empty > 8)
+                            throw new SaveCorruptedException($"Số ô trống không hợp lệ trong FEN: '{ch}'.");
+                        col += empty;
                     }
                     else
                     {
@@ -51,6 +67,8 @@ namespace ChessGame.Core.Patterns
                 }
                 if (col != 8) throw new SaveCorruptedException($"Hàng {r + 1} trong FEN phải có đúng 8 ô.");
             }
+            if (fenParts.Length >= 2)
+                board.SetCurrentTurn(fenParts[1] == "b" ? PieceColor.Black : PieceColor.White);
             return board;
         }
     }

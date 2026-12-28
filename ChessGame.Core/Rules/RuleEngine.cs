@@ -1,4 +1,4 @@
-using ChessGame.Core.Commands;
+﻿using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
@@ -226,6 +226,10 @@ namespace ChessGame.Core.Rules
             return (GameStatus.Playing, null);
         }
 
+        /// <summary>Kiểm tra 3 điều kiện hòa cờ chuẩn FIDE (50 nước, lặp 3 lần, không đủ quân chiếu hết).</summary>
+        public static bool IsDrawRule(BoardState board) =>
+            board.HalfMoveClock >= 100 || board.IsThreefoldRepetition() || HasInsufficientMaterial(board);
+
         public static GameStatus EvaluateGameStatus(BoardState board, PieceColor turnColor)
         {
             bool inCheck = IsKingInCheck(board, turnColor);
@@ -235,7 +239,7 @@ namespace ChessGame.Core.Rules
                 return inCheck ? GameStatus.Checkmate : GameStatus.Stalemate;
 
             // Các điều kiện hòa cờ chuẩn quốc tế
-            if (board.HalfMoveClock >= 100 || board.IsThreefoldRepetition() || HasInsufficientMaterial(board))
+            if (IsDrawRule(board))
                 return GameStatus.Draw;
 
             return inCheck ? GameStatus.Check : GameStatus.Playing;

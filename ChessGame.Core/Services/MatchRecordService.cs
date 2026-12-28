@@ -44,11 +44,11 @@ namespace ChessGame.Core.Services
     // game thật truyền vào lớp ghi file JSON, unit test truyền vào lớp giả.
     public class MatchRecordService
     {
-        private readonly IAccountRepository _accounts;
+        private readonly IAccountWriter _accounts;
         private readonly IPracticeProgressRepository _practiceProgress;
         private readonly IMatchHistoryRepository _matchHistory;
 
-        public MatchRecordService(IAccountRepository accounts, IPracticeProgressRepository practiceProgress, IMatchHistoryRepository matchHistory)
+        public MatchRecordService(IAccountWriter accounts, IPracticeProgressRepository practiceProgress, IMatchHistoryRepository matchHistory)
         {
             _accounts = accounts;
             _practiceProgress = practiceProgress;

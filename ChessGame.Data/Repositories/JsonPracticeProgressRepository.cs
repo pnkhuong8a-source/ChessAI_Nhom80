@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -15,10 +15,7 @@ namespace ChessGame.Data.Repositories
 
         public JsonPracticeProgressRepository(string? filePath = null)
         {
-            _progressFilePath = filePath ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ChessGameApp",
-                "practice_progress.json");
+            _progressFilePath = filePath ?? AppDataPaths.PracticeProgressFile;
         }
 
         private static string NormalizeKey(string? username)
@@ -46,6 +43,11 @@ namespace ChessGame.Data.Repositories
             catch (IOException ex)
             {
                 Debug.WriteLine($"[PracticeProgress] Lỗi đọc file: {ex.Message}");
+                return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Debug.WriteLine($"[PracticeProgress] Không có quyền đọc file: {ex.Message}");
                 return new Dictionary<string, Dictionary<int, LevelProgressRecord>>(StringComparer.OrdinalIgnoreCase);
             }
         }
@@ -109,6 +111,16 @@ namespace ChessGame.Data.Repositories
                 }
 
                 SaveAllStore(store);
+            }
+        }
+        public void ResetUserProgress(string? username)
+        {
+            lock (_lock)
+            {
+                var store = LoadAllStore();
+                string key = NormalizeKey(username);
+                if (store.Remove(key))
+                    SaveAllStore(store);
             }
         }
     }

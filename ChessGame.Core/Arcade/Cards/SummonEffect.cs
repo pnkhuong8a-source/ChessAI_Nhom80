@@ -31,7 +31,7 @@ namespace ChessGame.Core.Arcade.Cards
             var piece = CardBoard.CreatePiece(type, me, pos);
             piece.HasMoved = true;   // coi như đã đi -> Xe này không được nhập thành
             board.SetPieceAt(pos, piece);
-            return Ok($"Triệu hồi thêm 1 quân {CardBoard.GetName(type)}!");
+            return Ok($"Triệu hồi {CardBoard.GetName(type)} tại {CardBoard.ToSquare(pos)}");
         }
 
         // Tốt đứng ở hàng Tốt, quân khác đứng ở hàng cuối

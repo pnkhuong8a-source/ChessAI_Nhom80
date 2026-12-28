@@ -1,4 +1,4 @@
-using ChessGame.Core.Entities;
+﻿using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 
 namespace ChessGame.Core.Commands
@@ -15,6 +15,7 @@ namespace ChessGame.Core.Commands
         public bool IsCastling { get; set; }
         public bool IsEnPassant { get; set; }
         public int PreviousHalfMoveClock { get; set; }
+        public bool PreviousLastMoveCleared { get; set; }
 
         public MoveCommand(Position from, Position to, ChessPiece movedPiece, PieceType? promotion = null)
         {

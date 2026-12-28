@@ -15,13 +15,17 @@ namespace ChessGame.Core.Arcade.Cards
         }
 
         public override List<Position> GetSecondTargets(BoardState board, PieceColor me, Position first) =>
-            GetTargets(board, me).Where(pos => pos != first && CanSwap(board, first, pos)).ToList();
+            GetTargets(board, me).Where(pos => pos != first && CanSwap(board, first, pos) && !CardBoard.LeavesOwnKingInCheck(board, me, clone => CardBoard.Swap(clone, first, pos))).ToList();
 
         public override CardExecutionResult Use(BoardState board, PieceColor me, Position? target, Position? first)
         {
             if (target == null || first == null) return Fail("Phải chọn đủ 2 quân.");
+            if (!CanTarget(board, me, first) || !GetSecondTargets(board, me, first).Contains(target))
+                return Fail("Hai quân đã chọn không thể hoán đổi.");
+            string nameA = CardBoard.GetName(board.GetPieceAt(first)!.Type);
+            string nameB = CardBoard.GetName(board.GetPieceAt(target)!.Type);
             CardBoard.Swap(board, first, target);
-            return Ok("Đổi chỗ 2 quân đồng minh!");
+            return Ok($"Đổi chỗ {nameA} {CardBoard.ToSquare(first)} ↔ {nameB} {CardBoard.ToSquare(target)}");
         }
 
         // Bot: chọn ngẫu nhiên 1 quân, rồi đổi với quân khác loại

@@ -1,4 +1,5 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using System.Threading;
 using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
@@ -14,23 +15,26 @@ namespace ChessGame.Core.AI
     ///   - Điểm âm     (-) = Đen đang lợi thế    -> Đen muốn điểm càng NHỎ càng tốt  (Min)
     ///   - Đơn vị "centipawn": 100 điểm ≈ 1 con Tốt.
     /// </summary>
-    public class AISolver
+    public class AISolver : IAISolver
     {
         private const int Infinity = 1_000_000;        // "vô cực" dùng làm giá trị khởi đầu
         private const int CheckmateScore = 100_000;    // điểm chiếu hết (lớn hơn mọi điểm quân cờ)
         private const int QuiescenceMaxDepth = 4;      // tối đa 4 lần ăn qua ăn lại ở cuối nhánh
+        private const int MaxCheckExtensions = 3;      // giới hạn số lần mở rộng độ sâu khi bị chiếu để tránh tràn stack
 
         // Ngữ cảnh thời gian cục bộ cho MỖI lần gọi tìm kiếm (thread-safe khi gọi song song)
         private readonly struct SearchContext
         {
             public Stopwatch? Timer { get; }
             public long TimeLimitMs { get; }
-            public bool TimeUp => Timer != null && Timer.ElapsedMilliseconds >= TimeLimitMs;
+            public CancellationToken CancellationToken { get; }
+            public bool TimeUp => CancellationToken.IsCancellationRequested || (Timer != null && Timer.ElapsedMilliseconds >= TimeLimitMs);
 
-            public SearchContext(Stopwatch? timer, long timeLimitMs)
+            public SearchContext(Stopwatch? timer, long timeLimitMs, CancellationToken cancellationToken = default)
             {
                 Timer = timer;
                 TimeLimitMs = timeLimitMs;
+                CancellationToken = cancellationToken;
             }
         }
 
@@ -41,9 +45,9 @@ namespace ChessGame.Core.AI
         /// <summary>
         /// Tìm nước đi tốt nhất cho phe aiColor, nhìn trước depth nửa nước (khuyên dùng 2 hoặc 3).
         /// </summary>
-        public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3)
+        public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3, CancellationToken cancellationToken = default)
         {
-            return SearchRoot(board, aiColor, depth, tryFirst: null, context: default);
+            return SearchRoot(board, aiColor, depth, tryFirst: null, context: new SearchContext(null, 0, cancellationToken));
         }
 
         /// <summary>
@@ -51,9 +55,9 @@ namespace ChessGame.Core.AI
         /// "Iterative deepening": tính xong độ sâu 1, rồi 2, rồi 3, 4... cho tới khi hết giờ.
         /// Hết giờ giữa chừng thì bỏ kết quả dở dang, dùng kết quả của độ sâu đã tính XONG gần nhất.
         /// </summary>
-        public MoveCommand? FindBestMoveTimed(BoardState board, PieceColor aiColor, int timeLimitMs = 2000, int maxDepth = 6)
+        public MoveCommand? FindBestMoveTimed(BoardState board, PieceColor aiColor, int timeLimitMs = 2000, int maxDepth = 6, CancellationToken cancellationToken = default)
         {
-            var context = new SearchContext(Stopwatch.StartNew(), timeLimitMs);
+            var context = new SearchContext(Stopwatch.StartNew(), timeLimitMs, cancellationToken);
 
             MoveCommand? bestMove = null;
             for (int depth = 1; depth <= maxDepth; depth++)
@@ -64,7 +68,8 @@ namespace ChessGame.Core.AI
                 bestMove = move;
             }
 
-            return bestMove ?? FindBestMove(board, aiColor, 1);   // phòng khi máy quá chậm
+            if (context.CancellationToken.IsCancellationRequested) return bestMove;
+            return bestMove ?? FindBestMove(board, aiColor, 1, cancellationToken);   // phòng khi máy quá chậm
         }
 
         private MoveCommand? SearchRoot(BoardState board, PieceColor aiColor, int depth, MoveCommand? tryFirst, SearchContext context)
@@ -92,7 +97,7 @@ namespace ChessGame.Core.AI
             {
                 // Đi thử -> để đối thủ trả lời (Minimax) -> hoàn tác
                 move.Execute(board);
-                int score = Minimax(board, depth - 1, alpha, beta, !isWhite, context);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhite, context, MaxCheckExtensions, allowNullMove: true);
                 move.Undo(board);
                 if (context.TimeUp) break;
 
@@ -114,10 +119,11 @@ namespace ChessGame.Core.AI
         /// <summary>
         /// Chấm điểm 1 nước đi cụ thể, theo góc nhìn của aiColor (càng lớn càng tốt cho aiColor).
         /// </summary>
-        public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2)
+        public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2, CancellationToken cancellationToken = default)
         {
+            var context = new SearchContext(null, 0, cancellationToken);
             move.Execute(board);
-            int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White, context: default);
+            int score = Minimax(board, depth - 1, -Infinity, Infinity, aiColor != PieceColor.White, context, MaxCheckExtensions, allowNullMove: true);
             move.Undo(board);
 
             // Minimax trả điểm theo góc nhìn Trắng -> đổi dấu nếu AI cầm quân Đen
@@ -128,9 +134,9 @@ namespace ChessGame.Core.AI
         // 2. MINIMAX + ALPHA-BETA
         // =====================================================================
 
-        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn, SearchContext context)
+        private int Minimax(BoardState board, int depth, int alpha, int beta, bool isWhiteTurn, SearchContext context, int checkExtensionsLeft, bool allowNullMove)
         {
-            if (context.TimeUp) return 0;   // hết giờ: thoát nhanh, kết quả độ sâu này sẽ bị bỏ
+            if (context.TimeUp) return 0;   // hết giờ / hủy: thoát nhanh, kết quả độ sâu này sẽ bị bỏ
 
             PieceColor turn = isWhiteTurn ? PieceColor.White : PieceColor.Black;
             var moves = board.GetAllValidMoves(turn);
@@ -147,22 +153,41 @@ namespace ChessGame.Core.AI
             }
             if (IsDraw(board)) return 0;
 
-            // --- Đang bị chiếu: tính thêm 1 nửa nước (để không bỏ sót chiếu hết / cách thoát chiếu) ---
+            // --- Đang bị chiếu: tính thêm 1 nửa nước (CÓ GIỚI HẠN để tránh tràn stack khi chuỗi chiếu dài) ---
             bool inCheck = RuleEngine.IsKingInCheck(board, turn);
-            if (inCheck) depth++;
+            if (inCheck && checkExtensionsLeft > 0)
+            {
+                depth++;
+                checkExtensionsLeft--;
+            }
 
             // --- Hết độ sâu: không chấm điểm ngay mà tính nốt các nước ăn quân ---
             if (depth <= 0)
                 return Quiescence(board, alpha, beta, isWhiteTurn, QuiescenceMaxDepth, context);
 
-            // --- Null-move pruning đơn giản: không dùng khi bị chiếu hoặc tàn cuộc Vua + Tốt ---
-            if (!inCheck && depth >= 3 && HasPiecesOtherThanPawns(board, turn))
+            // --- Null-move pruning đồng bộ trạng thái: đảo CurrentTurn, tắt En Passant, cấm double null-move ---
+            if (allowNullMove && !inCheck && depth >= 3 && HasPiecesOtherThanPawns(board, turn))
             {
                 int standPat = HeuristicEvaluator.Evaluate(board);
-                if (isWhiteTurn && standPat >= beta && Minimax(board, depth - 3, beta - 1, beta, false, context) >= beta)
-                    return beta;
-                if (!isWhiteTurn && standPat <= alpha && Minimax(board, depth - 3, alpha, alpha + 1, true, context) <= alpha)
-                    return alpha;
+                bool shouldTryNull = (isWhiteTurn && standPat >= beta) || (!isWhiteTurn && standPat <= alpha);
+                if (shouldTryNull)
+                {
+                    bool prevCleared = board.ApplyNullMove();
+                    int nullScore;
+                    try
+                    {
+                        nullScore = isWhiteTurn
+                            ? Minimax(board, depth - 3, beta - 1, beta, false, context, checkExtensionsLeft, allowNullMove: false)
+                            : Minimax(board, depth - 3, alpha, alpha + 1, true, context, checkExtensionsLeft, allowNullMove: false);
+                    }
+                    finally
+                    {
+                        board.UndoNullMove(prevCleared);
+                    }
+                    if (context.TimeUp) return 0;
+                    if (isWhiteTurn && nullScore >= beta) return beta;
+                    if (!isWhiteTurn && nullScore <= alpha) return alpha;
+                }
             }
 
             // --- Thử từng nước, nước "hứa hẹn" trước để cắt tỉa được nhiều ---
@@ -170,7 +195,7 @@ namespace ChessGame.Core.AI
             foreach (var move in OrderMoves(board, moves))
             {
                 move.Execute(board);
-                int score = Minimax(board, depth - 1, alpha, beta, !isWhiteTurn, context);
+                int score = Minimax(board, depth - 1, alpha, beta, !isWhiteTurn, context, checkExtensionsLeft, allowNullMove: true);
                 move.Undo(board);
                 if (context.TimeUp) return 0;
 
@@ -245,10 +270,7 @@ namespace ChessGame.Core.AI
         // 4. HÀM PHỤ
         // =====================================================================
 
-        private static bool IsDraw(BoardState board) =>
-            board.HalfMoveClock >= 100                      // luật 50 nước
-            || board.IsThreefoldRepetition()                // lặp lại 3 lần
-            || RuleEngine.HasInsufficientMaterial(board);   // không đủ quân chiếu hết
+        private static bool IsDraw(BoardState board) => RuleEngine.IsDrawRule(board);
 
         /// <summary>Còn quân nào khác Tốt và Vua không (dùng cho "nhường lượt").</summary>
         private static bool HasPiecesOtherThanPawns(BoardState board, PieceColor color) =>

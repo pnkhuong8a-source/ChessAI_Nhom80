@@ -5,6 +5,7 @@ using ChessGame.Core.Commands;
 using ChessGame.Core.Entities;
 using ChessGame.Core.Enums;
 using ChessGame.Core.Exceptions;
+using System.Threading;
 using ChessGame.Core.Rules;
 
 namespace ChessGame.Core.AI
@@ -68,13 +69,14 @@ namespace ChessGame.Core.AI
 
         public static MoveCommand? SelectBotMove(
             BoardState board,
-            AISolver aiSolver,
+            IAISolver aiSolver,
             PieceColor botColor,
             int skillTier,
             BotPlaystylePersona persona,
             GameStatus gameStatus,
             int totalSnapshotsCount,
-            int botOwnMovesCount)
+            int botOwnMovesCount,
+            CancellationToken cancellationToken = default)
         {
             var validMoves = board.GetAllValidMoves(botColor)
                 .Where(m => m.PromotionType == null || m.PromotionType == PieceType.Queen)
@@ -99,8 +101,8 @@ namespace ChessGame.Core.AI
             // 2. Tìm nước tốt nhất theo độ sâu của cấp
             //    Cấp cao (thinkMs > 0): nghĩ theo thời gian, tính sâu dần 1, 2, 3... tới tối đa "depth"
             var bestMove = thinkMs > 0
-                ? aiSolver.FindBestMoveTimed(board, botColor, thinkMs, maxDepth: depth)
-                : aiSolver.FindBestMove(board, botColor, depth);
+                ? aiSolver.FindBestMoveTimed(board, botColor, thinkMs, maxDepth: depth, cancellationToken)
+                : aiSolver.FindBestMove(board, botColor, depth, cancellationToken);
             if (bestMove == null) return validMoves[0];
 
             // 3. Phần lớn thời gian: đi nước tốt nhất
@@ -109,20 +111,26 @@ namespace ChessGame.Core.AI
 
             // 4. Thỉnh thoảng "đi kém": chọn ngẫu nhiên 1 nước không tệ hơn nước tốt nhất quá maxLoss điểm
             int scoreDepth = Math.Min(depth, 2);   // chấm điểm ở độ sâu ≤ 2 cho nhanh
-            int bestScore = aiSolver.ScoreMove(board, bestMove, botColor, scoreDepth);
+            int bestScore = aiSolver.ScoreMove(board, bestMove, botColor, scoreDepth, cancellationToken);
 
-            var okMoves = validMoves
-                .Where(m => m != bestMove)
-                .Where(m => bestScore - aiSolver.ScoreMove(board, m, botColor, scoreDepth) <= maxLoss)
-                .ToList();
+            var okMoves = new List<MoveCommand>();
+            foreach (var m in validMoves)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+                if (m == bestMove) continue;
+                if (bestScore - aiSolver.ScoreMove(board, m, botColor, scoreDepth, cancellationToken) <= maxLoss)
+                    okMoves.Add(m);
+            }
 
             return okMoves.Count > 0 ? okMoves[Random.Shared.Next(okMoves.Count)] : bestMove;
         }
 
-        private static bool IsOpeningMoveSafe(BoardState board, AISolver aiSolver, PieceColor botColor, MoveCommand bookMove)
+        private static bool IsOpeningMoveSafe(BoardState board, IAISolver aiSolver, PieceColor botColor, MoveCommand bookMove)
         {
             var best = aiSolver.FindBestMove(board, botColor, depth: 2);
             if (best == null) return true;
+            if (best.From == bookMove.From && best.To == bookMove.To && best.PromotionType == bookMove.PromotionType)
+                return true;
 
             int bookScore = aiSolver.ScoreMove(board, bookMove, botColor, depth: 2);
             int bestScore = aiSolver.ScoreMove(board, best, botColor, depth: 2);

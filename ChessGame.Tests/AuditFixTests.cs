@@ -1,4 +1,4 @@
-using ChessGame.Core.AI;
+﻿using ChessGame.Core.AI;
 using ChessGame.Core.Arcade;
 using ChessGame.Core.Arcade.Cards;
 using ChessGame.Core.Commands;
@@ -151,14 +151,14 @@ namespace ChessGame.Tests
             string rememberPath = Path.Combine(_tempDir, "remember_login.json");
 
             // Act
-            repo.SaveRemembered("student_hust", "SecretPass!1");
+            repo.SaveRemembered("student_hust");
 
             // Assert
             Assert.True(File.Exists(rememberPath));
             Assert.False(File.Exists(rememberPath + ".tmp"));
             string json = File.ReadAllText(rememberPath);
             Assert.Contains("student_hust", json);
-            Assert.DoesNotContain("SecretPass!1", json);
+            Assert.Contains("\"Password\":\"\"", json);
         }
 
         [Theory]

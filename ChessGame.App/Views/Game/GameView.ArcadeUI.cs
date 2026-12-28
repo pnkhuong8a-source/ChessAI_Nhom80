@@ -46,10 +46,10 @@ namespace ChessGame.App.Views
                     GetPlayer(_botColor).HeldCard = botPicked;
                     GetPlayer(_botColor).IsCardHidden = true;
                     _botCardHeldTurns = 0;
-                    _pendingBotDrawNotice = $"🎴 {GetPlayerName(_botColor)} vừa rút 1 Thẻ Chiến Thuật Cấp {botPicked.Tier}!";
+                    _pendingBotDrawNotice = $"♠ {GetPlayerName(_botColor)} vừa rút 1 Thẻ Chiến Thuật Cấp {botPicked.Tier}!";
                 }
             }
-            AppendSystemLog($"[🎴 Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
+            AppendSystemLog($"[♠ Mốc {_totalPliesCount}: Hai bên rút thẻ C{currentTier}]");
 
             if (wasClockRunning && !_clock.IsUnlimited && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
@@ -102,7 +102,7 @@ namespace ChessGame.App.Views
             if (btnToggleCardPrivacy != null)
             {
                 btnToggleCardPrivacy.Visible = heldCard != null;
-                btnToggleCardPrivacy.Text = hidden ? "👁 Hiện" : "🙈 Ẩn";
+                btnToggleCardPrivacy.Text = hidden ? "◎ Hiện" : "✕ Ẩn";
             }
 
             if (heldCard == null)
@@ -126,17 +126,19 @@ namespace ChessGame.App.Views
 
                 if (hidden)
                 {
-                    lblHeldCardName.Text = $"🎴 Thẻ Cấp {heldCard.Tier} (Đang ẩn để tránh lộ bài)";
+                    lblHeldCardName.Text = $"♠ Thẻ Cấp {heldCard.Tier} (Đang ẩn để tránh lộ bài)";
                     lblHeldCardName.ForeColor = accent;
 
-                    btnUseHeldCard.Text = "👁 Nhấn Hiện thẻ để xem & kích hoạt";
+                    btnUseHeldCard.UseMnemonic = false;
+                    btnUseHeldCard.Text = "Nhấn Hiện thẻ để xem & kích hoạt";
                     btnUseHeldCard.Enabled = !_isAiThinking && (_gameStatus is GameStatus.Playing or GameStatus.Check);
                     btnUseHeldCard.BackColor = Color.FromArgb(120, 106, 86);
                     btnUseHeldCard.ForeColor = Color.White;
                 }
                 else
                 {
-                    lblHeldCardName.Text = $"{heldCard.Symbol} {heldCard.Name}";
+                    lblHeldCardName.UseMnemonic = false;
+                    lblHeldCardName.Text = $"{heldCard.Symbol} {heldCard.Name}\n{heldCard.Description}";
                     lblHeldCardName.ForeColor = accent;
 
                     bool canActivate = !_isAiThinking
@@ -152,7 +154,7 @@ namespace ChessGame.App.Views
                     }
                     else
                     {
-                        btnUseHeldCard.Text = $"⚡ Dùng thẻ: {heldCard.Name}";
+                        btnUseHeldCard.Text = "⚡ Dùng thẻ";
                         btnUseHeldCard.Enabled = canActivate;
                         btnUseHeldCard.BackColor = canActivate ? accent : Color.FromArgb(200, 195, 185);
                         btnUseHeldCard.ForeColor = Color.White;
@@ -171,14 +173,14 @@ namespace ChessGame.App.Views
             var topCard = GetPlayer(TopStripColor).HeldCard;
             if (topCard == null)
             {
-                lblTopPlayerCardBadge.Text = "🎴 Chưa có thẻ";
+                lblTopPlayerCardBadge.Text = "♠ Chưa có thẻ";
                 lblTopPlayerCardBadge.BackColor = Color.FromArgb(236, 230, 218);
                 lblTopPlayerCardBadge.ForeColor = ThemeManager.TextMuted;
             }
             else
             {
                 Color accent = GetCardColor(topCard);
-                lblTopPlayerCardBadge.Text = $"🎴 Thẻ Cấp {topCard.Tier}";
+                lblTopPlayerCardBadge.Text = $"♠ Thẻ Cấp {topCard.Tier}";
                 lblTopPlayerCardBadge.BackColor = BlendColor(Color.White, accent, 0.16f);
                 lblTopPlayerCardBadge.ForeColor = accent;
             }
@@ -259,7 +261,7 @@ namespace ChessGame.App.Views
             _cardHighlightSquares.AddRange(validTargets);
             _isTargetingCard = true;
             UpdateHeldCardUI();
-            UpdateTurnStatusPanel($"🎴 DÙNG THẺ: {card.Name.ToUpper()}", "Chọn ô được khoanh tròn trên bàn cờ");
+            UpdateTurnStatusPanel($"♠ DÙNG THẺ: {card.Name.ToUpper()}", "Chọn ô được khoanh tròn trên bàn cờ");
             CapNhatGiaoDienBanCo();
         }
 
@@ -351,7 +353,9 @@ namespace ChessGame.App.Views
             {
                 ShowCardActivationBroadcast(actorName, activatedCard, statusNote);
             }
-            AppendSystemLog($"[🃏 {shortActor} dùng: {usedName} (C{usedTier})]");
+            AppendSystemLog($"[♠ {shortActor}] {usedName} (C{usedTier})");
+            if (!string.IsNullOrWhiteSpace(statusNote))
+                AppendSystemLog($"  └ {statusNote}");
 
             RefreshTurnBannerAfterMove();
             UpdateTurnStatusPanel($"📢 {actorName.ToUpper()} DÙNG: {usedName.ToUpper()}", statusNote);
