@@ -69,7 +69,7 @@ File bị thiếu hoặc sai thì game báo và dùng dữ liệu mặc định.
 ## Tài liệu
 
 - [Bug Log (BUG-01 → BUG-25)](docs/bug-log.md)
-- [Đặc tả 8 Use Case](docs/use-cases.md)
+- [Đặc tả 12 Use Case](docs/use-cases.md)
 - [UML & Sơ đồ thiết kế](docs/uml-and-diagrams.md)
 - [Ma trận truy vết & Playtest](docs/traceability-and-testing.md)
 - [Phân công nhóm & Kiểm toán Git](docs/team-and-git-audit.md)
