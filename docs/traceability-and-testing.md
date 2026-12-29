@@ -15,6 +15,10 @@
 | REQ-07 | Hệ thống 52 thẻ chiến thuật (16 mẫu, 4 cấp) & bảo vệ bất biến trong `Use()` | UC-06 | `CardEffect` (Strategy), `ArcadeCardEngine` | `TacticalCardCatalog.UseCards/Build52CardDeck`, `Cards/*.cs` | `CardEffectTests`, `CardBugTests`, `GameDataTests`, `P0RegressionTests.*Effect*`, `TacticalCardCatalog_UseCards_InvalidTier_Throws` |
 | REQ-08 | Save/Load nguyên tử, sao lưu file hỏng & kiểm tra toàn vẹn trước khi mở `GameView` | UC-07 | `ISaveStorage`, `GameSaveValidator` | `JsonSaveStorage`, `AtomicFileWriter`, `BrokenFileBackup`, `GameSaveValidator.Validate` | `SaveMatchTests`, `SaveFileBugTests`, `AuditFixTests.AtomicFileWriter_*`, `P0RegressionTests.GameSaveValidator_*` |
 | REQ-09 | Không crash khi đóng màn hình lúc AI đang tính bất đồng bộ | UC-05, UC-08 | `CancellationTokenSource` + `IsDisposed` guard | `GameView.BtnHint_Click`, `GameView.ExecuteSingleBotMoveAsync`, `GameView.Analysis.BtnAnaBestMove_Click` | `P0RegressionTests.AISolver_FindBestMoveTimed_RespectsCancellationToken` + kiểm thử thủ công Windows |
+| REQ-10 | Gợi ý nước đi dừng được khi hủy | UC-09 | `IAISolver` | `GameView.BtnHint_Click`, `AISolver.FindBestMoveTimed` | `P0RegressionTests.AISolver_FindBestMoveTimed_RespectsCancellationToken` |
+| REQ-11 | Đi lại đúng thế cờ, trừ sao đúng | UC-10 | `BoardState` | `BoardState`, `JsonPracticeProgressRepository` | `BoardAndRuleTests` (`Test08_ApplyThenUndo…`), `RepositoryTests` |
+| REQ-12 | Tạm dừng thì đồng hồ dừng | UC-11 | `ChessClock` | `GameView`, `ChessClock` | Không có test tự động, kiểm bằng chơi thử |
+| REQ-13 | Kết quả ván ghi đúng một lần | UC-12 | `MatchRecordService` | `MatchRecordService.BuildAndRecordMatch` | `MatchRecordServiceTests` |
 
 ---
 
@@ -61,22 +65,22 @@ dotnet test ChessAI.slnx -c Release --no-build
 
 ---
 
-## 5. Bảng Playtest chéo 15 ca
+## 5. Bảng Playtest 15 ca
 
 | # | Người test | Màn hình / Chế độ | Các bước chính | Kết quả mong đợi | Đạt / Không đạt |
 |---|---|---|---|---|---|
-| 1 | TV1 | Login/Register | Đăng ký tài khoản mới + đăng nhập | Tạo user trong `accounts.json`, vào Lobby | Đạt |
-| 2 | TV1 | Remember Login | Tick "Ghi nhớ", thoát mở lại | Điền sẵn username, `remember_login.json` không chứa mật khẩu | Đạt |
-| 3 | TV1 | Arcade 52 thẻ | Dùng `PawnSprint` từ hàng 6 | Không cho chọn ô đích hàng 8 | Đạt |
-| 4 | TV1 | Arcade 52 thẻ | Dùng `RoyalSwitch` đổi Vua–Xe | Đổi chỗ thành công, không cho nhập thành sau đó | Đạt |
-| 5 | TV1 | Arcade 52 thẻ | Dùng `AllySwap` với Tốt | Không cho đổi Tốt lên hàng 0/7 | Đạt |
-| 6 | TV1 | Save/Load hỏng | Sửa nước đi `"e2e4"` thành `"e2e5"` trong JSON rồi nhấn Chơi tiếp | Báo lỗi thân thiện, không crash app | Đạt |
-| 7 | TV1 | Save/Load Arcade | Dùng 1 thẻ → lưu → tắt mở lại → Chơi tiếp | Khôi phục đúng bàn cờ, thẻ đang giữ và quân đã ăn | Đạt |
-| 8 | TV1 | Profile & Audio | Đổi avatar, tắt nhạc nền, khởi động lại | Giữ nguyên avatar và trạng thái âm thanh | Đạt |
-| 9 | TV2 | Đấu 1vs1 | Nhập thành gần & xa hợp lệ/không hợp lệ | Chặn nhập thành khi bị chiếu hoặc đi qua ô bị chiếu | Đạt |
-| 10 | TV2 | Đấu 1vs1 | Bắt Tốt qua đường (En Passant) ngay sau khi Tốt địch tiến 2 ô | Bắt hợp lệ; nếu để qua lượt thì mất quyền | Đạt |
-| 11 | TV2 | Đấu 1vs1 | Phong cấp đủ 4 quân (Q/R/B/N) | Biến đúng loại quân được chọn | Đạt |
-| 12 | TV2 | Đấu AI cấp 10 | Đi 1 nước, đóng `GameView` khi AI đang nghĩ | Hủy tác vụ nền sạch, không crash | Đạt |
-| 13 | TV2 | Gợi ý AI | Nhấn "Gợi ý nước đi AI", rời màn hình ngay | Không ném lỗi `ObjectDisposedException` | Đạt |
-| 14 | TV2 | Phân tích sau trận | Xem lại từng nước `< >`, nhấn phân tích thế cờ | Hiển thị đúng nước đi tối ưu | Đạt |
-| 15 | TV2 | Hòa 3 lần / 50 nước | Lặp thế cờ 3 lần liên tiếp | Kết thúc ván với kết quả Hòa | Đạt |
+| 1 | TV1 | Login/Register | Đăng ký tài khoản mới rồi đăng nhập | Vào được sảnh | Đạt |
+| 2 | TV1 | Remember Login | Chọn ghi nhớ, thoát, mở lại | Điền sẵn tên, file ghi nhớ không có mật khẩu | Đạt |
+| 3 | TV1 | Profile & Audio | Đổi ảnh đại diện, tắt nhạc, mở lại game | Giữ nguyên cả hai | Đạt |
+| 4 | TV2 | Đấu 1vs1 | Thử nhập thành khi bị chiếu, khi ô đi qua bị tấn công | Bị chặn, trường hợp hợp lệ thì đi được | Đạt |
+| 5 | TV2 | Đấu 1vs1 | Bắt tốt qua đường ngay và sau khi để qua một lượt | Ngay thì được, để qua lượt thì mất quyền | Đạt |
+| 6 | TV2 | Đấu 1vs1 | Phong cấp lần lượt ra 4 loại quân | Đúng quân đã chọn | Đạt |
+| 7 | TV2 | Hòa 3 lần / 50 nước | Lặp lại một thế cờ 3 lần | Ván kết thúc hòa | Đạt |
+| 8 | TV2 | Phân tích sau trận | Phân tích sau trận, lùi tiến từng nước, tìm nước tốt nhất | Bàn cờ khớp biên bản, có ô gợi ý | Đạt |
+| 9 | TV1 | Arcade 52 thẻ | Dùng Bước Nhảy Linh Hoạt khi Tốt Trắng ở hàng 6 | Tốt đó không được khoanh | Đạt |
+| 10 | TV1 | Arcade 52 thẻ | Dùng Dịch Chuyển Hoàng Gia rồi thử nhập thành | Đổi chỗ được, không nhập thành được nữa | Đạt |
+| 11 | TV1 | Arcade 52 thẻ | Dùng Hoán Đổi Vị Trí để đưa Tốt lên hàng cuối | Không chọn được | Đạt |
+| 12 | TV1 | Save/Load hỏng | Sửa `e2e4` thành `e2e5` trong file lưu rồi chơi tiếp | Báo lỗi, không thoát game | Đạt |
+| 13 | TV1 | Save/Load Arcade | Dùng một thẻ, rời trận, tắt game, chơi tiếp | Đúng bàn cờ, thẻ, quân đã ăn, đồng hồ | Đạt |
+| 14 | TV2 | Đấu AI cấp 10 | Rời trận khi bot cấp 10 đang nghĩ | Về màn chọn bot, không lỗi | Đạt |
+| 15 | TV2 | Gợi ý AI | Bấm gợi ý rồi rời màn hình ngay | Không lỗi | Đạt |
