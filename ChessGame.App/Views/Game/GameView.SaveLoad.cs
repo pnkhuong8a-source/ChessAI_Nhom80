@@ -14,8 +14,6 @@ namespace ChessGame.App.Views
     // Ý tưởng: file lưu ghi lại từng việc đã xảy ra theo thứ tự, khi mở thì làm lại y như vậy.
     public partial class GameView
     {
-        private const string CardMark = "card:", LogMark = "log:", TurnMark = "turn:";
-
         // Nhật ký ván giải trí: nước đi, dùng thẻ, rút thẻ, đi kép
         private readonly List<string> _arcadeEvents = new();
 
@@ -27,13 +25,13 @@ namespace ChessGame.App.Views
         // Dùng thẻ xong: ghi lại cả bàn cờ, vì thẻ làm bàn cờ đổi mà không có nước đi nào
         private void RecordCardUse(string description)
         {
-            LogArcadeEvent($"{CardMark}{BoardAnalyzer.BoardToText(_board)}|{description}");
+            LogArcadeEvent($"{GameSaveValidator.CardMark}{BoardAnalyzer.BoardToText(_board)}|{description}");
             RecordAnalysisPly(description);
         }
 
         private void GiveExtraTurn(PieceColor side)
         {
-            LogArcadeEvent(TurnMark + side);
+            LogArcadeEvent(GameSaveValidator.TurnMark + side);
             _board.SetCurrentTurn(side);
         }
 
@@ -94,15 +92,15 @@ namespace ChessGame.App.Views
             if (string.IsNullOrWhiteSpace(text))
                 throw new SaveCorruptedException("File lưu chứa sự kiện rỗng.");
 
-            if (text.StartsWith(CardMark, StringComparison.Ordinal))
+            if (text.StartsWith(GameSaveValidator.CardMark, StringComparison.Ordinal))
             {
                 GameSaveValidator.ParseCardEvent(text, out string boardText, out string description);
                 BoardAnalyzer.LoadBoardText(_board, boardText);
                 RecordCardUse(description);
             }
-            else if (text.StartsWith(LogMark, StringComparison.Ordinal))
-                AppendSystemLog(text[LogMark.Length..]);
-            else if (text.StartsWith(TurnMark, StringComparison.Ordinal))
+            else if (text.StartsWith(GameSaveValidator.LogMark, StringComparison.Ordinal))
+                AppendSystemLog(text[GameSaveValidator.LogMark.Length..]);
+            else if (text.StartsWith(GameSaveValidator.TurnMark, StringComparison.Ordinal))
                 GiveExtraTurn(GameSaveValidator.ParseTurnEvent(text));
             else
                 ThucHienNuocDi(BoardAnalyzer.FindMove(_board, text));

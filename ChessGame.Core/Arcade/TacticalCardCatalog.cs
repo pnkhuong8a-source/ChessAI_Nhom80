@@ -18,7 +18,7 @@ namespace ChessGame.Core.Arcade
             new()
             {
                 Tier = 1, TierName = "CẤP 1 • SƠ CẤP", Name = "Khiên Bảo Hộ", Symbol = "🛡",
-                Description = "Dùng ngay: Triệu hồi lại 1 quân Tốt đồng minh vào ô trống trên hàng xuất phát.",
+                Description = "Dùng ngay: Triệu hồi thêm 1 quân Tốt đồng minh vào ô trống trên hàng Tốt.",
                 AccentHex = "#3A8456", Effect = TacticalCardEffect.RevivePawn
             },
             new()
@@ -50,19 +50,19 @@ namespace ChessGame.Core.Arcade
             new()
             {
                 Tier = 2, TierName = "CẤP 2 • TRUNG CẤP", Name = "Chiến Thuật Hồi Sinh", Symbol = "✚",
-                Description = "Dùng ngay: Triệu hồi 1 quân Mã hoặc Tượng đồng minh vào ô trống hàng cuối.",
+                Description = "Dùng ngay: Triệu hồi thêm 1 quân Mã hoặc Tượng đồng minh vào ô trống hàng cuối.",
                 AccentHex = "#2C6CAE", Effect = TacticalCardEffect.ReviveMinorPiece
             },
             new()
             {
                 Tier = 2, TierName = "CẤP 2 • TRUNG CẤP", Name = "Bước Nhảy Kỵ Sĩ", Symbol = "♞",
-                Description = "Chọn 1 Xe hoặc Tượng của bạn, sau đó chọn ô nhảy hình chữ L như quân Mã.",
+                Description = "Chọn 1 Xe hoặc Tượng của bạn, sau đó chọn ô trống hoặc quân địch (trừ Vua) theo hình chữ L như Mã.",
                 AccentHex = "#2C6CAE", Effect = TacticalCardEffect.KnightLeap
             },
             new()
             {
                 Tier = 2, TierName = "CẤP 2 • TRUNG CẤP", Name = "Dịch Chuyển Hoàng Gia", Symbol = "♔",
-                Description = "Chọn 1 quân Xe đồng minh bất kỳ để hoán đổi vị trí trực tiếp với Vua của bạn.",
+                Description = "Chọn 1 quân Xe đồng minh để hoán đổi với Vua (không được để Vua rơi vào thế bị chiếu).",
                 AccentHex = "#2C6CAE", Effect = TacticalCardEffect.RoyalSwitch
             },
 
@@ -88,7 +88,7 @@ namespace ChessGame.Core.Arcade
             new()
             {
                 Tier = 3, TierName = "CẤP 3 • CAO CẤP", Name = "Xung Kích Cận Chiến", Symbol = "⚔",
-                Description = "Chọn 1 Tốt đối thủ đang đứng kề cạnh Mã hoặc Tượng của bạn để tiêu diệt.",
+                Description = "Chọn 1 Tốt, Mã hoặc Tượng đối thủ đang đứng kề cạnh Mã hoặc Tượng của bạn để tiêu diệt.",
                 AccentHex = "#924EB0", Effect = TacticalCardEffect.AdjacentStrike
             },
 
@@ -114,7 +114,7 @@ namespace ChessGame.Core.Arcade
             new()
             {
                 Tier = 4, TierName = "CẤP 4 • TỐI THƯỢNG", Name = "Hồi Sinh Nữ Hoàng", Symbol = "👑",
-                Description = "Dùng ngay: Triệu hồi 1 quân Hậu đồng minh vào ô trống trên hàng xuất phát!",
+                Description = "Dùng ngay: Triệu hồi thêm 1 quân Hậu đồng minh vào ô trống trên hàng xuất phát!",
                 AccentHex = "#B63636", Effect = TacticalCardEffect.SummonQueen
             }
         };

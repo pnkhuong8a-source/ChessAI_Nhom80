@@ -147,6 +147,30 @@ namespace ChessGame.Tests
             Assert.NotNull(move);
         }
 
+        // Giả vờ AI bị hỏng: không tìm được nước nào
+        private sealed class BrokenAISolver : IAISolver
+        {
+            public MoveCommand? FindBestMove(BoardState board, PieceColor aiColor, int depth = 3, CancellationToken cancellationToken = default) => null;
+
+            public MoveCommand? FindBestMoveTimed(BoardState board, PieceColor aiColor, int timeLimitMs = 2000, int maxDepth = 6, CancellationToken cancellationToken = default) => null;
+
+            public int ScoreMove(BoardState board, MoveCommand move, PieceColor aiColor, int depth = 2, CancellationToken cancellationToken = default) => 0;
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(10)]
+        public void BotMoveSelector_SolverFindsNothing_StillPlaysLegalMove(int skillTier)
+        {
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/8/8/8/8/4P3/4K3 w");
+
+            var move = BotMoveSelector.SelectBotMove(
+                board, new BrokenAISolver(), PieceColor.White, skillTier, BotPlaystylePersona.ClassicBalanced,
+                GameStatus.Playing, totalSnapshotsCount: 10, botOwnMovesCount: 5);
+
+            Assert.Contains(board.GetAllValidMoves(PieceColor.White), m => m.From == move!.From && m.To == move.To);
+        }
+
         // ==================== 3. SAVE/LOAD VALIDATION & REPLAY EVENT ====================
 
         [Fact]
