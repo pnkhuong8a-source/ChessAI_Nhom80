@@ -69,6 +69,42 @@ namespace ChessGame.Core.Patterns
             }
             if (fenParts.Length >= 2)
                 board.SetCurrentTurn(fenParts[1] == "b" ? PieceColor.Black : PieceColor.White);
+
+            // Áp dụng quyền nhập thành từ trường thứ 3 của FEN nếu có (VD: "Kq", "-")
+            if (fenParts.Length >= 3)
+            {
+                string rights = fenParts[2];
+                if (!rights.Contains('K'))
+                {
+                    var rook = board.GetPieceAt(new Position(7, 7));
+                    if (rook?.Type == PieceType.Rook) rook.HasMoved = true;
+                }
+                if (!rights.Contains('Q'))
+                {
+                    var rook = board.GetPieceAt(new Position(7, 0));
+                    if (rook?.Type == PieceType.Rook) rook.HasMoved = true;
+                }
+                if (!rights.Contains('K') && !rights.Contains('Q'))
+                {
+                    var king = board.GetPieceAt(new Position(7, 4));
+                    if (king?.Type == PieceType.King) king.HasMoved = true;
+                }
+                if (!rights.Contains('k'))
+                {
+                    var rook = board.GetPieceAt(new Position(0, 7));
+                    if (rook?.Type == PieceType.Rook) rook.HasMoved = true;
+                }
+                if (!rights.Contains('q'))
+                {
+                    var rook = board.GetPieceAt(new Position(0, 0));
+                    if (rook?.Type == PieceType.Rook) rook.HasMoved = true;
+                }
+                if (!rights.Contains('k') && !rights.Contains('q'))
+                {
+                    var king = board.GetPieceAt(new Position(0, 4));
+                    if (king?.Type == PieceType.King) king.HasMoved = true;
+                }
+            }
             return board;
         }
     }

@@ -381,5 +381,86 @@ namespace ChessGame.Tests
             Assert.True(RuleEngine.IsDrawRule(board));
             Assert.Equal(GameStatus.Draw, RuleEngine.EvaluateGameStatus(board, PieceColor.White));
         }
+
+        // ==================== 7. FEN CASTLING RIGHTS (BUG-25) ====================
+
+        [Fact]
+        public void PieceFactory_CreateBoardFromFen_RespectsNoCastlingRights()
+        {
+            // Arrange & Act: FEN ghi rõ "-" (cả 2 bên mất quyền nhập thành)
+            var board = PieceFactory.CreateBoardFromFen("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1");
+
+            // Assert: cả Trắng lẫn Đen đều không còn nước nhập thành
+            Assert.DoesNotContain(board.GetAllValidMoves(PieceColor.White), m => m.IsCastling);
+            Assert.DoesNotContain(board.GetAllValidMoves(PieceColor.Black), m => m.IsCastling);
+        }
+
+        [Fact]
+        public void PieceFactory_CreateBoardFromFen_RespectsPartialCastlingRights()
+        {
+            // Arrange & Act: Trắng chỉ được nhập thành cánh Vua ('K'), Đen chỉ được cánh Hậu ('q')
+            var board = PieceFactory.CreateBoardFromFen("r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1");
+            var whiteCastles = board.GetAllValidMoves(PieceColor.White).Where(m => m.IsCastling).ToList();
+            var blackCastles = board.GetAllValidMoves(PieceColor.Black).Where(m => m.IsCastling).ToList();
+
+            // Assert
+            Assert.Single(whiteCastles);
+            Assert.Equal(6, whiteCastles[0].To.Col); // g1 (cánh Vua)
+            Assert.Single(blackCastles);
+            Assert.Equal(2, blackCastles[0].To.Col); // c8 (cánh Hậu)
+        }
+
+        [Fact]
+        public void PieceFactory_CreateBoardFromFen_AllowsBothCastlesWhenKQkq()
+        {
+            var board = PieceFactory.CreateBoardFromFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+
+            Assert.Equal(2, board.GetAllValidMoves(PieceColor.White).Count(m => m.IsCastling));
+            Assert.Equal(2, board.GetAllValidMoves(PieceColor.Black).Count(m => m.IsCastling));
+        }
+
+        [Fact]
+        public void PieceFactory_CreateBoardFromFen_DisablesOnlyWhiteKingsideWhenMissingK()
+        {
+            // Arrange & Act: thiếu 'K' nhưng vẫn còn 'Q' -> Vua chưa đi, chỉ Xe h1 mất quyền nhập thành
+            var board = PieceFactory.CreateBoardFromFen("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1");
+            var whiteCastles = board.GetAllValidMoves(PieceColor.White).Where(m => m.IsCastling).ToList();
+
+            // Assert
+            Assert.Single(whiteCastles);
+            Assert.Equal(2, whiteCastles[0].To.Col); // chỉ còn cánh Hậu (c1)
+        }
+
+        [Fact]
+        public void RuleEngine_ThreefoldRepetition_TriggersDraw()
+        {
+            // Arrange: di chuyển Mã qua lại 2 lần để thế cờ xuất phát lặp lại đúng 3 lần
+            var board = PieceFactory.CreateBoardFromFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+            string[] cycle = { "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8" };
+
+            // Act
+            foreach (var uci in cycle)
+                board.ApplyMove(BoardAnalyzer.FindMove(board, uci));
+
+            // Assert
+            Assert.True(board.IsThreefoldRepetition());
+            Assert.Equal(GameStatus.Draw, RuleEngine.EvaluateGameStatus(board, board.CurrentTurn));
+        }
+
+        [Fact]
+        public void RuleEngine_BishopSameColor_IsInsufficientMaterial()
+        {
+            // Hai Tượng khác phe nhưng cùng màu ô (row+col đều lẻ: (2,1)=3, (5,2)=7) -> hòa
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/1b6/8/8/2B5/8/4K3 w");
+            Assert.True(RuleEngine.HasInsufficientMaterial(board));
+        }
+
+        [Fact]
+        public void RuleEngine_BishopOppositeColor_IsNotInsufficientMaterial()
+        {
+            // Hai Tượng khác phe khác màu ô ((2,1)=3 lẻ, (5,1)=6 chẵn) -> không tự hòa
+            var board = PieceFactory.CreateBoardFromFen("4k3/8/1b6/8/8/1B6/8/4K3 w");
+            Assert.False(RuleEngine.HasInsufficientMaterial(board));
+        }
     }
 }
