@@ -30,9 +30,6 @@ Mỗi lỗi có ít nhất một regression test khóa lại để sửa code sa
 | BUG-24 | P2 | Mở game khi thiếu `cards.json`: mô tả thẻ dự phòng khác với hiệu ứng thật (`AdjacentStrike` ghi chỉ diệt Tốt nhưng code diệt Tốt, Mã, Tượng). | Chưa sửa mô tả dự phòng sau đợt cân bằng thẻ. | `TacticalCardCatalog.cs` | `CardEffectTests.AdjacentStrike_TargetsAdjacentPawnKnightOrBishop` (chỉ khóa hiệu ứng) | PASS |
 | BUG-25 | **P1** | Nạp chuỗi FEN có trường quyền nhập thành (VD: `r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1` hoặc `w Qkq - 0 1`), game vẫn cho phép nhập thành dù FEN đã cấm. | `PieceFactory.CreateBoardFromFen` kiểm tra cú pháp trường thứ 3 (`KQkq`/`-`) nhưng chưa gán `HasMoved = true` cho Vua/Xe tương ứng khi mất quyền nhập thành. | `PieceFactory.cs` (commit `469a955`) | `P0RegressionTests.PieceFactory_CreateBoardFromFen_RespectsNoCastlingRights`, `PieceFactory_CreateBoardFromFen_RespectsPartialCastlingRights`, `PieceFactory_CreateBoardFromFen_DisablesOnlyWhiteKingsideWhenMissingK` | VERIFIED (223/223 PASS) |
 
-> **Cập nhật xác minh trên Windows:** Build Release cả 4 project thành công và **176/176 test PASS** (.NET SDK 11.0.101, runtime .NET 10.0.16). Các mục **BUG-07 → BUG-15** đã được xác nhận `VERIFIED`. Đợt P2 bổ sung `AppDataPaths` (gom dữ liệu về `%LocalAppData%\ChessGameApp\` kèm migration), `ProfileStatsCalculator` (tách khỏi `ProfileView`) và `DataPathsAndStatsTests` (chờ chạy lại `dotnet test` trên Windows để xác nhận 184/184 PASS).
-
-
 ## Nhật ký sửa lỗi phiên nâng cấp UI/UX, Multi-Save & Cân bằng Thẻ bài
 
 | ID | Bước tái hiện | Nguyên nhân gốc (Root Cause) | Cách sửa & Tệp | Kiểm thử / Kết quả |
