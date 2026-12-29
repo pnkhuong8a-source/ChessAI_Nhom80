@@ -48,7 +48,7 @@ namespace ChessGame.Core.Services
                 if (save.Arcade == null)
                     throw new SaveCorruptedException("File lưu chế độ giải trí thiếu dữ liệu thẻ bài (Arcade).");
 
-                if (save.Arcade.Deck == null)
+                if (save.Arcade.Deck == null || save.Arcade.Deck.Any(card => card == null))
                     throw new SaveCorruptedException("File lưu chế độ giải trí thiếu bộ bài (Deck).");
 
                 if (save.Arcade.CapturedByWhite == null || save.Arcade.CapturedByBlack == null)

@@ -442,9 +442,8 @@ namespace ChessGame.App.Views
                 _hintMove = null;
                 _pendingBotDrawNotice = null;
 
-                bool consumeExtraTurn = GetPlayer(moverSide).TakeExtraTurn();
-
                 ThucHienNuocDi(chosenMove);
+                bool consumeExtraTurn = GetPlayer(moverSide).TakeExtraTurn() && _board.GetAllValidMoves(moverSide).Count > 0;
                 TryTriggerTwentyTotalMovesDraft();
 
                 if (consumeExtraTurn && _gameStatus is GameStatus.Playing or GameStatus.Check)
@@ -558,7 +557,7 @@ namespace ChessGame.App.Views
 
             await ExecuteSingleBotMoveAsync(isOpeningFirstMove);
 
-            bool botExtra = GetPlayer(_botColor).TakeExtraTurn();
+            bool botExtra = GetPlayer(_botColor).TakeExtraTurn() && _board.GetAllValidMoves(_botColor).Count > 0;
             if (botExtra && !this.IsDisposed && _gameStatus is GameStatus.Playing or GameStatus.Check)
             {
                 GiveExtraTurn(_botColor);
@@ -724,7 +723,7 @@ namespace ChessGame.App.Views
             UpdateClockLabels();
 
             _lastMove = move;
-            _gameStatus = RuleEngine.EvaluateGameStatus(_board, _board.CurrentTurn);
+            _gameStatus = RuleEngine.EvaluateAfterMove(_board, moverColor, GetPlayer(moverColor).HasExtraTurn);
 
             if (_gameStatus == GameStatus.Checkmate) notation += "#";
             else if (_gameStatus == GameStatus.Check) notation += "+";
@@ -776,6 +775,8 @@ namespace ChessGame.App.Views
         // Chiếu hết hoặc hòa thì kết thúc ván. Dùng chung cho nước đi và thẻ bài.
         private void ConcludeIfGameOver()
         {
+            if (_isRestoring) return;   // đang đi lại các nước cũ của ván dở, ván này chưa kết thúc
+
             if (_gameStatus == GameStatus.Checkmate)
             {
                 PieceColor winnerSide = OpponentOf(GetLosingSide());

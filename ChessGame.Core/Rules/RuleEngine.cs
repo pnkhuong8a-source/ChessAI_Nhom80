@@ -216,7 +216,8 @@ namespace ChessGame.Core.Rules
 
             // Ván kết thúc ngay
             if (enemyStatus == GameStatus.Checkmate) return (GameStatus.Checkmate, enemy);
-            if (enemyStatus is GameStatus.Stalemate or GameStatus.Draw) return (enemyStatus, null);
+            // Đối thủ hết nước đi thì chưa hòa, vì vẫn là lượt của người dùng thẻ
+            if (enemyStatus == GameStatus.Draw) return (enemyStatus, null);
             if (casterStatus == GameStatus.Checkmate) return (GameStatus.Checkmate, caster);
             if (casterStatus is GameStatus.Stalemate or GameStatus.Draw) return (casterStatus, null);
 
@@ -224,6 +225,15 @@ namespace ChessGame.Core.Rules
             if (enemyStatus == GameStatus.Check) return (GameStatus.Playing, enemy);
             if (casterStatus == GameStatus.Check) return (GameStatus.Check, caster);
             return (GameStatus.Playing, null);
+        }
+
+        // Vừa đi xong một nước. Bình thường thì xét đối thủ, nhưng nếu còn lượt đi kép
+        // mà đối thủ hết nước đi thì chưa hòa: người đi còn đi tiếp, nên xét chính người đi.
+        public static GameStatus EvaluateAfterMove(BoardState board, PieceColor mover, bool hasExtraTurn)
+        {
+            PieceColor enemy = mover == PieceColor.White ? PieceColor.Black : PieceColor.White;
+            var status = EvaluateGameStatus(board, enemy);
+            return hasExtraTurn && status == GameStatus.Stalemate ? EvaluateGameStatus(board, mover) : status;
         }
 
         /// <summary>Kiểm tra 3 điều kiện hòa cờ chuẩn FIDE (50 nước, lặp 3 lần, không đủ quân chiếu hết).</summary>

@@ -138,13 +138,27 @@ namespace ChessGame.Tests
         [InlineData("4k3/8/8/8/8/8/8/r3K3", GameStatus.Check, PieceColor.White)]
         [InlineData("R5k1/5ppp/8/8/8/8/8/4K3", GameStatus.Checkmate, PieceColor.Black)]
         [InlineData("4k3/8/8/8/8/8/5PPP/r5K1", GameStatus.Checkmate, PieceColor.White)]
-        [InlineData("k7/2Q5/8/8/8/8/8/4K3", GameStatus.Stalemate, null)]
+        [InlineData("k7/2Q5/8/8/8/8/8/4K3", GameStatus.Playing, null)]        // Đen hết nước đi nhưng vẫn là lượt Trắng
+        [InlineData("4k3/8/8/8/8/2q5/8/K7", GameStatus.Check, PieceColor.White)]
+        [InlineData("4k3/8/8/8/8/1q6/8/K7", GameStatus.Stalemate, null)]        // Trắng hết nước đi trong lượt của mình
         [InlineData("4k3/8/8/8/8/8/8/4KN2", GameStatus.Draw, null)]
         public void EvaluateAfterCard_ChecksBothSides(string fen, GameStatus status, PieceColor? checkedSide)
         {
             var board = PieceFactory.CreateBoardFromFen(fen);
 
             Assert.Equal((status, checkedSide), RuleEngine.EvaluateAfterCard(board, PieceColor.White));
+        }
+
+        // Trắng vừa đi Hậu lên c7, Đen hết nước đi: có lượt đi kép thì ván chưa hòa
+        [Theory]
+        [InlineData(false, GameStatus.Stalemate)]
+        [InlineData(true, GameStatus.Playing)]
+        public void DoubleTurn_EnemyWithoutMoves_IsNotDrawYet(bool hasExtraTurn, GameStatus expected)
+        {
+            var board = PieceFactory.CreateBoardFromFen("k7/8/2Q5/8/8/8/8/4K3 w");
+            board.ApplyMove(BoardAnalyzer.FindMove(board, "c6c7"));
+
+            Assert.Equal(expected, RuleEngine.EvaluateAfterMove(board, PieceColor.White, hasExtraTurn));
         }
 
         [Fact]

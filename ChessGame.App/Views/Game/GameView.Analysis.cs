@@ -170,6 +170,7 @@ namespace ChessGame.App.Views
             if (!_isAnalysisMode || _isEntertainmentMode || _isAiThinking || btnAnaBestMove == null) return;
 
             PieceColor sideToMove = _board.CurrentTurn;
+            int plyDangXem = _analysisPlyIndex;
             _isAiThinking = true;
             btnAnaBestMove.Enabled = false;
             btnAnaBestMove.Text = "⏳ Đang tính nước tối ưu...";
@@ -193,13 +194,15 @@ namespace ChessGame.App.Views
             if (this.IsDisposed || !this.IsHandleCreated || token.IsCancellationRequested)
                 return;
 
-            _hintMove = best;
             _isAiThinking = false;
             if (btnAnaBestMove != null && !btnAnaBestMove.IsDisposed)
             {
                 btnAnaBestMove.Enabled = true;
                 btnAnaBestMove.Text = "✦ Phân tích nước tốt nhất tại thế cờ này";
             }
+
+            if (_analysisPlyIndex != plyDangXem) return;   // người chơi đã chuyển sang nước khác, gợi ý này không còn đúng
+            _hintMove = best;
 
             if (_hintMove != null)
             {

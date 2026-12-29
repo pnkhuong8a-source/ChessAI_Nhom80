@@ -77,6 +77,17 @@ namespace ChessGame.Tests
         }
 
         [Fact]
+        public void ListGames_ArcadeSave_DoesNotCountCardEventsAsMoves()
+        {
+            string userDir = AppDataPaths.GetUserSavesDirectory("player1", _tempDir);
+            var events = new List<string> { "e2e4", "e7e5", "log:Rút thẻ", "card:ban-co|An dùng thẻ", "turn:White", "g1f3" };
+
+            _storage.SaveGame(Path.Combine(userDir, "match_card.json"), CreateValidSave(GameMode.ArcadeQuickBot, events, DateTime.Now));
+
+            Assert.Equal(3, Assert.Single(_storage.ListGames(userDir)).MovesCount);
+        }
+
+        [Fact]
         public void DeleteGame_RemovesOnlySelectedSlot()
         {
             string userDir = AppDataPaths.GetUserSavesDirectory("player2", _tempDir);

@@ -202,6 +202,17 @@ namespace ChessGame.Tests
         }
 
         [Fact]
+        public void GameSaveValidator_EmptyCardInDeck_ThrowsSaveCorruptedException()
+        {
+            var arcade = new ArcadeSaveDto(new List<TacticalCard> { null! }, null, null, false, false, 0, 0,
+                new List<PieceType>(), new List<PieceType>());
+            var save = new GameSaveDto(new MatchConfig { Mode = GameMode.ArcadeLocalRoom }, new List<string>(),
+                WhiteSeconds: 300, BlackSeconds: 300, UndoUsedCount: 0, SavedAt: DateTime.Now, Arcade: arcade);
+
+            Assert.Throws<SaveCorruptedException>(() => GameSaveValidator.Validate(save));
+        }
+
+        [Fact]
         public void GameSaveValidator_CardEventInStandardMode_ThrowsSaveCorruptedException()
         {
             var save = new GameSaveDto(

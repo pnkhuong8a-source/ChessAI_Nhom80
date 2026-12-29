@@ -70,7 +70,7 @@ namespace ChessGame.Data
                         MatchId: matchId,
                         Mode: data.Config.Mode,
                         TimeControlText: data.Config.TimeControlText,
-                        MovesCount: data.Moves.Count,
+                        MovesCount: data.Moves.Count(m => m != null && !m.Contains(':')),   // không đếm dòng dùng thẻ, rút thẻ, đi kép
                         SavedAt: data.SavedAt,
                         IsCorrupted: false,
                         BotLevel: data.Config.BotLevel,

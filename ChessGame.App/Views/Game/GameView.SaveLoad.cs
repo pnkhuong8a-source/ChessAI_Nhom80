@@ -62,8 +62,11 @@ namespace ChessGame.App.Views
             }
         }
 
+        private bool _isRestoring;
+
         private void RestoreMatch(GameSaveDto save)
         {
+            _isRestoring = true;
             bool wasMuted = AudioManager.IsMuted;
             AudioManager.IsMuted = true;   // đi lại các nước cũ thì không phát tiếng
             try
@@ -73,6 +76,7 @@ namespace ChessGame.App.Views
             finally
             {
                 AudioManager.IsMuted = wasMuted;
+                _isRestoring = false;
             }
 
             if (_isEntertainmentMode)
