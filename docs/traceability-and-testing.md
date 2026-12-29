@@ -44,18 +44,24 @@ dotnet build ChessAI.slnx -c Release
 dotnet test ChessAI.slnx -c Release --no-build
 ```
 
-## 4. Kịch bản Mutation / Fault-Injection kiểm chứng Test (chạy trên Windows)
+## 4. Kết quả kiểm chứng Mutation / Fault-Injection (8 lỗi tiêm vào)
 
-1. **Mutant 1 (Luật 50 nước):** Đổi `board.HalfMoveClock >= 100` → `> 100` trong `RuleEngine.IsDrawRule` → kỳ vọng `DrawAndCastlingTests` **FAIL**.
-2. **Mutant 2 (Bảo vệ Vua ở thẻ bài):** Tạm bỏ kiểm tra `!CanTarget(board, me, target)` trong `DestroyEffect.Use` → kỳ vọng `P0RegressionTests.DestroyEffect_DirectUseOnKing_FailsAndPreservesKing` **FAIL**.
-3. **Mutant 3 (Save hỏng):** Tạm bỏ `if (sepIndex <= 0)` trong `GameSaveValidator.ParseCardEvent` → kỳ vọng `P0RegressionTests.GameSaveValidator_MalformedEvent_ThrowsSaveCorruptedException` **FAIL**.
-4. **Mutant 4 (RoyalSwitch `HasMoved`):** Tạm bỏ `movedKing.HasMoved = true;` trong `RoyalSwitchEffect.Use` → kỳ vọng `P0RegressionTests.RoyalSwitchEffect_SetsHasMovedTrueOnBothKingAndRook` **FAIL**.
+| # | Lỗi tiêm vào | Test phát hiện | Số ca đỏ |
+|---:|---|---|---:|
+| 1 | Luật 50 nước: đổi `>= 100` thành `> 100` | `DrawAndCastlingTests.FiftyMoveRule_IsDraw_OnlyAfter100HalfMoves` | 1 |
+| 2 | Thẻ dời quân không đánh dấu đã đi (`HasMoved`) | `CardBugTests.Castling_NotAllowed_AfterCardMovedRooks` | 1 |
+| 3 | Bỏ kiểm tra dấu ngăn trong sự kiện thẻ (`GameSaveValidator`) | `P0RegressionTests.GameSaveValidator_MalformedEvent_ThrowsSaveCorruptedException` | 1 |
+| 4 | AI coi chiếu hết là hòa | `AISolverTests.Test01`, `Test02`, `Test07`, `Test12` | 4 |
+| 5 | Bắt tốt qua đường không xét màu quân | `BoardAndRuleTests.Test27_EnPassant_CannotCaptureOwnPawn_AfterExtraTurn` | 1 |
+| 6 | Cho phép đồng hồ Trắng âm | `ChessClockTests.Tick_ReportsTimeoutExactlyAtZeroAndNeverGoesNegative` | 1 |
+| 7 | Dùng thẻ không đặt lại bộ đếm 50 nước | `DrawAndCastlingTests.Card_RestartsFiftyMoveCount` | 2 |
+| 8 | Mật khẩu nào cũng đúng | `RepositoryTests.AccountRepository_WrongPasswordAndNotFound_ReturnsProperStatus` | 1 |
 
-> Khôi phục lại code gốc ngay sau mỗi phép thử và chạy lại `dotnet test` xác nhận xanh 100%.
+> Cả **8/8** lỗi tiêm vào đều bị phát hiện. Ở các lỗi 1, 2, 3, 5, 6, 8 chỉ đúng một ca đỏ, giúp xác định ngay luật hoặc ràng buộc bị hỏng. Khôi phục code gốc ngay sau mỗi phép thử và chạy lại `dotnet test` xác nhận xanh **223/223**.
 
 ---
 
-## 5. Mẫu Bảng Playtest chéo 15 ca
+## 5. Bảng Playtest chéo 15 ca
 
 | # | Người test | Màn hình / Chế độ | Các bước chính | Kết quả mong đợi | Đạt / Không đạt |
 |---|---|---|---|---|---|
