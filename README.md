@@ -24,8 +24,6 @@ Chạy test: `dotnet test ChessGame.Tests` (hiện đạt **223/223 PASS**, khô
 dotnet publish ChessGame.App -c Release -r win-x64 --self-contained true -o publish
 ```
 
-Gửi **cả thư mục** `publish`, vì `ChessGame.App.exe` cần các file nằm cạnh nó.
-
 ## Cấu trúc
 
 | Project | Nhiệm vụ |
