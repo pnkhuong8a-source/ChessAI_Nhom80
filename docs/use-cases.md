@@ -1,6 +1,11 @@
 # Đặc tả Use Case — ChessAI (Nhóm 02 thành viên, MI4090)
 
-Dự án đáp ứng **8 Use Case cốt lõi**, phân chia cân bằng giữa hai mảng kỹ thuật đề xuất (cần xác nhận lại theo lịch sử Git thực tế của nhóm):
+**12 Use Case** (`UC-01` → `UC-12`):
+- **UC-01 → UC-03:** Chuẩn bị trước ván (tài khoản, hồ sơ/âm thanh, chọn chế độ & cấp bot).
+- **UC-04 → UC-06:** Ba cách chơi chính (cờ hai người, đấu luyện với bot, đấu giải trí 52 thẻ).
+- **UC-07 → UC-12:** Các chức năng dùng trong ván hoặc sau ván (lưu/chơi tiếp, xem lại & phân tích, gợi ý nước đi, đi lại nước trước, tạm dừng, xem kết quả & tái đấu).
+
+Phân chia cân bằng giữa hai mảng kỹ thuật:
 - **TV1 (Luật cờ, Command & AI):** `RuleEngine`, `BoardState`, `MoveCommand`, `AISolver`/`IAISolver`, `HeuristicEvaluator`, `BotMoveSelector`, `PieceFactory`.
 - **TV2 (Arcade 52 thẻ, Dữ liệu JSON, Save/Load & Hồ sơ):** `ArcadeCardEngine`, `TacticalCardCatalog`, `CardEffect` hierarchy, `GameSaveValidator`, `Json*Repository`, `MatchRecordService`, `JsonSaveStorage`, `JsonSettings`.
 
@@ -52,18 +57,19 @@ Dự án đáp ứng **8 Use Case cốt lõi**, phân chia cân bằng giữa ha
 - **Hậu điều kiện:** Ván đấu kết thúc và ghi kết quả qua `MatchRecordService`.
 - **Lớp/Method chính:** `BoardState`, `RuleEngine`, `MoveCommand`, `ChessClock`, `BoardAnalyzer`, `ChessPiece` (6 lớp con).
 
-## UC-05: Đấu luyện với AI (10 cấp) & Gợi ý nước đi
+## UC-05: Đấu luyện với Bot AI (10 cấp)
 - **Actor:** Người chơi, Bot AI
 - **Phân công đề xuất:** TV1
-- **Tiền điều kiện:** Chế độ `PracticeVsBot` hoặc người chơi nhấn "Gợi ý nước đi AI".
+- **Tiền điều kiện:** Chế độ `PracticeVsBot`.
 - **Luồng chính:**
   1. Tạo bản sao bàn cờ bằng `BoardAnalyzer.CloneBoardForSimulation(_board)` (Prototype).
   2. Chạy nền qua `Task.Run` với `CancellationToken` từ `_aiCts`.
   3. `BotMoveSelector.SelectBotMove` chọn nước khai cuộc theo persona hoặc gọi `IAISolver.FindBestMove` / `FindBestMoveTimed` (Minimax + Alpha-Beta + Null-Move Pruning đồng bộ + Check Extension giới hạn 3 + Quiescence Search).
-  4. Kiểm tra `IsDisposed || !IsHandleCreated || token.IsCancellationRequested` trước khi cập nhật UI.
+  4. Kiểm tra cảnh báo nước đi ẩu (`BoardAnalyzer.ShouldWarnBlunderMove`) khi người chơi bật tùy chọn.
+  5. Kiểm tra `IsDisposed || !IsHandleCreated || token.IsCancellationRequested` trước khi cập nhật UI.
 - **Luồng ngoại lệ:** Người chơi đóng `GameView` khi AI đang tính → `_aiCts.Cancel()` dừng tìm kiếm an toàn.
 - **Hậu điều kiện:** Bot đi nước hợp lệ trên bàn cờ thật; không treo UI.
-- **Lớp/Method chính:** `IAISolver`, `AISolver`, `HeuristicEvaluator`, `BotMoveSelector`, `GameView`.
+- **Lớp/Method chính:** `IAISolver`, `AISolver`, `HeuristicEvaluator`, `BotMoveSelector`, `BoardAnalyzer`, `GameView`.
 
 ## UC-06: Đấu giải trí 52 thẻ chiến thuật (Arcade)
 - **Actor:** Người chơi, Bot AI (tùy chế độ)
@@ -99,3 +105,51 @@ Dự án đáp ứng **8 Use Case cốt lõi**, phân chia cân bằng giữa ha
 - **Luồng ngoại lệ:** Rời màn hình khi đang phân tích → hủy `_aiCts`, không cập nhật control đã Dispose.
 - **Hậu điều kiện:** Người chơi nắm được nước tối ưu và sai lầm trong ván.
 - **Lớp/Method chính:** `GameView.Analysis.cs`, `MatchRecordService`, `BoardAnalyzer`, `IAISolver`.
+
+## UC-09: Xem gợi ý nước đi
+- **Actor:** Người chơi
+- **Phân công đề xuất:** TV1
+- **Tiền điều kiện:** Đang trong ván đấu (`GameView`), đến lượt người chơi.
+- **Luồng chính:**
+  1. Người chơi nhấn nút **"Gợi ý nước đi AI"** (`BtnHint_Click`).
+  2. Hệ thống tạo bản sao bàn cờ (Prototype) và chạy `IAISolver.FindBestMoveTimed` ở luồng nền với `CancellationToken` từ `_aiCts`.
+  3. Tô sáng ô đi và ô đến của nước đi tốt nhất trên bàn cờ.
+- **Luồng ngoại lệ:** Người chơi rời màn hình khi AI đang tính → hủy `_aiCts`, kiểm tra `IsDisposed` trước khi cập nhật giao diện.
+- **Hậu điều kiện:** Người chơi nhìn thấy nước đi gợi ý mà không ảnh hưởng trạng thái bàn cờ thật.
+- **Lớp/Method chính:** `GameView.BtnHint_Click`, `IAISolver`, `AISolver`, `BoardAnalyzer`.
+
+## UC-10: Đi lại nước trước
+- **Actor:** Người chơi
+- **Phân công đề xuất:** TV1
+- **Tiền điều kiện:** Đang ở chế độ `PracticeVsBot` và đã có ít nhất một nước đi.
+- **Luồng chính:**
+  1. Người chơi nhấn nút **"Đi lại nước trước"** (`btnUndoMove`).
+  2. Hệ thống bỏ nước đi cuối và dựng lại bàn cờ từ đầu theo danh sách nước còn lại.
+  3. Tăng biến đếm số lần đi lại (`UndoUsedCount`) để dùng khi chấm 1–3 sao cuối ván.
+- **Luồng ngoại lệ:** Chưa có nước đi nào → không thực hiện thao tác.
+- **Hậu điều kiện:** Bàn cờ trở về thế cờ trước đó và bộ đếm đi lại được cập nhật.
+- **Lớp/Method chính:** `GameView`, `BoardState`, `MoveCommand`.
+
+## UC-11: Tạm dừng ván đấu
+- **Actor:** Người chơi
+- **Phân công đề xuất:** TV2
+- **Tiền điều kiện:** Đang trong ván đấu chưa kết thúc (`GameView`).
+- **Luồng chính:**
+  1. Người chơi nhấn nút **"Tạm dừng"** (`btnPause`).
+  2. Đồng hồ `ChessClock` dừng đếm và bàn cờ tạm bị che để tránh xem trước thế cờ.
+  3. Người chơi nhấn **"Chơi tiếp"** để mở lại bàn cờ và tiếp tục đếm giờ.
+- **Luồng ngoại lệ:** Đang ở trạng thái kết thúc ván hoặc phân tích → không cho tạm dừng.
+- **Hậu điều kiện:** Trạng thái bàn cờ và thời gian còn lại được giữ nguyên.
+- **Lớp/Method chính:** `GameView`, `ChessClock`.
+
+## UC-12: Xem kết quả & Tái đấu
+- **Actor:** Người chơi
+- **Phân công đề xuất:** TV2
+- **Tiền điều kiện:** Ván đấu kết thúc (chiếu hết, hết nước đi, hòa theo luật, đầu hàng hoặc hết giờ).
+- **Luồng chính:**
+  1. `GameView.ConcludeMatch` gọi `MatchRecordService.BuildAndRecordMatch` để tính toán thống kê, ước lượng độ chính xác và lưu lịch sử, tiến độ sao (`practice_progress.json`), hồ sơ tài khoản (`accounts.json`).
+  2. Xóa tệp ván dở (nếu có) và hiển thị bảng kết quả `GameResultForm`.
+  3. Người chơi chọn: **Tái đấu** (`PostMatchAction.Rematch`), **Phân tích sau trận** (`UC-08`), hoặc quay về màn chọn chế độ.
+- **Luồng ngoại lệ:** Nhấn `Esc` trên bảng kết quả để đóng nhanh hộp thoại.
+- **Hậu điều kiện:** Kết quả ván đấu được lưu trữ bền vững và người chơi chuyển sang hành động tiếp theo.
+- **Lớp/Method chính:** `GameView.ConcludeMatch`, `GameResultForm`, `MatchRecordService`, `MatchResultSummary`.
