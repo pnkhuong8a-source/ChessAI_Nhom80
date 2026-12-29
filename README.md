@@ -16,7 +16,7 @@ Cần Windows và [.NET 10 SDK](https://dotnet.microsoft.com/download).
 - **Visual Studio:** mở `ChessAI.slnx`, chọn `ChessGame.App` làm Startup Project, bấm F5.
 - **Dòng lệnh:** `dotnet run --project ChessGame.App`
 
-Chạy test: `dotnet test ChessGame.Tests`
+Chạy test: `dotnet test ChessGame.Tests` (hiện đạt **223/223 PASS**, không cần mở giao diện).
 
 Đóng gói để chạy trên máy không cài .NET:
 
@@ -68,4 +68,8 @@ File bị thiếu hoặc sai thì game báo và dùng dữ liệu mặc định.
 
 ## Tài liệu
 
-- [Bug Log](docs/bug-log.md)
+- [Bug Log (BUG-01 → BUG-25)](docs/bug-log.md)
+- [Đặc tả 8 Use Case](docs/use-cases.md)
+- [UML & Sơ đồ thiết kế](docs/uml-and-diagrams.md)
+- [Ma trận truy vết & Playtest](docs/traceability-and-testing.md)
+- [Phân công nhóm & Kiểm toán Git](docs/team-and-git-audit.md)
