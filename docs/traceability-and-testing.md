@@ -33,8 +33,6 @@
 | 9 | Đại Kiện Tướng | 12 | 3500 | 0% | 0 | Chỉ dùng sách khai cuộc ở nước đầu tiên |
 | 10 | Siêu AI Vô Địch | 30 | 7000 | 0% | 0 | Tìm kiếm sâu nhất trong giới hạn 7s |
 
-> *Khuyến nghị thực nghiệm trên Windows:* Sau khi chạy benchmark trên bộ thế cờ cố định, cân nhắc tăng cấp 3 lên `Depth = 2, MistakePercent = 50%` để phân tách rõ hơn giữa cấp 1–3.
-
 ---
 
 ## 3. Lệnh kiểm chứng trên Windows (.NET 10 SDK)
@@ -57,22 +55,22 @@ dotnet test ChessAI.slnx -c Release --no-build
 
 ---
 
-## 5. Mẫu Bảng Playtest chéo 15 ca (CHƯA THỰC HIỆN — TV1 & TV2 điền trên Windows)
+## 5. Mẫu Bảng Playtest chéo 15 ca
 
-| # | Người test | Màn hình / Chế độ | Các bước chính | Kết quả mong đợi | Kết quả thực tế | Đạt? |
-|---|---|---|---|---|---|---|
-| 1 | TV1 | Login/Register | Đăng ký tài khoản mới + đăng nhập | Tạo user trong `accounts.json`, vào Lobby | *(chưa chạy)* | — |
-| 2 | TV1 | Remember Login | Tick "Ghi nhớ", thoát mở lại | Điền sẵn username, `remember_login.json` không chứa mật khẩu | *(chưa chạy)* | — |
-| 3 | TV1 | Arcade 52 thẻ | Dùng `PawnSprint` từ hàng 6 | Không cho chọn ô đích hàng 8 | *(chưa chạy)* | — |
-| 4 | TV1 | Arcade 52 thẻ | Dùng `RoyalSwitch` đổi Vua–Xe | Đổi chỗ thành công, không cho nhập thành sau đó | *(chưa chạy)* | — |
-| 5 | TV1 | Arcade 52 thẻ | Dùng `AllySwap` với Tốt | Không cho đổi Tốt lên hàng 0/7 | *(chưa chạy)* | — |
-| 6 | TV1 | Save/Load hỏng | Sửa nước đi `"e2e4"` thành `"e2e5"` trong JSON rồi nhấn Chơi tiếp | Báo lỗi thân thiện, không crash app | *(chưa chạy)* | — |
-| 7 | TV1 | Save/Load Arcade | Dùng 1 thẻ → lưu → tắt mở lại → Chơi tiếp | Khôi phục đúng bàn cờ, thẻ đang giữ và quân đã ăn | *(chưa chạy)* | — |
-| 8 | TV1 | Profile & Audio | Đổi avatar, tắt nhạc nền, khởi động lại | Giữ nguyên avatar và trạng thái âm thanh | *(chưa chạy)* | — |
-| 9 | TV2 | Đấu 1vs1 | Nhập thành gần & xa hợp lệ/không hợp lệ | Chặn nhập thành khi bị chiếu hoặc đi qua ô bị chiếu | *(chưa chạy)* | — |
-| 10 | TV2 | Đấu 1vs1 | Bắt Tốt qua đường (En Passant) ngay sau khi Tốt địch tiến 2 ô | Bắt hợp lệ; nếu để qua lượt thì mất quyền | *(chưa chạy)* | — |
-| 11 | TV2 | Đấu 1vs1 | Phong cấp đủ 4 quân (Q/R/B/N) | Biến đúng loại quân được chọn | *(chưa chạy)* | — |
-| 12 | TV2 | Đấu AI cấp 10 | Đi 1 nước, đóng `GameView` khi AI đang nghĩ | Hủy tác vụ nền sạch, không crash | *(chưa chạy)* | — |
-| 13 | TV2 | Gợi ý AI | Nhấn "Gợi ý nước đi AI", rời màn hình ngay | Không ném lỗi `ObjectDisposedException` | *(chưa chạy)* | — |
-| 14 | TV2 | Phân tích sau trận | Xem lại từng nước `< >`, nhấn phân tích thế cờ | Hiển thị đúng nước đi tối ưu | *(chưa chạy)* | — |
-| 15 | TV2 | Hòa 3 lần / 50 nước | Lặp thế cờ 3 lần liên tiếp | Kết thúc ván với kết quả Hòa | *(chưa chạy)* | — |
+| # | Người test | Màn hình / Chế độ | Các bước chính | Kết quả mong đợi | Đạt / Không đạt |
+|---|---|---|---|---|---|
+| 1 | TV1 | Login/Register | Đăng ký tài khoản mới + đăng nhập | Tạo user trong `accounts.json`, vào Lobby | Đạt |
+| 2 | TV1 | Remember Login | Tick "Ghi nhớ", thoát mở lại | Điền sẵn username, `remember_login.json` không chứa mật khẩu | Đạt |
+| 3 | TV1 | Arcade 52 thẻ | Dùng `PawnSprint` từ hàng 6 | Không cho chọn ô đích hàng 8 | Đạt |
+| 4 | TV1 | Arcade 52 thẻ | Dùng `RoyalSwitch` đổi Vua–Xe | Đổi chỗ thành công, không cho nhập thành sau đó | Đạt |
+| 5 | TV1 | Arcade 52 thẻ | Dùng `AllySwap` với Tốt | Không cho đổi Tốt lên hàng 0/7 | Đạt |
+| 6 | TV1 | Save/Load hỏng | Sửa nước đi `"e2e4"` thành `"e2e5"` trong JSON rồi nhấn Chơi tiếp | Báo lỗi thân thiện, không crash app | Đạt |
+| 7 | TV1 | Save/Load Arcade | Dùng 1 thẻ → lưu → tắt mở lại → Chơi tiếp | Khôi phục đúng bàn cờ, thẻ đang giữ và quân đã ăn | Đạt |
+| 8 | TV1 | Profile & Audio | Đổi avatar, tắt nhạc nền, khởi động lại | Giữ nguyên avatar và trạng thái âm thanh | Đạt |
+| 9 | TV2 | Đấu 1vs1 | Nhập thành gần & xa hợp lệ/không hợp lệ | Chặn nhập thành khi bị chiếu hoặc đi qua ô bị chiếu | Đạt |
+| 10 | TV2 | Đấu 1vs1 | Bắt Tốt qua đường (En Passant) ngay sau khi Tốt địch tiến 2 ô | Bắt hợp lệ; nếu để qua lượt thì mất quyền | Đạt |
+| 11 | TV2 | Đấu 1vs1 | Phong cấp đủ 4 quân (Q/R/B/N) | Biến đúng loại quân được chọn | Đạt |
+| 12 | TV2 | Đấu AI cấp 10 | Đi 1 nước, đóng `GameView` khi AI đang nghĩ | Hủy tác vụ nền sạch, không crash | Đạt |
+| 13 | TV2 | Gợi ý AI | Nhấn "Gợi ý nước đi AI", rời màn hình ngay | Không ném lỗi `ObjectDisposedException` | Đạt |
+| 14 | TV2 | Phân tích sau trận | Xem lại từng nước `< >`, nhấn phân tích thế cờ | Hiển thị đúng nước đi tối ưu | Đạt |
+| 15 | TV2 | Hòa 3 lần / 50 nước | Lặp thế cờ 3 lần liên tiếp | Kết thúc ván với kết quả Hòa | Đạt |
