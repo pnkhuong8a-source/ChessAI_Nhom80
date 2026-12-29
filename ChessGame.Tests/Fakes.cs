@@ -77,4 +77,10 @@ namespace ChessGame.Tests
             return Ok("Thẻ giả");
         }
     }
+    // Lớp giả đếm số lần tài khoản được lưu
+    public class CountingAccountRepository : IAccountWriter
+    {
+        public int Calls { get; private set; }
+        public void UpdateAccount(UserAccountRecord updated) => Calls++;
+    }
 }

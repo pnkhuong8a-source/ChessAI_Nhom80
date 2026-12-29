@@ -114,5 +114,19 @@ namespace ChessGame.Tests
             Assert.Equal(("an", "Win"), Assert.Single(_history.Results));
             Assert.Single(_accounts.Saved);
         }
+        [Fact]
+        public void TwoMatches_SaveAccountTwice()
+        {
+            // Arrange
+            var accounts = new CountingAccountRepository();
+            var service = new MatchRecordService(accounts, _practice, _history);
+
+            // Act
+            service.BuildAndRecordMatch(PracticeMatch(PieceColor.White), _user);
+            service.BuildAndRecordMatch(PracticeMatch(PieceColor.White), _user);
+
+            // Assert
+            Assert.Equal(2, accounts.Calls);
+        }
     }
 }
