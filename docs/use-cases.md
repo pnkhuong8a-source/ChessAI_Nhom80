@@ -13,7 +13,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-01: Đăng ký, Đăng nhập & Ghi nhớ tài khoản
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV2
+- **Phân công:** TV2
 - **Tiền điều kiện:** Ứng dụng khởi động tại `LoginView` / `RegisterView`.
 - **Luồng chính:**
   1. Người chơi nhập thông tin đăng ký hoặc tên đăng nhập/mật khẩu.
@@ -27,7 +27,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-02: Quản lý hồ sơ, Thống kê & Cài đặt âm thanh
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV2
+- **Phân công:** TV2
 - **Tiền điều kiện:** Đã đăng nhập.
 - **Luồng chính:** Người chơi mở `ProfileView`, đổi tên hiển thị/quốc tịch/avatar (`AvatarPickerDialog`), xem thống kê thắng/thua/hòa và lịch sử trận; bật/tắt âm thanh/chỉnh âm lượng nhạc nền.
 - **Luồng thay thế:** Không đăng nhập (Guest) vẫn xem được thông tin mặc định và chỉnh âm thanh cục bộ.
@@ -37,7 +37,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-03: Chọn chế độ chơi & Độ khó AI
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV1 (thông số 10 cấp bot & `BotPlaystylePersona`) + TV2 (giao diện chọn & nạp tiến độ sao)
+- **Phân công:** TV1 (thông số 10 cấp bot & `BotPlaystylePersona`) + TV2 (giao diện chọn & nạp tiến độ sao)
 - **Tiền điều kiện:** Đang ở `LobbyView`.
 - **Luồng chính:** Người chơi chọn 1 trong 4 `GameMode`: `PracticeVsBot` (10 cấp từ `bot_levels.json`, hiển thị tiến độ 1–3 sao từ `IPracticeProgressRepository`), `StandardLocalPvP`, `ArcadeLocalRoom`, hoặc `ArcadeQuickBot`.
 - **Luồng ngoại lệ:** File JSON cấu hình lỗi → `Program.cs` fallback về bộ mặc định an toàn.
@@ -46,7 +46,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-04: Chơi cờ tiêu chuẩn 1vs1 (cùng máy)
 - **Actor:** Người chơi Trắng, Người chơi Đen
-- **Phân công đề xuất:** TV1
+- **Phân công:** TV1
 - **Tiền điều kiện:** Khởi tạo `GameView` ở chế độ `StandardLocalPvP`.
 - **Luồng chính:**
   1. Người chơi chọn quân → `RuleEngine.GetValidMovesForColor` sinh nước hợp lệ (kể cả nhập thành, En Passant, phong cấp 4 quân).
@@ -59,7 +59,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-05: Đấu luyện với Bot AI (10 cấp)
 - **Actor:** Người chơi, Bot AI
-- **Phân công đề xuất:** TV1
+- **Phân công:** TV1
 - **Tiền điều kiện:** Chế độ `PracticeVsBot`.
 - **Luồng chính:**
   1. Tạo bản sao bàn cờ bằng `BoardAnalyzer.CloneBoardForSimulation(_board)` (Prototype).
@@ -73,7 +73,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-06: Đấu giải trí 52 thẻ chiến thuật (Arcade)
 - **Actor:** Người chơi, Bot AI (tùy chế độ)
-- **Phân công đề xuất:** TV2 (hệ thống thẻ & 10 lớp `CardEffect`) + TV1 (đánh giá trạng thái cờ sau thẻ `EvaluateAfterCard`)
+- **Phân công:** TV2 (hệ thống thẻ & 10 lớp `CardEffect`) + TV1 (đánh giá trạng thái cờ sau thẻ `EvaluateAfterCard`)
 - **Tiền điều kiện:** Chế độ `ArcadeLocalRoom` hoặc `ArcadeQuickBot`.
 - **Luồng chính:**
   1. `TacticalCardCatalog.Build52CardDeck()` sinh bộ 52 lá từ `cards.json`.
@@ -87,7 +87,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-07: Lưu tự động & Khôi phục ván đấu dở
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV2
+- **Phân công:** TV2
 - **Tiền điều kiện:** Đang trong ván đấu chưa kết thúc và có ít nhất 1 nước đi.
 - **Luồng chính:**
   1. Khi đóng ứng dụng hoặc thoát trận, `GameView.SaveMatch()` xuất `GameSaveDto` (gồm `ArcadeSaveDto` nếu là Arcade) và lưu nguyên tử qua `ISaveStorage.SaveGame`.
@@ -99,7 +99,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-08: Xem lại biên bản & Phân tích sau trận
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV1 (gợi ý nước tối ưu & đánh giá thế cờ) + TV2 (lịch sử trận & UI phân tích)
+- **Phân công:** TV1 (gợi ý nước tối ưu & đánh giá thế cờ) + TV2 (lịch sử trận & UI phân tích)
 - **Tiền điều kiện:** Ván đấu kết thúc hoặc mở lại từ chế độ phân tích.
 - **Luồng chính:** Người chơi duyệt từng nước đi bằng nút `< >` hoặc chọn dòng biên bản, xem biểu đồ/đánh giá thế cờ và nhấn phân tích nước tốt nhất tại thế cờ hiện tại qua `IAISolver.FindBestMoveTimed`.
 - **Luồng ngoại lệ:** Rời màn hình khi đang phân tích → hủy `_aiCts`, không cập nhật control đã Dispose.
@@ -108,7 +108,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-09: Xem gợi ý nước đi
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV1
+- **Phân công:** TV1
 - **Tiền điều kiện:** Đang trong ván đấu (`GameView`), đến lượt người chơi.
 - **Luồng chính:**
   1. Người chơi nhấn nút **"Gợi ý nước đi AI"** (`BtnHint_Click`).
@@ -120,7 +120,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-10: Đi lại nước trước
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV1
+- **Phân công:** TV1
 - **Tiền điều kiện:** Đang ở chế độ `PracticeVsBot` và đã có ít nhất một nước đi.
 - **Luồng chính:**
   1. Người chơi nhấn nút **"Đi lại nước trước"** (`btnUndoMove`).
@@ -132,7 +132,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-11: Tạm dừng ván đấu
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV2
+- **Phân công:** TV2
 - **Tiền điều kiện:** Đang trong ván đấu chưa kết thúc (`GameView`).
 - **Luồng chính:**
   1. Người chơi nhấn nút **"Tạm dừng"** (`btnPause`).
@@ -144,7 +144,7 @@ Phân chia cân bằng giữa hai mảng kỹ thuật:
 
 ## UC-12: Xem kết quả & Tái đấu
 - **Actor:** Người chơi
-- **Phân công đề xuất:** TV2
+- **Phân công:** TV2
 - **Tiền điều kiện:** Ván đấu kết thúc (chiếu hết, hết nước đi, hòa theo luật, đầu hàng hoặc hết giờ).
 - **Luồng chính:**
   1. `GameView.ConcludeMatch` gọi `MatchRecordService.BuildAndRecordMatch` để tính toán thống kê, ước lượng độ chính xác và lưu lịch sử, tiến độ sao (`practice_progress.json`), hồ sơ tài khoản (`accounts.json`).
